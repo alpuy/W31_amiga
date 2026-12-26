@@ -60,6 +60,7 @@
 #include "openwith.h"
 #include "trash.h"
 extern struct sysif *k_sys(void);
+void leftout_update(void);
 
 #define CX_SPACING      75              /* observed item grid */
 #define CY_SPACING      72
@@ -2828,17 +2829,18 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
 static BOOL is_trash(item FAR *t);
 static void fm_refresh(void);
 /* files dropped on the Trash Can: there, with their icons */
-static void drop_in_trash(HDROP h, UINT n)
+void drop_in_trash(HWND owner, HDROP h, UINT n)
 {
     char p[260], to[260], t[340];
     UINT i;
     if (n == 1) {
+        SYSFIND f;
         DragQueryFile(h, 0, p, sizeof p);
-        wsprintf(t, "Move %s to the Trash Can?", (LPSTR)p);
+        wsprintf(t, "Move \"%s\" to the Trash Can?", k_sys()->stat(p, &f) ? (LPSTR)f.real : (LPSTR)p);
     } else {
         wsprintf(t, "Move %d files to the Trash Can?", n);
     }
-    if (MessageBox(g_frame, t, "Trash Can", MB_YESNO | MB_ICONQUESTION) != IDYES)
+    if (MessageBox(owner, t, "Trash Can", MB_YESNO | MB_ICONQUESTION) != IDYES)
         return;
     for (i = 0; i < n; i++) {
         SYSFIND f;
@@ -2846,8 +2848,8 @@ static void drop_in_trash(HDROP h, UINT n)
         if (!k_sys()->stat(p, &f))      /* (it went with its file) */
             continue;
         if ((f.attr & 1) || !trash_for(p, to) || trash_put(p, to)) {
-            wsprintf(t, "%s cannot go to the Trash Can: it is protected, or its disk has none.", (LPSTR)p);
-            MessageBox(g_frame, t, "Trash Can", MB_OK | MB_ICONEXCLAMATION);
+            wsprintf(t, "\"%s\" cannot go to the Trash Can: it is protected, or its disk has none.", (LPSTR)f.real);
+            MessageBox(owner, t, "Trash Can", MB_OK | MB_ICONEXCLAMATION);
             break;
         }
         /* its icon: beside it, by the disk's name */
@@ -2878,7 +2880,8 @@ static BOOL drop_on_item(HWND hwnd, group FAR *g, HDROP h, UINT n, POINT pt)
     UINT i, k = 1;
     int kind = OW_NO;
     if (t && is_trash(t)) {
-        drop_in_trash(h, n);
+        drop_in_trash(g_frame, h, n);
+        leftout_update();
         return TRUE;
     }
     if (!t || !item_props(t, &ip))
@@ -3351,11 +3354,18 @@ static BOOL find_again(item FAR *t)
 
 /* the Trash Can's item */
 static BOOL is_trash(item FAR *t) { return !lstrcmpi(t->cmd, "TRASH.EXE"); }
+void trash_open(void);
 static void fm_refresh(void)
 {
     HWND w = FindWindow("WFS_Frame", NULL);
     if (w)
         PostMessage(w, WM_COMMAND, 1003, 0);    /* its Window Refresh */
+}
+
+void trash_open(void)
+{
+    if (trash_box(NULL, g_hinst))
+        fm_refresh();
 }
 
 static item FAR *starting;               /* start_item's, in ShellExecute */

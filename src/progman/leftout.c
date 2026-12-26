@@ -17,6 +17,21 @@
 extern struct sysif *k_sys(void);
 extern HWND file_manager(int drive);
 HICON WINAPI ExtractAssociatedIcon(HINSTANCE, LPSTR, LPWORD);
+DWORD FAR PASCAL DragObject(HWND, HWND, WORD, WORD, WORD, HCURSOR);
+void drop_in_trash(HWND owner, HDROP h, UINT n);
+void trash_open(void);
+
+#define WM_DROPOBJECT      0x022A
+#define WM_QUERYDROPOBJECT 0x022B
+#define WM_DRAGLOOP        0x022D
+#define DRAG_FILE          0x454C4946L  /* "FILE" */
+typedef struct {                        /* USER's (winfile/dnd.c) */
+    HWND hwndSource, hwndSink;
+    WORD wFlags, list;
+    HGLOBAL hOfstruct;
+    POINT pt;
+    DWORD unknown;
+} DRAGINFO;
 
 #define LEFT_MAX 40
 #define PATHMAX  200
@@ -220,6 +235,60 @@ static void dropped_on(int i, HDROP h)
     DragFinish(h);
 }
 
+/* ---- an icon dragged: to another place on the desktop, or on something
+   that takes files. A disk copies it, File Manager copies or moves it, the
+   Trash Can throws it away, a program opens it ---- */
+static UINT own_drag;
+static HWND dragged, drag_sink;
+static POINT drag_pt;
+
+static void post_file(HWND sink, POINT pt, LPCSTR path)
+{
+    HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT | GMEM_SHARE, 8 + s_len(path) + 2);
+    LPBYTE b;
+    RECT r;
+    if (!h)
+        return;
+    b = (LPBYTE)GlobalLock(h);          /* (the block: winfile/dnd.c) */
+    GetClientRect(sink, &r);
+    *(WORD FAR *)b = 8;
+    *(int FAR *)(b + 2) = pt.x;
+    *(int FAR *)(b + 4) = pt.y;
+    *(WORD FAR *)(b + 6) = !PtInRect(&r, pt);
+    lstrcpy((LPSTR)(b + 8), path);
+    GlobalUnlock(h);
+    if (!PostMessage(sink, WM_DROPFILES, (WPARAM)h, 0))
+        GlobalFree(h);
+}
+
+static void drag(HWND h, int i)
+{
+    char path[PATHMAX], cls[16];
+    HICON c = CopyIcon(g_hinst, lo[i].icon);
+    WORD kind = lo[i].dir ? 3 : lo[i].kind != OW_NO ? 1 : 2;
+    DWORD r;
+    POINT p;
+    lstrcpy(path, lo[i].path);
+    dragged = h;
+    drag_sink = NULL;
+    r = DragObject(GetDesktopWindow(), h, (WORD)(kind | 0x8000), 0, 0, c);
+    dragged = NULL;
+    if (c)
+        DestroyIcon(c);
+    if (r != DRAG_FILE || !drag_sink || !IsWindow(drag_sink) || !IsWindow(h))
+        return;
+    GetClassName(drag_sink, cls, sizeof cls);
+    if (drag_sink == h || !lstrcmp(cls, cls_desk)) {
+        GetCursorPos(&p);
+        p.x -= GetSystemMetrics(SM_CXICON) / 2 + 2;
+        p.y -= GetSystemMetrics(SM_CYICON) / 2 + 2;
+        SetWindowPos(h, NULL, p.x < 0 ? 0 : p.x, p.y < 0 ? 0 : p.y, 0, 0,
+                     SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    } else {
+        post_file(drag_sink, drag_pt, path);
+    }
+}
+
 static void put_away(int i)
 {
     forget(lo[i].key);
@@ -229,6 +298,10 @@ static void put_away(int i)
 LRESULT CALLBACK __export LeftProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     int i = index_of(h);
+    if (msg == own_drag && msg && i < LEFT_MAX) {   /* (USER's track.c) */
+        drag(h, i);
+        return 1;
+    }
     if (i < LEFT_MAX)
         switch (msg) {
         case WM_QUERYOPEN:
@@ -284,9 +357,25 @@ LRESULT CALLBACK __export LeftProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case WM_DROPFILES:
             dropped_on(i, (HDROP)wp);
             return 0;
+        case WM_DRAGLOOP:               /* where our drag is */
+            drag_sink = wp ? ((DRAGINFO FAR *)lp)->hwndSink : NULL;
+            drag_pt = ((DRAGINFO FAR *)lp)->pt;
+            return 0;
+        case WM_QUERYDROPOBJECT:
+            if (h == dragged)
+                return 1;
+            break;
+        case WM_DROPOBJECT:
+            if (h == dragged)
+                return DRAG_FILE;
+            break;
         }
     return DefWindowProc(h, msg, wp, lp);
 }
+
+void leftout_update(void);
+static void own_menu(HWND h);
+static void put_icon(HWND h, LPCSTR t);
 
 static BOOL number(LPCSTR *p, int *n)
 {
@@ -304,9 +393,8 @@ static BOOL number(LPCSTR *p, int *n)
 static BOOL show(LPCSTR key, LPCSTR path, const SYSFIND *f)
 {
     char t[112];
-    LPCSTR p = t;
     HMENU m;
-    int i, x, y, n;
+    int i, n;
     for (i = 0; i < LEFT_MAX && lo[i].h; i++)
         ;
     if (i == LEFT_MAX)
@@ -331,22 +419,110 @@ static BOOL show(LPCSTR key, LPCSTR path, const SYSFIND *f)
         DestroyIcon(lo[i].icon);
         return FALSE;
     }
+    own_menu(lo[i].h);
     m = GetSystemMenu(lo[i].h, FALSE);
-    while (GetMenuItemCount(m) > 0 && DeleteMenu(m, 0, MF_BYPOSITION))
-        ;
-    AppendMenu(m, MF_STRING, ID_OPEN, "&Open");
     AppendMenu(m, MF_STRING, ID_SHOW, "&Show Its Directory");
     AppendMenu(m, MF_SEPARATOR, 0, NULL);
     AppendMenu(m, MF_STRING, ID_AWAY, "&Put Away");
     DragAcceptFiles(lo[i].h, lo[i].dir || lo[i].kind != OW_NO);
     GetPrivateProfileString(sect, key, "", t, sizeof t, g_ini);
-    if (number(&p, &x) && number(&p, &y) &&
-        x < GetSystemMetrics(SM_CXSCREEN) - 16 && y < GetSystemMetrics(SM_CYSCREEN) - 16)
-        SetWindowPos(lo[i].h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
-    ShowWindow(lo[i].h, SW_SHOWMINNOACTIVE);
-    SetWindowPos(lo[i].h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+    put_icon(lo[i].h, t);
     placing = FALSE;
     return TRUE;
+}
+
+/* ---- the Trash Can: a double click shows what is in it, files dropped
+   there go to their disk's. [Settings] AmigaTrash=0: none ---- */
+static char cls_can[] = "W31AmigaTrash", can_key[] = "Trash Can";
+static HICON can_icon;
+
+LRESULT CALLBACK __export CanProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    switch (msg) {
+    case WM_QUERYOPEN:
+        return FALSE;
+    case WM_SYSCOMMAND:
+        switch (wp & 0xFFF0) {
+        case SC_RESTORE:
+        case SC_MAXIMIZE:
+        case ID_OPEN:
+            trash_open();
+            leftout_update();
+            return 0;
+        case SC_CLOSE:
+            return 0;
+        }
+        break;
+    case WM_CLOSE:
+        return 0;
+    case WM_QUERYDRAGICON:
+        return (LRESULT)(DWORD)(WORD)can_icon;
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(h, &ps);
+        DefWindowProc(h, WM_ICONERASEBKGND, (WPARAM)dc, 0);
+        DrawIcon(dc, 0, 0, can_icon);
+        EndPaint(h, &ps);
+        return 0;
+    }
+    case WM_WINDOWPOSCHANGED:
+        if (!placing && !(((WINDOWPOS FAR *)lp)->flags & SWP_NOMOVE)) {
+            char t[24];
+            RECT r;
+            GetWindowRect(h, &r);
+            wsprintf(t, "%d %d", r.left, r.top);
+            WritePrivateProfileString("AmigaDisks", can_key, t, g_ini);
+        }
+        break;
+    case WM_DROPFILES:
+        drop_in_trash(NULL, (HDROP)wp, DragQueryFile((HDROP)wp, (UINT)-1, NULL, 0));
+        DragFinish((HDROP)wp);
+        leftout_update();
+        return 0;
+    }
+    return DefWindowProc(h, msg, wp, lp);
+}
+
+static void own_menu(HWND h)
+{
+    HMENU m = GetSystemMenu(h, FALSE);
+    while (GetMenuItemCount(m) > 0 && DeleteMenu(m, 0, MF_BYPOSITION))
+        ;
+    AppendMenu(m, MF_STRING, ID_OPEN, "&Open");
+}
+
+/* an icon's window shown: at t's place ("x y"), or the next free one */
+static void put_icon(HWND h, LPCSTR t)
+{
+    int x, y;
+    if (number(&t, &x) && number(&t, &y) &&
+        x < GetSystemMetrics(SM_CXSCREEN) - 16 && y < GetSystemMetrics(SM_CYSCREEN) - 16)
+        SetWindowPos(h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+    ShowWindow(h, SW_SHOWMINNOACTIVE);
+    SetWindowPos(h, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+}
+
+static void can_make(void)
+{
+    static BOOL done;
+    char t[24];
+    HWND h;
+    if (done || !GetPrivateProfileInt("Settings", "AmigaTrash", 1, g_ini))
+        return;
+    done = TRUE;
+    can_icon = ExtractIcon(g_hinst, "TRASHCAN.INF", 0);
+    if ((UINT)can_icon <= 1)
+        can_icon = CopyIcon(g_hinst, LoadIcon(NULL, IDI_APPLICATION));
+    placing = TRUE;
+    h = CreateWindow(cls_can, can_key, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
+                     CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, g_hinst, NULL);
+    if (h) {
+        own_menu(h);
+        DragAcceptFiles(h, TRUE);
+        GetPrivateProfileString("AmigaDisks", can_key, "", t, sizeof t, g_ini);
+        put_icon(h, t);
+    }
+    placing = FALSE;
 }
 
 /* the desktop as PROGMAN.INI and the disks say */
@@ -356,6 +532,7 @@ void leftout_update(void)
     SYSFIND f;
     LPSTR all, p;
     int i, r;
+    can_make();
     for (i = 0; i < LEFT_MAX; i++)
         if (lo[i].h) {
             r = path_of(lo[i].key, path, &f);
@@ -488,6 +665,10 @@ void leftout_init(void)
     wc.hbrBackground = (HBRUSH)(COLOR_WINDOW + 1);
     wc.lpszMenuName = NULL;
     wc.lpszClassName = cls_left;
+    RegisterClass(&wc);
+    own_drag = RegisterWindowMessage("W31AmigaIconDrag");
+    wc.lpfnWndProc = CanProc;
+    wc.lpszClassName = cls_can;
     RegisterClass(&wc);
     wc.lpfnWndProc = DeskProc;
     wc.lpszClassName = cls_desk;

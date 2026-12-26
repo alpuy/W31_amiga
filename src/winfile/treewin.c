@@ -640,6 +640,9 @@ LRESULT CALLBACK _export TreeWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         if (d && IsIconic(w))
             return dnd_drop(w, lp);
         break;
+    case WM_DROPFILES:                  /* an icon of the desktop's */
+        desktop_drop(w, (HDROP)wp);
+        return 0;
     case WM_QUERYDRAGICON:
         if (d)
             return (LRESULT)(WORD)window_icon(d);

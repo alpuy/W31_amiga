@@ -194,6 +194,22 @@ BOOL track_window(HWND h, UINT hit, BOOL keyboard)
             GetCursorPos(&p);
             if (icon && !moved && (p.x != p0.x || p.y != p0.y)) {
                 moved = TRUE;
+                /* an icon that can be dropped on others drags itself
+                   (progman/leftout.c) */
+                {
+                    static UINT own_drag;
+                    if (!own_drag)
+                        own_drag = RegisterWindowMessage("W31AmigaIconDrag");
+                    ReleaseCapture();
+                    if (send_message(h, own_drag, 0, 0)) {
+                        if (valid_wnd(h))
+                            send_message(h, WM_EXITSIZEMOVE_, 0, 0);
+                        return FALSE;
+                    }
+                    if ((w = valid_wnd(h)) == 0)
+                        return FALSE;
+                    SetCapture(h);
+                }
                 icur = drag_icon_cursor(h, w);
                 if ((w = valid_wnd(h)) == 0)
                     return FALSE;

@@ -56,8 +56,9 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 ## Respecto al Workbench 3.1
 
 - [x] Dejar archivos, programas y cajones fuera, en el escritorio (Leave Out)
-- [ ] Arrastrar un icono suelto del escritorio a File Manager, a un disco o a la
-      papelera: solo cambia de sitio
+- [x] Arrastrar esos iconos a un disco o un cajón (copia), a File Manager (copia
+      o mueve), a un programa (lo abre) o a la papelera
+- [x] La papelera, en el escritorio
 - [ ] Crear el icono de un cajón nuevo o cambiar su dibujo desde Windows
 - [ ] Formatear discos duros y tarjetas; International y Directory Cache
 - [ ] Panel propio para impresora, puerto serie, modo de pantalla, overscan,

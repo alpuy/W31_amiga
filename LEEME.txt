@@ -88,6 +88,12 @@ VENTANAS E ICONOS DE AMIGA
   su disco; el icono solo los senala. Doble clic los abre, y puedes soltar
   archivos sobre un programa (los abre) o un cajon (los copia). Con un clic
   sale su menu: Put Away lo quita del escritorio, sin borrar nada.
+  Esos iconos tambien se arrastran: a un disco o un cajon (copia el
+  archivo), a File Manager (como desde alli: en el mismo disco lo mueve, en
+  otro lo copia; Ctrl copia siempre), a un programa (lo abre) o al Trash
+  Can (lo tira). En un hueco del escritorio, solo cambian de sitio.
+  El Trash Can del escritorio se abre con doble clic. Para quitarlo,
+  AmigaTrash=0 en la seccion [Settings] de PROGMAN.INI.
   View > Icons, en File Manager: los iconos de Amiga con su dibujo y en su
   sitio. Arrastralos para moverlos; Save Icon Positions lo guarda en el
   disco y Arrange Icons los ordena.

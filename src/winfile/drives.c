@@ -325,6 +325,9 @@ LRESULT CALLBACK _export DrivesWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         return wp ? 0 : dnd_query(w, lp);
     case 0x022A:                        /* WM_DROPOBJECT */
         return dnd_drop(w, lp);
+    case WM_DROPFILES:                  /* an icon of the desktop's */
+        desktop_drop(w, (HDROP)wp);
+        return 0;
     case WM_GETDLGCODE:
         return DLGC_WANTARROWS | DLGC_WANTTAB;
     case WM_KEYDOWN:

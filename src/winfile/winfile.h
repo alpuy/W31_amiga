@@ -566,6 +566,7 @@ BOOL  next_name(LPCSTR FAR *p, LPSTR buf, int n);
 int   run_dialog(LPCSTR name, FARPROC proc);
 void  full_path(LPDIRWIN d, LPCSTR name, LPSTR out);
 void  leave_out(LPDIRWIN d, LPCSTR list);
+void  desktop_drop(HWND w, HDROP h);
 void  refresh_all(void);
 BOOL  disk_ready(int drive);
 void  disks_changed(DWORD mask);

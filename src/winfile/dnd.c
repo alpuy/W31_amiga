@@ -22,9 +22,14 @@
  * too; here also the Amiga's programs: openwith.h).
  */
 #include "winfile.h"
+#include "sysif.h"
+extern struct sysif *k_sys(void);
 #include "openwith.h"
 
 #define WM_DROPOBJECT       0x022A
+struct tagDRAGINFO;
+static BOOL from_desktop(struct tagDRAGINFO FAR *di);
+static BOOL desktop_target(HWND w, POINT pt, BOOL files, LPSTR dest);
 #define WM_QUERYDROPOBJECT  0x022B
 #define WM_DRAGLOOP         0x022D
 #define WM_DRAGSELECT       0x022E
@@ -521,6 +526,11 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         char dest[PATHLEN];
         LPDRAGINFO di = (LPDRAGINFO)lp;
         BOOL ok;
+        if (!wp && from_desktop(di)) {
+            ok = desktop_target(h, di->pt, (di->wFlags & 0xF) != DOF_DIRECTORY, dest);
+            frame_on(h, ok ? hit_item : -1);
+            return ok;
+        }
         if (wp || !is_ours(di->hwndSource)) {
             if (frame_lb == h)
                 frame_off();
@@ -530,7 +540,14 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         frame_on(h, ok ? hit_item : -1);
         return ok;
     }
+    case WM_DROPFILES:
+        desktop_drop(h, (HDROP)wp);
+        return 0;
     case WM_DROPOBJECT:
+        if (from_desktop((LPDRAGINFO)lp)) {
+            frame_off();
+            return DRAG_FILE;
+        }
         /* 3.1 leaves the frame where it is (obs WF11) */
         frame_lb = NULL;
         frame_item = -1;
@@ -563,11 +580,73 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return CallWindowProc((FARPROC)own, h, msg, wp, lp);
 }
 
+/* an icon left out on the desktop (progman/leftout.c) dragged over one of
+   our windows: it posts its name when we take it */
+static BOOL from_desktop(LPDRAGINFO di)
+{
+    char c[16];
+    return IsWindow(di->hwndSource) && GetClassName(di->hwndSource, c, sizeof c) &&
+           !lstrcmp(c, "W31AmigaLeft");
+}
+
+static BOOL desktop_target(HWND w, POINT pt, BOOL files, LPSTR dest)
+{
+    drag_files = files;
+    press_from = NULL;
+    return target_of(w, pt.x, pt.y, dest);
+}
+
+/* ... and here it is */
+void desktop_drop(HWND w, HDROP h)
+{
+    char path[PATHLEN], dest[PATHLEN], t[PATHLEN + 120], list[PATHLEN + 4];
+    LPDIRWIN d = dirwin_of(active_dirwin()), before = drag_from;
+    int drive = drag_drive, k;
+    SYSFIND f;
+    POINT pt;
+    BOOL copy;
+    DragQueryPoint(h, &pt);
+    k = DragQueryFile(h, 0, path, sizeof path);
+    DragFinish(h);
+    if (!d || !k || !k_sys()->stat(path, &f) || !desktop_target(w, pt, !(f.attr & ATTR_DIR), dest))
+        return;
+    for (k = s_len(path); k && path[k - 1] != '\\'; k--)
+        ;
+    if (k + s_len(f.real) < PATHLEN)    /* (it comes with short names) */
+        lstrcpy(path + k, f.real);
+    wsprintf(list, "\"%s\"", (LPSTR)path);
+    drag_from = d;
+    drag_drive = (path[0] | 0x20) - 'a';
+    if (hit_prog) {
+        open_with(dest, hit_prog, list);
+    } else {
+        char a[PATHLEN], b[PATHLEN];
+        alias_path(path, a);
+        for (k = s_len(a); k && a[k - 1] != '\\'; k--)
+            ;
+        a[k > 3 ? k - 1 : k] = 0;
+        alias_path(dest, b);
+        copy = copying((dest[0] | 0x20) - 'a');
+        if (!lstrcmpi(a, b)) {
+            MessageBeep(0);             /* it is there */
+        } else {
+            wsprintf(t, load_str(copy ? IDS_MOUSECOPY : IDS_MOUSEMOVE), (LPSTR)dest);
+            if (!g_confmouse || MessageBox(g_frame, t, load_str(IDS_CONFMOUSE),
+                                           MB_YESNO | MB_ICONEXCLAMATION) == IDYES)
+                file_transfer(d, list, dest, copy ? IDM_COPY : IDM_MOVE);
+        }
+    }
+    drag_from = before;
+    drag_drive = drive;
+}
+
 /* the drive bar and minimised windows answer through these */
 LRESULT dnd_query(HWND w, LPARAM lp)
 {
     char dest[PATHLEN];
     LPDRAGINFO di = (LPDRAGINFO)lp;
+    if (from_desktop(di))
+        return desktop_target(w, di->pt, (di->wFlags & 0xF) != DOF_DIRECTORY, dest);
     if (!is_ours(di->hwndSource))
         return 0;
     return target_of(w, di->pt.x, di->pt.y, dest);
@@ -575,7 +654,7 @@ LRESULT dnd_query(HWND w, LPARAM lp)
 
 LRESULT dnd_drop(HWND w, LPARAM lp)
 {
-    return drop_here(w, (LPDRAGINFO)lp);
+    return from_desktop((LPDRAGINFO)lp) ? DRAG_FILE : drop_here(w, (LPDRAGINFO)lp);
 }
 
 void dnd_subclass(HWND lb)

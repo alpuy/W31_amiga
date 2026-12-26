@@ -27,7 +27,8 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
   icono y los lanza como el Workbench. Sus ventanas salen dentro de Windows,
   con su mismo marco; los que abren pantalla propia, a pantalla completa.
 - Los discos tienen su icono en el escritorio, y se pueden dejar fuera archivos,
-  programas y cajones (el Leave Out del Workbench).
+  programas y cajones (el Leave Out del Workbench). Esos iconos se arrastran a
+  discos, cajones, programas, File Manager y la papelera, que también está ahí.
 - File Manager tiene vista de iconos, con los `.info` del Amiga. Los AppIcon,
   AppMenu y AppWindow de los programas funcionan.
 - File Manager muestra los nombres largos de Amiga, y los documentos se abren
