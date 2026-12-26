@@ -18,7 +18,7 @@ static HBITMAP strip_old;
 static DWORD rgbq(COLORREF c)
 {
     /* COLORREF 00BBGGRR to RGBQUAD bytes B, G, R, 0 */
-    return ((DWORD)GetRValue(c) << 16) | ((DWORD)GetGValue(c) << 8) | GetBValue(c);
+    return ((DWORD)GetBValue(c) << 24) | ((DWORD)GetGValue(c) << 16) | ((DWORD)GetRValue(c) << 8);
 }
 
 void bm_load(void)
@@ -61,10 +61,10 @@ void bm_load(void)
     ncol = bi->biClrUsed ? (int)bi->biClrUsed : 1 << bi->biBitCount;
     pal = (DWORD FAR *)((LPBYTE)bi + bi->biSize);
     for (i = 0; i < ncol; i++) {
-        DWORD c = pal[i] & 0x00FFFFFFL;
-        if (c == 0x000000FFL)               /* pure blue */
+        DWORD c = pal[i] & 0xFFFFFF00L;  /* bytes B, G, R, 0 */
+        if (c == 0xFF000000L)               /* pure blue */
             pal[i] = rgbq(hi);
-        else if (c == 0x00FF00FFL)          /* pure magenta */
+        else if (c == 0xFF00FF00L)          /* pure magenta */
             pal[i] = rgbq(win);
     }
     g_strip = CreateDIBitmap(dc, bi, CBM_INIT, (LPBYTE)(pal + ncol),

@@ -1,0 +1,827 @@
+/* amiga.c - struct sysif on AmigaOS 3.x: a hires laced screen of 16
+   colours whose bitmap the display driver draws in directly, Intuition's
+   input, the pointer as a sprite, dos.library's files and programs.
+   No system headers: calls by library offset, structures by field offset
+   (Amiga ROM Kernel Reference Manuals; NDK 3.1 autodocs and includes). */
+#include "sysif.h"
+typedef unsigned char U8;
+typedef unsigned short U16;
+typedef unsigned long U32;
+#define L(p, o) (*(U32 *)((U8 *)(p) + (o)))
+#define W(p, o) (*(U16 *)((U8 *)(p) + (o)))
+#define B(p, o) (*((U8 *)(p) + (o)))
+
+/* ---- start and end ---- */
+__asm__(
+"	.section .text.start,\"ax\"\n"
+"	.globl _start\n"
+"_start:	movem.l %d2-%d7/%a2-%a6,-(%sp)\n"
+"	lea __bss_start,%a0\n	lea _end,%a1\n"
+"1:	cmp.l %a1,%a0\n	bcc.s 2f\n	clr.l (%a0)+\n	bra.s 1b\n"
+"2:	move.l %sp,ami_sp\n"
+"	jsr ami_init\n"
+"	tst.l %d0\n	beq.s ami_done\n"
+"	move.l %d0,%sp\n"                   /* its own stack */
+"	jsr ami_run\n"
+"	.globl ami_done\n"
+"ami_done:	move.l ami_sp,%sp\n"
+"	jsr ami_close\n"
+"	moveq #0,%d0\n"
+"	movem.l (%sp)+,%d2-%d7/%a2-%a6\n	rts\n"
+"	.text\n"
+/* long lvo(base, offset, long r[10]): d0-d5, a0-a3 */
+"	.globl lvo\n"
+"lvo:	movem.l %d2-%d7/%a2-%a6,-(%sp)\n"
+"	move.l 48(%sp),%a6\n	move.l %a6,%a4\n	add.l 52(%sp),%a4\n"
+"	move.l 56(%sp),%a5\n	movem.l (%a5),%d0-%d5/%a0-%a3\n"
+"	jsr (%a4)\n"
+"	movem.l (%sp)+,%d2-%d7/%a2-%a6\n	rts\n");
+extern long lvo(void *base, long off, U32 *r);
+extern void ami_done(void);
+U32 ami_sp;
+static long call(void *b, long o, U32 d0, U32 d1, U32 d2, U32 d3, U32 a0, U32 a1, U32 a2)
+{
+    U32 r[10];
+    r[0] = d0, r[1] = d1, r[2] = d2, r[3] = d3, r[4] = r[5] = 0, r[6] = a0, r[7] = a1, r[8] = a2, r[9] = 0;
+    return lvo(b, o, r);
+}
+static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer;
+#define P(x) ((U32)(x))
+#define AllocMem(n, f) ((void *)call(Exec, -198, P(n), f, 0, 0, 0, 0, 0))
+#define FreeMem(p, n) call(Exec, -210, P(n), 0, 0, 0, 0, P(p), 0)
+#define AvailMem(f) ((U32)call(Exec, -216, 0, f, 0, 0, 0, 0, 0))
+#define OpenLib(n, v) ((void *)call(Exec, -552, v, 0, 0, 0, 0, P(n), 0))
+#define CloseLib(l) call(Exec, -414, 0, 0, 0, 0, 0, P(l), 0)
+#define FindTask(n) ((void *)call(Exec, -294, 0, 0, 0, 0, 0, P(n), 0))
+#define GetMsg(p) ((void *)call(Exec, -372, 0, 0, 0, 0, P(p), 0, 0))
+#define ReplyMsg(m) call(Exec, -378, 0, 0, 0, 0, 0, P(m), 0)
+#define WaitPort(p) call(Exec, -384, 0, 0, 0, 0, P(p), 0, 0)
+#define Wait(s) ((U32)call(Exec, -318, s, 0, 0, 0, 0, 0, 0))
+#define SetSignal(n, m) call(Exec, -306, n, m, 0, 0, 0, 0, 0)
+#define CreateMsgPort() ((void *)call(Exec, -666, 0, 0, 0, 0, 0, 0, 0))
+#define DeleteMsgPort(p) call(Exec, -672, 0, 0, 0, 0, P(p), 0, 0)
+#define CreateIORequest(p, n) ((void *)call(Exec, -654, n, 0, 0, 0, P(p), 0, 0))
+#define DeleteIORequest(r) call(Exec, -660, 0, 0, 0, 0, P(r), 0, 0)
+#define OpenDevice(n, u, r) call(Exec, -444, u, 0, 0, 0, P(n), P(r), 0)
+#define CloseDevice(r) call(Exec, -450, 0, 0, 0, 0, 0, P(r), 0)
+#define SendIO(r) call(Exec, -462, 0, 0, 0, 0, 0, P(r), 0)
+#define DoIO(r) call(Exec, -456, 0, 0, 0, 0, 0, P(r), 0)
+#define CheckIO(r) call(Exec, -468, 0, 0, 0, 0, 0, P(r), 0)
+#define WaitIO(r) call(Exec, -474, 0, 0, 0, 0, 0, P(r), 0)
+#define AbortIO(r) call(Exec, -480, 0, 0, 0, 0, 0, P(r), 0)
+#define DOS(o, a, b, c) call(Dos, o, 0, P(a), P(b), P(c), 0, 0, 0)
+#define Open(n, m) DOS(-30, n, m, 0)
+#define Close(f) DOS(-36, f, 0, 0)
+#define Read(f, b, n) DOS(-42, f, b, n)
+#define Write(f, b, n) DOS(-48, f, b, n)
+#define Seek(f, o, m) DOS(-66, f, o, m)
+#define DeleteFile(n) DOS(-72, n, 0, 0)
+#define Rename(a, b) DOS(-78, a, b, 0)
+#define Lock(n) DOS(-84, n, -2, 0)
+#define UnLock(l) DOS(-90, l, 0, 0)
+#define Examine(l, f) DOS(-102, l, f, 0)
+#define ExNext(l, f) DOS(-108, l, f, 0)
+#define Info(l, i) DOS(-114, l, i, 0)
+#define CreateDir(n) DOS(-120, n, 0, 0)
+#define CurrentDir(l) DOS(-126, l, 0, 0)
+#define IoErr() DOS(-132, 0, 0, 0)
+#define DateStamp(d) DOS(-192, d, 0, 0)
+#define NameFromLock(l, b, n) DOS(-402, l, b, n)
+#define SystemTags(c, t) DOS(-606, c, t, 0)
+#define GetProgramDir() DOS(-600, 0, 0, 0)
+#define LockDosList(f) DOS(-654, f, 0, 0)
+#define UnLockDosList(f) DOS(-660, f, 0, 0)
+#define NextDosEntry(d, f) DOS(-690, d, f, 0)
+
+static void *self, *wbmsg, *stack, *tport, *treq, *scr, *win, *chip, *ptrchip, *ptrobj, *pool;
+static U32 poolsize, oldwp, basesec;
+static U8 bitmap[40], pbm[40];
+#define STACK 32768L
+#define SCRW 640L
+#define SCRH 480L
+
+static long len(const char *s) { long n = 0; while (s[n]) n++; return n; }
+static char *cpy(char *d, const char *s) { while ((*d = *s++) != 0) d++; return d; }
+static int up(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
+
+static long logging;
+static void a_log(const char *s)
+{
+    long f;
+    if (!logging)
+        return;
+    f = Open("RAM:w16.log", 1004);
+    if (!f)
+        return;
+    Seek(f, 0, 1);
+    Write(f, s, len(s));
+    Close(f);
+}
+
+/* ---- drives: C: this program's directory, D: SYS:, E: RAM:, A: DF0:,
+   F: and on the other volumes mounted at the start ---- */
+#define NDRV 26
+static char drv[NDRV][64];
+static void drives(void)
+{
+    long l, f = 5;
+    char *p;
+    cpy(drv[0], "DF0:");
+    l = GetProgramDir();
+    if (!l || !NameFromLock(l, drv[2], 60))
+        cpy(drv[2], "SYS:");
+    cpy(drv[3], "SYS:");
+    cpy(drv[4], "RAM:");
+    {
+        char v[4][34];
+        long n = 0, i, k;
+        U32 d = LockDosList(8 | 1), e;
+        for (e = d; (e = NextDosEntry(e, 8)) != 0 && f + n < NDRV && n < 4; ) {
+            U8 *b = (U8 *)(L(e, 40) << 2);
+            if (!L(e, 8) || b[0] > 30)      /* not mounted now */
+                continue;
+            for (i = 0; i < b[0]; i++)
+                v[n][i] = b[1 + i];
+            v[n][i] = ':', v[n][i + 1] = 0;
+            n++;
+        }
+        UnLockDosList(8 | 1);
+        for (i = 0; i < n; i++) {
+            char full[64];
+            long a = Lock(v[i]), same = 0;
+            if (!a)
+                continue;
+            for (k = 0; k < 5; k++) {       /* one that has a letter already? */
+                long b = k == 1 || k == 2 ? 0 : Lock(drv[k]);
+                if (b) {
+                    same |= DOS(-420, a, b, 0) == 0;    /* SameLock */
+                    UnLock(b);
+                }
+            }
+            UnLock(a);
+            if (!same)
+                p = cpy(drv[f++], v[i]);
+        }
+        (void)p;
+    }
+}
+
+/* a name as DOS has it: 8.3, others as "ABCD~hh.EXT", hh from the name */
+static int okch(int c)
+{
+    const char *bad = " \"*+,./:;<=>?[\\]|";
+    if (c < 33 || c == 127)
+        return 0;
+    while (*bad)
+        if (*bad++ == c)
+            return 0;
+    return 1;
+}
+static void dosname(const char *s, char *o)
+{
+    long n = len(s), dot = -1, i, k, ok = 1;
+    U16 h = 0;
+    for (i = 0; i < n; i++) {
+        if (s[i] == '.')
+            dot = i;
+        h = h * 33 + (U8)up(s[i]);
+    }
+    if (dot == 0)
+        dot = -1;
+    k = dot < 0 ? n : dot;
+    if (k > 8 || (dot >= 0 && (n - dot - 1 > 3 || n - dot - 1 == 0)))
+        ok = 0;
+    for (i = 0; i < n; i++)
+        if (i != dot && !okch((U8)s[i]))
+            ok = 0;
+    if (ok) {
+        for (i = 0; i < n; i++)
+            o[i] = up(s[i]);
+        o[n] = 0;
+        return;
+    }
+    for (i = 0, n = 0; i < k && n < 5; i++)
+        if (okch((U8)s[i]))
+            o[n++] = up(s[i]);
+    h ^= h >> 8;
+    o[n++] = '~', o[n++] = "0123456789ABCDEF"[(h >> 4) & 15], o[n++] = "0123456789ABCDEF"[h & 15];
+    if (dot >= 0) {
+        o[n++] = '.';
+        for (i = dot + 1, k = 0; s[i] && k < 3; i++)
+            if (okch((U8)s[i]))
+                o[n++] = up(s[i]), k++;
+        if (!k)
+            n--;
+    }
+    o[n] = 0;
+}
+
+static U8 fibs[3][264] __attribute__((aligned(4)));
+/* X:\DIR\FILE as an AmigaDOS path; names with ~ are looked for */
+static char pb[2][300];
+static char *path(const char *p, int k)
+{
+    char *o, *b = pb[k];
+    long d = up(*p) - 'A';
+    if (d < 0 || d >= NDRV || !drv[d][0])
+        return cpy(b, "NIL:x"), b;
+    o = cpy(b, drv[d]);
+    p += 2;
+    while (*p) {
+        char c[40], *start;
+        long n = 0, tilde = 0;
+        while (*p == '\\' || *p == '/')
+            p++;
+        while (*p && *p != '\\' && *p != '/') {
+            if (n < 39)
+                c[n++] = *p;
+            if (*p == '~')
+                tilde = 1;
+            p++;
+        }
+        c[n] = 0;
+        if (!n)
+            break;
+        start = o;
+        if (tilde) {
+            long l = Lock(b);
+            char m[16];
+            if (l) {
+                if (Examine(l, fibs[2]))
+                    while (ExNext(l, fibs[2])) {
+                        long i;
+                        dosname((char *)fibs[2] + 8, m);
+                        for (i = 0; m[i] && m[i] == up(c[i]); i++)
+                            ;
+                        if (!m[i] && !c[i]) {
+                            fibs[2][8 + 31] = 0;
+                            cpy(c, (char *)fibs[2] + 8);
+                            break;
+                        }
+                    }
+                UnLock(l);
+            }
+        }
+        if (o[-1] != ':' && o[-1] != '/')
+            *o++ = '/';
+        (void)start;
+        if (o - b > 250)
+            break;
+        o = cpy(o, c);
+    }
+    return b;
+}
+
+static void civil(U32 days, long *y, long *m, long *d)     /* days since 1978 */
+{
+    static const U8 ml[12] = { 31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31 };
+    *y = 1978;
+    for (;;) {
+        U32 n = (*y & 3) ? 365 : 366;
+        if (days < n)
+            break;
+        days -= n, ++*y;
+    }
+    for (*m = 1; ; ++*m) {
+        U32 n = ml[*m - 1] + (*m == 2 && !(*y & 3));
+        if (days < n)
+            break;
+        days -= n;
+    }
+    *d = days + 1;
+}
+
+/* ---- files ---- */
+static long a_isdir(const char *p)
+{
+    long l = Lock(path(p, 0)), r = 0;
+    if (!l)
+        return 0;
+    if (Examine(l, fibs[0]))
+        r = (long)L(fibs[0], 4) > 0;
+    UnLock(l);
+    return r;
+}
+static long a_open(const char *p, long m)
+{
+    long f = Open(path(p, 0), m == 3 ? 1006 : 1005);
+    return f ? f : -1;
+}
+static long a_close(long h) { return Close(h); }
+static long a_read(long h, void *b, long n) { return Read(h, b, n); }
+static long a_write(long h, const void *b, long n) { return n ? Write(h, b, n) : 0; }
+static long a_seek(long h, long o, long w)
+{
+    long r = Seek(h, o, w - 1);
+    if (r < 0)
+        return -1;
+    return w == 0 ? o : Seek(h, 0, 0);
+}
+static long err(long ok)
+{
+    long e;
+    if (ok)
+        return 0;
+    e = IoErr();
+    return e == 205 || e == 218 ? 2 : e == 204 ? 3 : 5;
+}
+static long a_unlink(const char *p) { return err(DeleteFile(path(p, 0))); }
+static long a_rename(const char *a, const char *b) { path(a, 0); path(b, 1); return err(Rename(pb[0], pb[1])); }
+static long a_mkdir(const char *p)
+{
+    long l = CreateDir(path(p, 0));
+    if (!l)
+        return err(0);
+    UnLock(l);
+    return 0;
+}
+static long a_rmdir(const char *p) { return a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
+#define NFIND 16
+static struct { U32 fib[66]; long lock; } fnd[NFIND];
+static long fnext(int i, SYSFIND *f)
+{
+    U32 *b = fnd[i].fib;
+    long y, m, d, n;
+    char *s = (char *)b + 8;
+    if (!ExNext(fnd[i].lock, b)) {
+        UnLock(fnd[i].lock);
+        fnd[i].lock = 0;
+        return 0;
+    }
+    dosname(s, f->name);
+    f->attr = (long)b[1] > 0 ? 0x10 : 0x20;
+    if (b[29] & 5)                      /* delete or write forbidden */
+        f->attr |= 1;
+    n = len(s);
+    if (n > 5 && s[n - 5] == '.' && up(s[n - 4]) == 'I' && up(s[n - 3]) == 'N' && up(s[n - 2]) == 'F' && up(s[n - 1]) == 'O')
+        f->attr |= 2;                   /* Workbench's icons: hidden */
+    f->size = b[31];
+    civil(b[33], &y, &m, &d);
+    f->date = y < 1980 ? 0x21 : ((y - 1980) << 9) | (m << 5) | d;
+    f->time = ((b[34] / 60) << 11) | ((b[34] % 60) << 5) | (b[35] / 100);
+    return 1;
+}
+static long a_findfirst(const char *p, SYSFIND *f)
+{
+    int i;
+    long l;
+    for (i = 0; i < NFIND && fnd[i].lock; i++)
+        ;
+    if (i == NFIND)
+        i = NFIND - 1, UnLock(fnd[i].lock), fnd[i].lock = 0;
+    l = Lock(path(p, 0));
+    if (!l)
+        return 0;
+    if (!Examine(l, fnd[i].fib) || (long)fnd[i].fib[1] <= 0) {
+        UnLock(l);
+        return 0;
+    }
+    fnd[i].lock = l;
+    return fnext(i, f) ? i + 1 : 0;
+}
+static long a_findnext(long h, SYSFIND *f) { return fnd[h - 1].lock ? fnext((int)h - 1, f) : 0; }
+static void a_findclose(long h)
+{
+    if (fnd[h - 1].lock)
+        UnLock(fnd[h - 1].lock);
+    fnd[h - 1].lock = 0;
+}
+static void a_gettime(long *t)
+{
+    U32 d[3];
+    DateStamp(d);
+    civil(d[0], &t[0], &t[1], &t[2]);
+    t[3] = d[1] / 60, t[4] = d[1] % 60, t[5] = d[2] / 50, t[6] = d[0] % 7;  /* 1 Jan 1978: a Sunday */
+}
+static long a_drivetype(long d)
+{
+    if (d < 0 || d >= NDRV || !drv[d][0])
+        return 0;
+    return d == 0 ? 2 : 3;
+}
+static long a_volume(long d, char *label, U32 *total, U32 *fr)
+{
+    static U32 id[9];
+    long l, i, sh;
+    U32 v;
+    if (!a_drivetype(d) || !(l = Lock(drv[d])))
+        return 0;
+    if (!Info(l, id)) {
+        UnLock(l);
+        return 0;
+    }
+    UnLock(l);
+    label[0] = 0;
+    if (id[7]) {
+        U8 *b = (U8 *)(L(id[7] << 2, 40) << 2);
+        for (i = 0; i < b[0] && i < 11; i++)
+            label[i] = b[1 + i];
+        label[i] = 0;
+    }
+    for (sh = 0, v = id[5]; v > 1; v >>= 1)
+        sh++;
+    /* at most 2 GB, as DOS */
+    *total = id[3] >= (0x7FFF0000UL >> sh) ? 0x7FFF0000UL : id[3] << sh;
+    v = id[3] - id[4];
+    *fr = v >= (0x7FFF0000UL >> sh) ? 0x7FFF0000UL : v << sh;
+    return 1;
+}
+
+/* a native program, by itself: its console opens if it writes something */
+static long a_exec(const char *p, const char *a, const char *dir)
+{
+    static char cmd[600];
+    static U32 t[12];
+    long l, old = 0, in, r;
+    char *o = cmd;
+    int k = 0;
+    *o++ = '"';
+    o = cpy(o, path(p, 0));
+    *o++ = '"', *o++ = ' ';
+    while (*a && o < cmd + 590)
+        *o++ = *a++;
+    *o = 0;
+    l = dir && dir[0] ? Lock(path(dir, 1)) : 0;
+    in = Open("CON:0/20/640/180/Amiga program/AUTO/CLOSE/WAIT", 1005);
+    if (!in)
+        in = Open("NIL:", 1005);
+    t[k++] = 0x80000021UL, t[k++] = in;         /* SYS_Input */
+    t[k++] = 0x80000022UL, t[k++] = 0;          /* SYS_Output: as the input */
+    t[k++] = 0x80000023UL, t[k++] = 1;          /* SYS_Asynch */
+    t[k++] = 0x800003F3UL, t[k++] = 16384;      /* NP_StackSize */
+    t[k] = 0;
+    if (l)
+        old = CurrentDir(l);
+    r = SystemTags(cmd, t);
+    if (l) {
+        CurrentDir(old);
+        UnLock(l);
+    }
+    if (r == -1) {
+        Close(in);
+        return 5;
+    }
+    call(Int, -342, 0, 0, 0, 0, 0, 0, 0);       /* WBenchToFront */
+    return 0;
+}
+
+/* ---- memory ---- */
+static void *a_pool(U32 *size)
+{
+    U32 n = AvailMem(4 | 0x20000), f = 4;           /* MEMF_FAST | MEMF_LARGEST */
+    if (n < 700000L)
+        n = AvailMem(0x20000), f = 0;
+    /* some for the Amiga's own programs */
+    n = n > 3000000L ? n - n / 4 : n > 1200000L ? n - 300000L : n - 100000L;
+    if (n > 6000000L)
+        n = 6000000L;
+    n &= ~7UL;
+    pool = AllocMem(n, f | 1);
+    poolsize = *size = n;
+    return pool;
+}
+static void *a_alloc(U32 n) { return AllocMem(n, 0x10001UL); }
+static void a_free(void *p, U32 n) { FreeMem(p, n); }
+
+/* ---- time ---- */
+static U32 a_ticks(void)
+{
+    U32 tv[2];
+    call(Timer, -66, 0, 0, 0, 0, P(tv), 0, 0);      /* GetSysTime */
+    if (!basesec)
+        basesec = tv[0] - 1;
+    return (tv[0] - basesec) * 1000 + tv[1] / 1000;
+}
+static void a_wait(long ms)
+{
+    U32 ws = win ? 1UL << B(L(win, 86), 15) : 0, ts = 1UL << B(tport, 15);
+    if (ms <= 0)
+        return;
+    if (win && L(L(win, 86), 20) != L(win, 86) + 24)    /* messages already there */
+        return;
+    W(treq, 28) = 9;                    /* TR_ADDREQUEST */
+    L(treq, 32) = ms / 1000, L(treq, 36) = (ms % 1000) * 1000;
+    SetSignal(0, ts);
+    SendIO(treq);
+    Wait(ws | ts);
+    if (!CheckIO(treq))
+        AbortIO(treq);
+    WaitIO(treq);
+}
+
+/* ---- the screen ---- */
+static U32 rgb32[2 + 48];
+static void a_palette(const U8 *p, long n)
+{
+    long i;
+    if (!scr || n > 16)
+        return;
+    rgb32[0] = (U32)n << 16;
+    for (i = 0; i < n * 3; i++)
+        rgb32[1 + i] = p[i] * 0x01010101UL;
+    rgb32[1 + n * 3] = 0;
+    call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(rgb32), 0);  /* LoadRGB32 */
+}
+/* SYSTEM.INI [Amiga] DisplayID=0x...: another screen mode */
+static U32 mode(void)
+{
+    static char b[4096];
+    const char *key = "DisplayID=";
+    long f = Open(path("C:\\WINDOWS\\SYSTEM.INI", 0), 1005), n, i, k;
+    U32 v = 0;
+    if (!f)
+        return 0;
+    n = Read(f, b, 4095);
+    Close(f);
+    for (i = 0; i < n; i++) {
+        for (k = 0; key[k] && up(b[i + k]) == up(key[k]); k++)
+            ;
+        if (!key[k] && (!i || b[i - 1] == '\n')) {
+            for (i += k; i < n && b[i] > ' '; i++) {
+                int c = up(b[i]);
+                if (c == 'X') v = 0;
+                else if (c >= '0' && c <= '9') v = v * 16 + c - '0';
+                else if (c >= 'A' && c <= 'F') v = v * 16 + c - 'A' + 10;
+            }
+            return v;
+        }
+    }
+    return 0;
+}
+static long a_screen(SYSSCREEN *s)
+{
+    static U32 st[32], wt[32];
+    static const U32 sprite[] = { 3UL << 16 | 17, 0, 0, 0, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0, 0, 0, 0 };
+    U32 id = mode(), port, m;
+    int k = 0, i;
+    chip = AllocMem(SCRW / 8 * SCRH * 4 + 8, 0x10002UL);    /* MEMF_CHIP | MEMF_CLEAR */
+    ptrchip = AllocMem(256, 0x10002UL);
+    if (!chip || !ptrchip)
+        return 0;
+    s->planes = (U8 *)((P(chip) + 7) & ~7UL);
+    s->width = SCRW, s->height = SCRH, s->rowbytes = SCRW / 8;
+    W(bitmap, 0) = SCRW / 8 * 4, W(bitmap, 2) = SCRH, B(bitmap, 5) = 4;
+    for (i = 0; i < 4; i++)
+        L(bitmap, 8 + 4 * i) = P(s->planes) + i * (SCRW / 8);
+again:
+    k = 0;
+    st[k++] = 0x80000023UL, st[k++] = SCRW;         /* SA_Width */
+    st[k++] = 0x80000024UL, st[k++] = SCRH;         /* SA_Height */
+    st[k++] = 0x80000025UL, st[k++] = 4;            /* SA_Depth */
+    st[k++] = 0x80000028UL, st[k++] = P("Windows"); /* SA_Title */
+    st[k++] = 0x8000002DUL, st[k++] = 15;           /* SA_Type: CUSTOMSCREEN */
+    st[k++] = 0x8000002EUL, st[k++] = P(bitmap);    /* SA_BitMap */
+    st[k++] = 0x80000032UL, st[k++] = id ? id : 0x8004UL;   /* SA_DisplayID: HIRESLACE */
+    st[k++] = 0x80000034UL, st[k++] = 3;            /* SA_Overscan: OSCAN_MAX */
+    st[k++] = 0x80000036UL, st[k++] = 0;            /* SA_ShowTitle */
+    st[k++] = 0x80000038UL, st[k++] = 1;            /* SA_Quiet */
+    st[k++] = 0x80000039UL, st[k++] = 0;            /* SA_AutoScroll */
+    st[k] = 0;
+    scr = (void *)call(Int, -612, 0, 0, 0, 0, 0, P(st), 0);
+    if (!scr && id) {
+        id = 0;
+        goto again;
+    }
+    if (!scr)
+        return 0;
+    call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(sprite), 0);
+    k = 0;
+    wt[k++] = 0x80000064UL, wt[k++] = 0;            /* WA_Left */
+    wt[k++] = 0x80000065UL, wt[k++] = 0;
+    wt[k++] = 0x80000066UL, wt[k++] = SCRW;
+    wt[k++] = 0x80000067UL, wt[k++] = SCRH;
+    wt[k++] = 0x8000006AUL, wt[k++] = 8 | 0x10 | 0x400; /* WA_IDCMP: buttons, moves, raw keys */
+    /* WA_Flags: BACKDROP, REPORTMOUSE, BORDERLESS, ACTIVATE, RMBTRAP, NOCAREREFRESH, SIMPLE_REFRESH */
+    wt[k++] = 0x8000006BUL, wt[k++] = 0x100 | 0x200 | 0x800 | 0x1000 | 0x10000UL | 0x20000UL | 0x40;
+    wt[k++] = 0x80000070UL, wt[k++] = P(scr);       /* WA_CustomScreen */
+    wt[k++] = 0x80000093UL + 0, wt[k++] = 0;
+    wt[k - 2] = 0, wt[k] = 0;
+    win = (void *)call(Int, -606, 0, 0, 0, 0, 0, P(wt), 0);
+    port = win ? L(win, 86) : 0;
+    m = port;
+    return m != 0;
+}
+
+/* ---- the pointer: 17 black, 18 white, 19 black for what a PC inverts ---- */
+static void a_cursor(const U8 *am, const U8 *xm, long hx, long hy)
+{
+    static U32 t[16];
+    U8 *d = ptrchip;
+    void *old = ptrobj;
+    int y, x, k = 0;
+    if (!win)
+        return;
+    for (y = 0; y < 32; y++)
+        for (x = 0; x < 4; x++) {
+            U8 a = am ? am[y * 4 + x] : 0xFF, o = am ? xm[y * 4 + x] : 0;
+            d[y * 4 + x] = ~(a ^ o) & 0xFF;     /* black, or both 1: inverted */
+            if (!am) d[y * 4 + x] = 0;
+            d[128 + y * 4 + x] = o;
+            /* a=1 o=0 transparent; a=0 o=0 black (1); a=0 o=1 white (2); a=1 o=1 black (3) */
+        }
+    W(pbm, 0) = 4, W(pbm, 2) = 32, B(pbm, 5) = 2;
+    L(pbm, 8) = P(d), L(pbm, 12) = P(d) + 128;
+    t[k++] = 0x80039001UL, t[k++] = P(pbm);     /* POINTERA_BitMap */
+    t[k++] = 0x80039002UL, t[k++] = -hx;        /* XOffset */
+    t[k++] = 0x80039003UL, t[k++] = -hy;        /* YOffset */
+    t[k++] = 0x80039004UL, t[k++] = 2;          /* WordWidth */
+    t[k++] = 0x80039005UL, t[k++] = 6;          /* XResolution: hires */
+    t[k++] = 0x80039006UL, t[k++] = 4;          /* YResolution: the screen's */
+    t[k] = 0;
+    ptrobj = (void *)call(Int, -636, 0, 0, 0, 0, 0, P("pointerclass"), P(t));
+    if (!ptrobj) {
+        ptrobj = old;
+        return;
+    }
+    k = 0;
+    t[k++] = 0x80000097UL, t[k++] = P(ptrobj);  /* WA_Pointer */
+    t[k] = 0;
+    call(Int, -816, 0, 0, 0, 0, P(win), P(t), 0);       /* SetWindowPointerA */
+    if (old)
+        call(Int, -642, 0, 0, 0, 0, P(old), 0, 0);      /* DisposeObject */
+}
+static void a_movecursor(long x, long y) {}
+static void a_beep(void) { call(Int, -96, 0, 0, 0, 0, P(scr), 0, 0); }
+
+/* ---- input ---- */
+static const U8 vks[128] = {
+    0xC0, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 0xBD, 0xBB, 0xDC, 0, 0x60,
+    'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 0xDB, 0xDD, 0, 0x61, 0x62, 0x63,
+    'A', 'S', 'D', 'F', 'G', 'H', 'J', 'K', 'L', 0xBA, 0xDE, 0xDC, 0, 0x64, 0x65, 0x66,
+    0xE2, 'Z', 'X', 'C', 'V', 'B', 'N', 'M', 0xBC, 0xBE, 0xBF, 0, 0x6E, 0x67, 0x68, 0x69,
+    0x20, 8, 9, 13, 13, 0x1B, 0x2E, 0, 0, 0, 0x6D, 0, 0x26, 0x28, 0x27, 0x25,
+    0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79, 0x90, 0x91, 0x6F, 0x6A, 0x6B, 0x2D,
+    0x10, 0x10, 0x14, 0x11, 0x12, 0, 0, 0,
+};
+static U8 ralt, numoff, prev1c, prev1q, prev2c, prev2q;
+static long maprk(long code, long qual, long dead)
+{
+    static U8 ev[24], buf[8];
+    long n;
+    int i;
+    for (i = 0; i < 24; i++)
+        ev[i] = 0;
+    ev[4] = 1;
+    W(ev, 6) = code, W(ev, 8) = qual;
+    if (dead)
+        ev[10] = prev1c, ev[11] = prev1q, ev[12] = prev2c, ev[13] = prev2q;
+    n = call(Key, -42, 0, 6, 0, 0, P(ev), P(buf), 0);       /* MapRawKey */
+    return n == 1 ? buf[0] : 0;
+}
+static long a_tochar(long code, long sh)
+{
+    long q = (sh & 1 ? 1 : 0) | (sh & 2 ? 8 : 0) | (sh & 8 ? 4 : 0) | (ralt ? 0x20 : 0);
+    if (code >= 128 || (numoff && vks[code] >= 0x60 && vks[code] <= 0x69))
+        return 0;
+    return maprk(code, q, 1);
+}
+static long key(SYSEVENT *e, long code)
+{
+    static const U8 nav[10] = { 0x2D, 0x23, 0x28, 0x22, 0x25, 0x0C, 0x27, 0x24, 0x26, 0x21 };
+    long upk = code & 0x80, v, ext = 0;
+    code &= 0x7F;
+    if (code == 0x65) {                 /* right Alt: the keymap's characters */
+        ralt = !upk;
+        return 0;
+    }
+    v = vks[code];
+    if (!v)
+        return 0;
+    if (code < 0x40 && !(v >= 0x60 && v <= 0x6F)) {     /* the keymap's letters */
+        long c = up((int)maprk(code, 0, 0));
+        if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9' && code < 11))
+            v = c;
+    }
+    if (v == 0x90 && !upk)
+        numoff ^= 1;
+    if (numoff && v >= 0x60 && v <= 0x69)
+        v = nav[v - 0x60], ext = 2;
+    if (v >= 0x21 && v <= 0x2E)
+        ext = 2;
+    e->type = SE_KEY, e->a = v, e->b = code, e->c = (upk ? 1 : 0) | ext;
+    return 1;
+}
+static long a_input(SYSEVENT *e)
+{
+    void *m;
+    static long px = -1, py = -1;
+    while (win && (m = GetMsg(L(win, 86))) != 0) {
+        U32 c = L(m, 20);
+        long code = W(m, 24), q = W(m, 26), x = (short)W(m, 32), y = (short)W(m, 34);
+        ReplyMsg(m);
+        if (x < 0) x = 0;
+        if (y < 0) y = 0;
+        if (x >= SCRW) x = SCRW - 1;
+        if (y >= SCRH) y = SCRH - 1;
+        if (c == 0x10) {                /* moves: the last of those waiting */
+            U32 port = L(win, 86), n = L(port, 20);
+            if (L(n, 0) && L(n, 20) == 0x10)
+                continue;
+            if (x == px && y == py)
+                continue;
+            px = x, py = y;
+            e->type = SE_MOUSE, e->a = x, e->b = y, e->c = 0;
+            return 1;
+        }
+        if (c == 8) {
+            long b = code == 0x68 ? 2 : code == 0xE8 ? 4 : code == 0x69 ? 8 : code == 0xE9 ? 16 : 0;
+            if (!b)
+                continue;
+            px = x, py = y;
+            e->type = SE_MOUSE, e->a = x, e->b = y, e->c = b;
+            return 1;
+        }
+        if (c == 0x400) {
+            if (key(e, code)) {
+                if (!(code & 0x80) && code < 0x60) {
+                    /* two keys back, for dead keys */
+                    static U8 lc, lq;
+                    prev2c = prev1c, prev2q = prev1q;
+                    prev1c = lc, prev1q = lq;
+                    lc = (U8)code, lq = (U8)q;
+                }
+                return 1;
+            }
+        }
+    }
+    return 0;
+}
+
+static void a_flush(void *p, U32 n) { call(Exec, -642, n, 0x808, 0, 0, P(p), 0, 0); }
+static void a_exit(long c) { ami_done(); }
+
+static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_input, a_tochar, a_screen,
+    a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
+    a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
+    a_volume, a_exec, a_exit, a_flush };
+extern void kernel_main(struct sysif *s, const char *shell);
+void ami_run(void) { kernel_main(&S, 0); }
+
+U32 ami_init(void)
+{
+    long l;
+    Exec = (void *)L(0, 4);
+    self = FindTask(0);
+    if (!L(self, 172)) {                /* pr_CLI: none, from the Workbench */
+        WaitPort(P(self) + 92);
+        wbmsg = GetMsg(P(self) + 92);
+    }
+    Dos = OpenLib("dos.library", 39);
+    Int = OpenLib("intuition.library", 39);
+    Gfx = OpenLib("graphics.library", 39);
+    Key = OpenLib("keymap.library", 37);
+    if (!Dos || !Int || !Gfx || !Key)
+        return 0;
+    oldwp = L(self, 184);
+    L(self, 184) = 0xFFFFFFFFUL;        /* no "Please insert" requesters */
+    tport = CreateMsgPort();
+    treq = tport ? CreateIORequest(tport, 40) : 0;
+    if (!treq || OpenDevice("timer.device", 1, treq))
+        return 0;
+    Timer = (void *)L(treq, 20);
+    drives();
+    l = Lock(path("C:\\DEBUG", 0));
+    if (l)
+        UnLock(l), logging = 1;
+    stack = AllocMem(STACK, 1);
+    return stack ? P(stack) + STACK - 16 : 0;
+}
+void ami_close(void)
+{
+    int i;
+    for (i = 0; i < NFIND; i++)
+        if (fnd[i].lock)
+            UnLock(fnd[i].lock);
+    if (win) {
+        call(Int, -60, 0, 0, 0, 0, P(win), 0, 0);       /* ClearPointer */
+        call(Int, -72, 0, 0, 0, 0, P(win), 0, 0);       /* CloseWindow */
+    }
+    if (ptrobj)
+        call(Int, -642, 0, 0, 0, 0, P(ptrobj), 0, 0);
+    if (scr)
+        call(Int, -66, 0, 0, 0, 0, P(scr), 0, 0);       /* CloseScreen */
+    if (chip)
+        FreeMem(chip, SCRW / 8 * SCRH * 4 + 8);
+    if (ptrchip)
+        FreeMem(ptrchip, 256);
+    if (pool)
+        FreeMem(pool, poolsize);
+    if (stack)
+        FreeMem(stack, STACK);
+    if (Timer)
+        CloseDevice(treq);
+    if (treq)
+        DeleteIORequest(treq);
+    if (tport)
+        DeleteMsgPort(tport);
+    if (Dos)
+        L(self, 184) = oldwp;
+    if (Key) CloseLib(Key);
+    if (Gfx) CloseLib(Gfx);
+    if (Int) CloseLib(Int);
+    if (Dos) CloseLib(Dos);
+    if (wbmsg) {
+        call(Exec, -132, 0, 0, 0, 0, 0, 0, 0);          /* Forbid: until we are gone */
+        ReplyMsg(wbmsg);
+    }
+}
