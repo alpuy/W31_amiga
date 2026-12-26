@@ -4,6 +4,7 @@ show 1
 rect 0 0 416 202
 min  0 218
 item File Manager | WINFILE.EXE | WINFILE.EXE
+item Control Panel | CONTROL.EXE | CONTROL.EXE
 item Notepad | NOTEPAD.EXE | NOTEPAD.EXE
 item Write | WRITE.EXE | WRITE.EXE
 item Paintbrush | PBRUSH.EXE | PBRUSH.EXE

@@ -1471,6 +1471,18 @@ void file_command(LPDIRWIN d, WPARAM id)
     case IDM_RUN:
         run_dialog("DLG_RUN", (FARPROC)RunDlgProc);
         break;
+    case IDM_AMIGAICON: {
+        char name[PATHLEN], full[PATHLEN];
+        LPCSTR p = op_from ? (LPCSTR)GlobalLock(op_from) : NULL;
+        if (p && next_name(&p, name, sizeof name))
+            full_path(d, name, full);
+        else
+            s_cpy(full, d->path, sizeof full);
+        if (op_from)
+            GlobalUnlock(op_from);
+        amiga_icon_info(g_frame, g_hinst, full);
+        break;
+    }
     case IDM_ATTRIBS:
         if (g_wfw)
             properties();

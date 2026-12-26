@@ -264,6 +264,8 @@ void treewin_set_drive(LPDIRWIN d, int drive)
         return;
     if (g_wfw)
         net_restore(drive);
+    if (!disk_ready(drive))
+        return;
     if (!drive_dir(drive, cwd)) {
         /* a drive DOS cannot read (A: without a disk in DOSBox): "Error
            Selecting Drive", "Drive A does not exist." (WF06) */
@@ -294,6 +296,8 @@ void treewin_open_drive(int drive)
     char cwd[PATHLEN];
     if (g_wfw)
         net_restore(drive);
+    if (!disk_ready(drive))
+        return;
     if (!drive_dir(drive, cwd)) {
         char text[64], title[40];
         LoadString(g_hinst, IDS_SELDRIVE, title, sizeof title);

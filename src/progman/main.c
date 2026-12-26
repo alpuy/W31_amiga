@@ -555,6 +555,9 @@ static void command(HWND hwnd, WORD id)
     case IDM_DELETE:
         cmd_delete(hwnd);
         break;
+    case IDM_AMIGAICON:
+        cmd_amigaicon(hwnd);
+        break;
     case IDM_PROPERTIES:
         cmd_properties(hwnd);
         break;
@@ -659,6 +662,7 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 #endif
         window_menu = GetSubMenu(GetMenu(hwnd), MENU_WINDOW);
         file_menu = GetSubMenu(GetMenu(hwnd), MENU_FILE);
+        InsertMenu(file_menu, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_AMIGAICON, "Amiga &Icon Information...");
         InsertMenu(file_menu, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_AMIGA, "&Find Amiga Programs");
         cc.hWindowMenu = window_menu;
         cc.idFirstChild = IDM_FIRSTCHILD;

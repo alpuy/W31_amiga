@@ -10,6 +10,7 @@
 #define SE_MOUSE  2     /* a, b = x, y; c = buttons changed (MOUSE driver's bits) */
 #define SE_QUIT   3
 #define SE_REDRAW 4
+#define SE_DISK   5     /* a: the drives that changed, 1 << drive */
 
 typedef struct { long type, a, b, c; } SYSEVENT;
 
@@ -35,6 +36,39 @@ typedef struct {
     unsigned short cdat, bdat, adat;
     unsigned short h, w;                /* lines, words a line */
 } SYSBLIT;
+
+/* disk(): a floppy drive's work. DK_OPEN takes the drive from AmigaDOS
+   until DK_CLOSE; the tracks are of DK_OPEN's sectors * 512 bytes, the
+   two sides one after the other. Answers: DKE_* below 0 */
+#define DK_STATE    0   /* 0 a disk AmigaDOS reads, else DKE_* */
+#define DK_OPEN     1   /* sectors a track */
+#define DK_READ     2   /* arg track, buf */
+#define DK_WRITE    3   /* arg track, buf (NULL: empty): formats, and reads it back */
+#define DK_CLOSE    4
+#define DK_INIT     5   /* arg 0 OFS, 1 FFS; buf the name: an empty disk */
+#define DK_BOOT     6   /* the disk can start an Amiga */
+#define DK_LABEL    7   /* buf: the new name */
+#define DK_NAME     8   /* buf (32): the whole name */
+#define DKE_NODRIVE (-1)
+#define DKE_NODISK  (-2)
+#define DKE_PROTECT (-3)
+#define DKE_NOTDOS  (-4)
+#define DKE_ERROR   (-5)
+#define DKTRACKS    160
+
+/* icon(): what a Workbench icon says besides its picture */
+typedef struct {
+    long type;                          /* 1 disk 2 drawer 3 tool 4 project 5 trashcan */
+    long stack;
+    char comment[80];                   /* the file's */
+    char tool[256];                     /* the default tool */
+    char types[8192];                   /* the tool types, a line each */
+} SYSICON;
+
+/* setting(): the machine's own preferences */
+#define ST_KEYS  0      /* a: ms until a key repeats, b: ms between */
+#define ST_MOUSE 1      /* a: 1 fast 2 slower 4 slowest, b: accelerated */
+#define ST_TIME  2      /* a: seconds since 1978, b: 0 */
 
 struct sysif {
     void *(*mem_pool)(unsigned long *size);         /* the one big pool */
@@ -72,6 +106,9 @@ struct sysif {
     void (*flush)(void *p, unsigned long n);        /* code written: caches */
     void (*blit)(const SYSBLIT *b, long n);         /* n blits; the last may still run */
     void (*blit_wait)(void);
+    long (*disk)(long op, long drive, long arg, void *buf);
+    long (*icon)(long set, const char *path, SYSICON *i);   /* 0 ok, 2 no icon, else a DOS error */
+    long (*setting)(long what, long a, long b);
 };
 extern struct sysif *sys;
 #endif

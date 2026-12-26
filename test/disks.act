@@ -1,0 +1,47 @@
+# floppies, icons and Control Panel; F11, F12: two disks; captions with their times go to $S/cap.txt
+T0=$(date +%s.%N)
+c(){ xdotool mousedown 1; sleep .07; xdotool mouseup 1; sleep .07; }
+dc(){ c; c; }
+k(){ xdotool key --delay 60 "$@"; }
+t(){ xdotool type --delay ${2:-80} "$1"; }
+cap(){ echo "$(echo "$(date +%s.%N) - $T0" | bc)|$1" >> $S/cap.txt; }
+snap(){ N=$((${N:-0}+1)); import -window root $S/v$(printf %02d $N).png; }
+MX=0; MY=0
+step(){ xdotool mousemove_relative -- $1 $2; sleep .05; }
+go(){ local dx=$(($1-MX)) dy=$(($2-MY)) n i px=0 py=0 x y; n=$(( (${dx#-}>${dy#-}?${dx#-}:${dy#-})/10+1 ))
+ for ((i=1;i<=n;i++)); do x=$((dx*i/n)); y=$((dy*i/n)); step $((x-px)) $((y-py)); px=$x; py=$y; done; MX=$1; MY=$2; sleep .2; }
+home(){ for i in {1..12}; do step -25 -25; done; sleep 1; MX=0; MY=0; }
+menu(){ k F10; sleep .3; k Return; sleep .9; k $1; }           # File menu, then a letter
+# the middle of Reversi's square (column row from 0) on Windows' screen
+board(){ import -window root $S/b.png; python3 -c "
+import sys;from PIL import Image
+im=Image.open('$S/b.png').convert('RGB');W,H=im.size;p=im.load()
+g=[(x,y) for y in range(0,H,2) for x in range(0,W,2) if p[x,y][1]>100 and p[x,y][0]<30 and p[x,y][2]<30]
+x0=min(a for a,b in g);x1=max(a for a,b in g);y0=min(b for a,b in g);y1=max(b for a,b in g)
+print(int(((x0+(x1-x0)*($1+.5)/8)-69)/1.04),int(((y0+(y1-y0)*($2+.5)/8)-53)/1.05))"; }
+
+WF="k F10; sleep .3; k Return; sleep .9; k r; sleep 2; t winfile; k Return; sleep 5"
+DM="k F10; sleep .3; k Right; k Return; sleep 1"
+sleep 21; home
+cap "Windows 3.1 en el Amiga: discos, iconos y Panel de control"
+k F11; sleep 2; eval "$WF"
+cap "Un disquete sin formatear: Windows ofrece formatearlo"
+k ctrl+a; sleep 5; snap; k y; sleep 3
+k l; sleep .3; t 'Mi Disco'; k Tab; k space; k Tab; k space; sleep 1
+cap "Con nombre, arrancable y formato rápido"
+snap; k Return; sleep 3; k y; sleep 9; snap; k n; sleep 5; snap
+cap "Cambio de disquete: File Manager lo ve solo"
+k F12; sleep 7; snap
+cap "Disk > Label Disk: cambiar el nombre"
+eval "$DM"; k l; sleep 3; k Delete; t 'Cartas 2026'; sleep .5; k Return; sleep 6; snap
+cap "Información de un icono de Amiga"
+k ctrl+f; sleep 5; k Tab; k s; sleep .4; k s; sleep .5; k F10; k Return; sleep .6; k i; sleep 3
+k Tab; k Tab; t 'Mi nota'; k Tab; t 'PRUEBA=1'; k Return; t '(OTRA=dos)'; sleep .5; go 420 120; snap; c; sleep 4; snap
+k F10; k Return; sleep .6; k i; sleep 3; cap "Los cambios quedan guardados en el icono"; snap; sleep 2; k Escape; sleep 1
+k F10; k Return; sleep .6; k x; sleep 3
+cap "Panel de control: colores"
+k F10; sleep .3; k Return; sleep .9; k r; sleep 2; t control; k Return; sleep 8; snap
+k Return; sleep 4; for i in 1 2 3 4; do k Down; sleep .7; done; snap; k Return; sleep 6; snap
+cap "Raton, escritorio, teclado, país, fecha y hora"
+for i in 1 2 3 4 5; do k Right; sleep .4; k Return; sleep 3; k Escape; sleep 1; done; snap
+sleep 2

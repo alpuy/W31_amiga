@@ -1017,11 +1017,12 @@ static HWND mnemonic_item(HWND dlg, char ch)
    superclass of one) without ES_WANTRETURN. Any other control that wants
    all keys has them. */
 extern LRESULT WINAPI __loadds EditWndProc(HWND, UINT, WPARAM, LPARAM);
-static BOOL edit_wants_return(HWND h)
+static BOOL edit_wants_return(HWND h, BOOL esc)
 {
     PWND w = valid_wnd(h);
     char cls[16];
-    if (!w || (w->style & (ES_MULTILINE | ES_WANTRETURN)) != ES_MULTILINE)
+    /* (ES_WANTRETURN is about Enter alone: Esc still cancels, Tab goes to the next control) */
+    if (!w || (w->style & (ES_MULTILINE | (esc ? 0 : ES_WANTRETURN))) != ES_MULTILINE)
         return TRUE;
     GetClassName(h, cls, sizeof cls);
     return lstr_cmpi(cls, "Edit") && ((PCLS)NP0(w->cls))->lpfnWndProc != (WNDPROC)EditWndProc;
@@ -1045,7 +1046,9 @@ BOOL WINAPI IsDialogMessage(HWND dlg, MSG __far *m)
        US54) but Enter presses the default button (3.1 SDK, ES_WANTRETURN)
        and Esc cancels as in any other control (UNVERIFIED on 3.1) */
     if ((code & DLGC_WANTALLKEYS) && m->message == WM_KEYDOWN &&
-        (m->wParam == VK_RETURN || m->wParam == VK_ESCAPE) && !edit_wants_return(m->hwnd))
+        (m->wParam == VK_RETURN || m->wParam == VK_ESCAPE ||
+         (m->wParam == VK_TAB && !(GetKeyState(VK_CONTROL) & 0x8000))) &&
+        !edit_wants_return(m->hwnd, m->wParam != VK_RETURN))
         code &= ~DLGC_WANTALLKEYS;
     if (code & DLGC_WANTMESSAGE) {
         TranslateMessage(m);

@@ -212,6 +212,9 @@ static void status_text(const char FAR *s)
         SetWindowText(hstatus, s);
 }
 
+extern LONG FAR PASCAL CPlApplet(HWND, UINT, LPARAM, LPARAM);
+extern int __cdecl cpl_libmain(HINSTANCE h);
+
 /* load one applet DLL; FALSE if it gives no applets */
 static BOOL load_module(const char FAR *path)
 {
@@ -232,7 +235,10 @@ static BOOL load_module(const char FAR *path)
     SetErrorMode(oldmode);
     if ((UINT)h < 32)
         return FALSE;
-    proc = (APPLET_PROC)GetProcAddress(h, "CPlApplet");
+    /* MAIN.CPL has the resources, this program its code */
+    proc = NULL;
+    if (lstrlen(path) >= 8 && !lstrcmpi(path + lstrlen(path) - 8, "MAIN.CPL") && cpl_libmain(h))
+        proc = CPlApplet;
     if (!proc) {
         FreeLibrary(h);
         return FALSE;
@@ -334,7 +340,8 @@ static HLOCAL mmcpl_keys(void)
         int n;
         if (!h)
             return NULL;
-        n = GetPrivateProfileString(s_mmcpl, NULL, "", (char *)h, size, s_control_ini);
+        n = GetPrivateProfileString(s_mmcpl, NULL, "", LocalLock(h), size, s_control_ini);
+        LocalUnlock(h);
         if ((UINT)n < size - 2 || size >= 0x8000)
             return h;
         LocalFree(h);
@@ -365,13 +372,14 @@ static void load_all(void)
     }
     if ((keys = mmcpl_keys()) != NULL) {
         const char *k;
-        for (k = (const char *)keys; *k; k += lstrlen(k) + 1) {
+        for (k = (const char *)LocalLock(keys); *k; k += lstrlen(k) + 1) {
             if (is_geometry_key(k))
                 continue;
             GetPrivateProfileString(s_mmcpl, k, "", val, sizeof val, s_control_ini);
             if (val[0])
                 load_module(val);
         }
+        LocalUnlock(keys);
         LocalFree(keys);
     }
     /* the SYSTEM directory's other *.CPL files, in directory order; all

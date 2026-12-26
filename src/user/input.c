@@ -47,6 +47,7 @@ HWND hwndCapture, hwndFocus, hwndActive;
 HQUEUE __far hqInput;
 static HCURSOR hcurCurrent;
 static HCURSOR hcurSetByMsg;    /* the cursor the last WM_SETCURSOR left */
+extern void ms_setspeed(int t1, int speed);     /* the Amiga's pointer (kernel) */
 int menu_mode;                  /* menu loops running: the arrow stays */
 static int cursor_level;        /* ShowCursor's count */
 static RECT __far rcClip;
@@ -349,7 +350,11 @@ void input_init(void)
     dblclk_time = GetProfileInt("windows", "DoubleClickSpeed", 452);
     mthresh1 = GetProfileInt("windows", "MouseThreshold1", 2);
     mthresh2 = GetProfileInt("windows", "MouseThreshold2", 0);
-    mspeed = GetProfileInt("windows", "MouseSpeed", 1);
+    mspeed = GetProfileInt("windows", "MouseSpeed", -1);
+    if (mspeed == -1)
+        mspeed = 1;
+    else
+        ms_setspeed(mthresh1, mspeed);      /* chosen in Control Panel */
     mouse_swapped = sysmet[SM_SWAPBUTTON];
     /* the display's cursor procedure, as fast as the system timer goes
        (US1: CreateSystemTimer(0, DISPLAY.CheckCursor)) */
@@ -556,6 +561,7 @@ void mouse_accel(int __far *get, const int __far *set)
         mthresh1 = set[0];
         mthresh2 = set[1];
         mspeed = set[2];
+        ms_setspeed(mthresh1, mspeed);
     }
 }
 

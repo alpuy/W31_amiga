@@ -47,9 +47,10 @@ PROGRAMAS Y JUEGOS DE AMIGA
   a Windows. Se lanza como en el Workbench: con los tooltypes, la pila y
   la herramienta de su icono. WHDLoad tiene que estar instalado en C:.
   Tambien desde File Manager, o con File > Run (los que no tienen icono):
-      A:  DF0:          C:  el cajon Windows31
+      A:  DF0:          B:  DF1:
+      C:  el cajon Windows31
       D:  SYS:          E:  RAM:
-      F: en adelante    los demas volumenes montados al arrancar
+      F: en adelante    los demas volumenes
   Los nombres que no caben en 8.3 se ven acortados, como PROGR~3F.
   Un juego de disquete que arranca solo: Amiga > Restart Amiga, mete el
   disco en DF0: y pulsa Return.
@@ -64,16 +65,34 @@ PROGRAMAS Y JUEGOS DE AMIGA
   Un juego que necesite toda la memoria Chip, o que no funcione en un
   A1200, tampoco funcionara desde aqui.
 
+DISCOS E ICONOS DE AMIGA (File Manager)
+  Al meter o cambiar un disquete, su ventana se actualiza sola.
+  Disk > Format Disk       formatea un disquete de 880 KB: FFS u OFS.
+                           Quick Format solo escribe lo imprescindible.
+                           Make System Disk lo hace arrancable; el
+                           S:Startup-Sequence lo pones tu.
+  Disk > Copy Disk         copia de A: a B:, o con una sola unidad.
+  Disk > Label Disk        cambia el nombre.
+  File > Amiga Icon Information (tambien en Program Manager): tooltypes,
+  pila, herramienta y comentario de un icono.
+  Formatear y copiar BORRAN el disco de destino.
+
+PANEL DE CONTROL (grupo Main)
+  Color, Mouse, Desktop, Keyboard, International y Date/Time (cambia el
+  reloj del Amiga). El teclado y el raton del Amiga vuelven a como
+  estaban al salir de Windows.
+
 PROGRAMAS INCLUIDOS (compilados para 68020)
   Program Manager, File Manager, Notepad, Write, Paintbrush, Calculator,
   Clock, Calendar, Cardfile, Character Map, Task Manager, System Editor,
-  Klondike (solitario), Reversi y About.
+  Klondike (solitario), Reversi, Control Panel y About.
+  Notepad abre los textos de Amiga y los guarda como estaban.
   Los archivos .TXT .BMP .WRI .CRD y .CAL usan el formato del PC.
 
 LIMITES
   - NO ejecuta programas .EXE de Windows: son codigo x86. Solo los
     recompilados para este port y los programas nativos de Amiga.
-  - Faltan: Control Panel, ayuda (WinHelp), impresion, sonido, fuentes
+  - Faltan: ayuda (WinHelp), impresion, sonido, fuentes
     TrueType, objetos OLE, red y ventana de MS-DOS.
   - Los textos estan en ingles.
   - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.

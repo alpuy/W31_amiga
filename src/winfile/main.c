@@ -391,6 +391,9 @@ static void init_menu(HMENU m, int pos)
             prop = f == d->treelb || files + dirs > 0;
             print = f == d->dirlb && (files > 0 || !dirs);
         }
+        if (GetMenuState(m, IDM_AMIGAICON, MF_BYCOMMAND) == (UINT)-1)
+            InsertMenu(m, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_AMIGAICON, "Amiga &Icon Information...");
+        EnableMenuItem(m, IDM_AMIGAICON, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_ATTRIBS, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_PRINT, MF_BYCOMMAND | (print ? MF_ENABLED : MF_GRAYED));
     } else if (pos == MENU_VIEW && d) {
@@ -609,6 +612,7 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
     case IDM_DELETE:
     case IDM_RENAME:
     case IDM_ATTRIBS:
+    case IDM_AMIGAICON:
     case IDM_RUN:
     case IDM_PRINT:
     case IDM_MAKEDIR:
@@ -814,6 +818,10 @@ LRESULT CALLBACK _export FrameWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
             ini_save();
         return 0;
     case WM_FILESYSCHANGE:
+        if (wp) {
+            disks_changed((DWORD)lp);
+            return 0;
+        }
         files_changed();
         return 0;
     case WM_DESTROY:

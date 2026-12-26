@@ -11,50 +11,15 @@
 #include <windows.h>
 #include "cplutil.h"
 
-extern void FAR PASCAL DOS3Call(void);
+#include "dosapi.h"
 
 BOOL cpl_find(const char FAR *spec, WORD attr, CPLFIND FAR *f, BOOL first)
 {
-    BOOL ok = FALSE;
-    WORD dseg = SELECTOROF(spec), doff = OFFSETOF(spec);
-    WORD tseg = SELECTOROF(f), toff = OFFSETOF(f);
-    WORD oseg = 0, ooff = 0;
-    _asm {
-        push ds
-        push es
-        mov ah, 2Fh             /* the caller's DTA */
-        call DOS3Call
-        mov oseg, es
-        mov ooff, bx
-        mov dx, toff
-        mov ds, tseg
-        mov ah, 1Ah
-        call DOS3Call
-        pop es
-        pop ds
-        push ds
-        mov dx, doff
-        mov ds, dseg
-        mov cx, attr
-        mov ah, 4Eh
-        cmp first, 0
-        jne go
-        mov ah, 4Fh
-    go:
-        call DOS3Call
-        pop ds
-        mov ax, 1
-        jnc done
-        xor ax, ax
-    done:
-        mov ok, ax
-        push ds
-        mov dx, ooff
-        mov ds, oseg
-        mov ah, 1Ah
-        call DOS3Call
-        pop ds
-    }
+    void *old = dos_getdta();
+    BOOL ok;
+    dos_setdta(f);
+    ok = (first ? dos_findfirst(spec, attr) : dos_findnext()) == 0;
+    dos_setdta(old);
     return ok;
 }
 
@@ -83,38 +48,16 @@ int cpl_sysdir(char *buf, int size)
 
 BOOL cpl_curdir(char *buf, int size)
 {
-    char d[64];                         /* DOS: at most 64 bytes */
-    WORD dseg = SELECTOROF((char FAR *)d), doff = OFFSETOF((char FAR *)d);
-    BYTE drive = 0;
-    WORD ok = 0;
-    _asm {
-        mov ah, 19h
-        call DOS3Call
-        mov drive, al
-        push ds
-        push si
-        mov dl, al
-        inc dl
-        mov si, doff
-        mov ds, dseg
-        mov ah, 47h
-        call DOS3Call
-        pop si
-        pop ds
-        mov ax, 1
-        jnc cdok
-        xor ax, ax
-    cdok:
-        mov ok, ax
-    }
+    char d[100];
     if (size > 0)
         buf[0] = 0;
-    if (!ok || size < 4)
+    if (size < 4)
         return FALSE;
-    buf[0] = (char)('A' + drive);
+    buf[0] = (char)('A' + dos_getdrive());
     buf[1] = ':';
     buf[2] = '\\';
-    d[sizeof d - 1] = 0;
+    d[0] = 0;
+    dos_getcwd(0, d);
     lstrcpyn(buf + 3, d, size - 3);
     return TRUE;
 }

@@ -303,9 +303,22 @@ static long h_volume(long d, char *l, unsigned long *t, unsigned long *f)
 static long h_exec(const char *p, const char *a, const char *d) { long f = h_open(p, 0); unsigned long w = 0; if (f >= 0) { h_read(f, &w, 4); h_close(f); } if (w != 0x3F3) return 11; h_log("exec "); h_log(p); h_log(" "); h_log(a); h_log("\n"); return 0; }
 static void h_exit(long c) { sc(1, c, 0, 0, 0, 0); }
 static void h_flush(void *p, unsigned long n) {}
+static long h_disk(long op, long d, long a, void *b) { return op == DK_STATE ? 0 : DKE_NODRIVE; }
+/* one icon for tests: kept while it runs */
+static long h_icon(long set, const char *p, SYSICON *i)
+{
+    static SYSICON one = { 4, 4096, "", "IconX", "" };
+    char *a = (char *)(set ? &one : i), *b = (char *)(set ? i : &one);
+    long n;
+    for (n = 0; n < (long)sizeof one; n++)
+        a[n] = b[n];
+    h_log(set ? "icon set " : "icon get "), h_log(one.tool), h_log(" "), h_log(one.comment), h_log("\n"), h_log(one.types), h_log("\n");
+    return 0;
+}
+static long h_setting(long w, long a, long b) { return 0; }
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

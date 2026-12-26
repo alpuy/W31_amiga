@@ -11,6 +11,8 @@
  * the bar focused choose a drive.
  */
 #include "winfile.h"
+#include "sysif.h"
+struct sysif *k_sys(void);
 
 int g_ndrives;
 BYTE g_drivelist[26];                   /* drive numbers, 0 = A: */
@@ -134,7 +136,7 @@ static void drive_rect(int i, RECT FAR *r)
 static struct {
     BYTE known;                         /* DI_* */
     BOOL freeok;
-    char label[12];
+    char label[32];
     DWORD fr, tot;
 } drive_info[26];                       /* the letters A to Z */
 
@@ -147,23 +149,15 @@ void drive_forget(int drive)
 /* the volume label of a drive, "" if none; FALSE if it cannot be read */
 BOOL volume_label(int drive, LPSTR out, int n)
 {
-    FINDBUF f;
-    char spec[8], t[12];
+    char t[32];
     BOOL keep = drive >= 0 && drive < 26;
     if (keep && (drive_info[drive].known & DI_LABEL)) {
         s_cpy(out, drive_info[drive].label, n);
         return TRUE;
     }
     t[0] = 0;
-    spec[0] = (char)('A' + drive);
-    s_cpy(spec + 1, ":\\*.*", sizeof spec - 1);
-    if (dos_findfirst(spec, ATTR_VOLUME, &f) == 0 && (f.attr & ATTR_VOLUME)) {
-        int i, k = 0;
-        for (i = 0; f.dosname[i] && k < (int)sizeof t - 1; i++)
-            if (f.dosname[i] != '.')        /* the label has no dot */
-                t[k++] = f.dosname[i];
-        t[k] = 0;
-    }
+    if (k_sys()->disk(DK_NAME, drive, 0, t))
+        t[0] = 0;
     if (!t[0] && lfn_drive(drive)) {    /* (DOS's first: obs LF4) */
         char l[32];
         lfn_label(drive, l);
@@ -210,7 +204,7 @@ static void paint(HWND w)
     HFONT of = SelectObject(dc, g_font);
     HBRUSH frame;
     int i;
-    char label[24], t[48];
+    char label[32], t[48];
     GetClientRect(w, &rc);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));

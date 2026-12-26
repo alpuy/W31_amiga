@@ -54,6 +54,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_MAKEDIR         111
 #define IDM_EXIT            115
 #define IDM_SELECT          116
+#define IDM_AMIGAICON       118         /* Amiga Icon Information (crt/iconinfo.c) */
 #define IDM_UNDELETE        117         /* WfW: with an undelete library */
 #define IDM_DISKCOPY        201
 #define IDM_LABEL           202
@@ -555,6 +556,9 @@ BOOL  next_name(LPCSTR FAR *p, LPSTR buf, int n);
 int   run_dialog(LPCSTR name, FARPROC proc);
 void  full_path(LPDIRWIN d, LPCSTR name, LPSTR out);
 void  refresh_all(void);
+BOOL  disk_ready(int drive);
+void  disks_changed(DWORD mask);
+void  amiga_icon_info(HWND owner, HINSTANCE inst, LPCSTR path);
 BOOL  dos_match(LPCSTR name, LPCSTR pat);
 
 /* ini.c */

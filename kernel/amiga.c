@@ -102,6 +102,8 @@ static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer, *Icon;
 #define GetProgramDir() DOS(-600, 0, 0, 0)
 #define LockDosList(f) DOS(-654, f, 0, 0)
 #define UnLockDosList(f) DOS(-660, f, 0, 0)
+#define AttemptLockDosList(f) ((U32)DOS(-666, f, 0, 0))
+#define Inhibit(n, f) DOS(-726, n, f, 0)
 #define NextDosEntry(d, f) DOS(-690, d, f, 0)
 
 static void *self, *wbmsg, *stack, *tport, *treq, *scr, *win, *chip, *ptrchip, *ptrobj, *pool;
@@ -133,48 +135,119 @@ static void a_log(const char *s)
    F: and on the other volumes mounted at the start ---- */
 #define NDRV 26
 static char drv[NDRV][64];
+static U8 on[NDRV];                     /* a letter in use now */
+static U32 vols[NDRV];                  /* what is in it: its volume */
+static U32 changed;                     /* drives changed, for SE_DISK */
+
+static U32 locktask(const char *n)
+{
+    long l = Lock(n);
+    U32 t = 0;
+    if (l) {
+        t = L(l << 2, 12);              /* fl_Task */
+        UnLock(l);
+    }
+    return t;
+}
+static int same_name(const char *a, const char *b)
+{
+    while (*a && up((U8)*a) == up((U8)*b))
+        a++, b++;
+    return *a == *b;
+}
+/* the volumes there are now: what is in A: and B:, a letter for each of the
+   others. A letter stays its volume's while it is away. */
+static void volumes(void)
+{
+    static char name[16][34];
+    static U32 node[16];
+    static U32 fixed[3];
+    U32 d, e, fl[2], in[2] = { 0, 0 };
+    U8 seen[NDRV];
+    long n = 0, i, k;
+    if (!fixed[1])
+        for (i = 0; i < 3; i++)
+            fixed[i] = locktask(drv[2 + i]);
+    fl[0] = fl[1] = 0;
+    for (d = LockDosList(4 | 1), e = d; (e = NextDosEntry(e, 4)) != 0; ) {     /* devices */
+        U8 *b = (U8 *)(L(e, 40) << 2);
+        if (b[0] == 3 && up(b[1]) == 'D' && up(b[2]) == 'F' && (b[3] == '0' || b[3] == '1')) {
+            k = b[3] - '0';
+            fl[k] = L(e, 8);
+            cpy(drv[k], k ? "DF1:" : "DF0:");
+            on[k] = 1;
+        }
+    }
+    UnLockDosList(4 | 1);
+    for (d = LockDosList(8 | 1), e = d; (e = NextDosEntry(e, 8)) != 0; ) {     /* volumes */
+        U8 *b = (U8 *)(L(e, 40) << 2);
+        U32 t = L(e, 8);
+        if (!t || b[0] > 30)            /* not in a drive now */
+            continue;
+        if (t == fl[0] || t == fl[1]) {
+            in[t == fl[0] ? 0 : 1] = e ^ L(e, 40);
+            continue;
+        }
+        if (t == fixed[0] || t == fixed[1] || t == fixed[2] || n == 16)
+            continue;
+        for (i = 0; i < b[0]; i++)
+            name[n][i] = b[1 + i];
+        name[n][i] = ':', name[n][i + 1] = 0;
+        node[n++] = e ^ L(e, 40);
+    }
+    UnLockDosList(8 | 1);
+    for (k = 0; k < 2; k++)
+        if (in[k] != vols[k])
+            vols[k] = in[k], changed |= 1UL << k;
+    for (i = 0; i < NDRV; i++)
+        seen[i] = 0;
+    for (i = 0; i < n; i++) {
+        for (k = 5; k < NDRV && !(drv[k][0] && same_name(drv[k], name[i])); k++)
+            ;
+        if (k == NDRV) {
+            for (k = 5; k < NDRV && drv[k][0]; k++)
+                ;
+            if (k == NDRV)
+                for (k = 5; k < NDRV && (on[k] || seen[k]); k++)
+                    ;
+            if (k == NDRV)
+                continue;
+            cpy(drv[k], name[i]);
+        } else if (seen[k])             /* two of one name: the first */
+            continue;
+        seen[k] = 1;
+        if (!on[k] || vols[k] != node[i])
+            on[k] = 1, vols[k] = node[i], changed |= 1UL << k;
+    }
+    for (k = 5; k < NDRV; k++)
+        if (on[k] && !seen[k])
+            on[k] = 0, vols[k] = 0, changed |= 1UL << k;
+}
+/* has any come or gone? Only looks at the list, so it can be often */
+static U32 volsum;
+static void volumes_poll(void)
+{
+    U32 d = AttemptLockDosList(8 | 1), e, h = 1;
+    if (d <= 1)
+        return;
+    for (e = d; (e = NextDosEntry(e, 8)) != 0; )
+        if (L(e, 8))
+            h = h * 33 + (e ^ L(e, 8) ^ (L(e, 40) << 3));
+    UnLockDosList(8 | 1);
+    if (h != volsum)
+        volsum = h, volumes();
+}
 static void drives(void)
 {
-    long l, f = 5;
-    char *p;
-    cpy(drv[0], "DF0:");
+    long l;
     l = GetProgramDir();
     if (!l || !NameFromLock(l, drv[2], 60))
         cpy(drv[2], "SYS:");
     cpy(drv[3], "SYS:");
     cpy(drv[4], "RAM:");
-    {
-        char v[4][34];
-        long n = 0, i, k;
-        U32 d = LockDosList(8 | 1), e;
-        for (e = d; (e = NextDosEntry(e, 8)) != 0 && f + n < NDRV && n < 4; ) {
-            U8 *b = (U8 *)(L(e, 40) << 2);
-            if (!L(e, 8) || b[0] > 30)      /* not mounted now */
-                continue;
-            for (i = 0; i < b[0]; i++)
-                v[n][i] = b[1 + i];
-            v[n][i] = ':', v[n][i + 1] = 0;
-            n++;
-        }
-        UnLockDosList(8 | 1);
-        for (i = 0; i < n; i++) {
-            char full[64];
-            long a = Lock(v[i]), same = 0;
-            if (!a)
-                continue;
-            for (k = 0; k < 5; k++) {       /* one that has a letter already? */
-                long b = k == 1 || k == 2 ? 0 : Lock(drv[k]);
-                if (b) {
-                    same |= DOS(-420, a, b, 0) == 0;    /* SameLock */
-                    UnLock(b);
-                }
-            }
-            UnLock(a);
-            if (!same)
-                p = cpy(drv[f++], v[i]);
-        }
-        (void)p;
-    }
+    on[2] = on[3] = on[4] = 1;
+    volumes_poll();
+    changed = 0;
 }
 
 /* a name as DOS has it: 8.3, others as "ABCD~hh.EXT", hh from the name */
@@ -383,7 +456,7 @@ static long a_mkdir(const char *p)
 }
 static long a_rmdir(const char *p) { return a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
 #define NFIND 16
-static struct { U32 fib[66]; long lock; } fnd[NFIND];
+static struct { U32 fib[66]; long lock; } fnd[NFIND] __attribute__((aligned(4)));
 static long fnext(int i, SYSFIND *f)
 {
     U32 *b = fnd[i].fib;
@@ -450,13 +523,13 @@ static void a_gettime(long *t)
 }
 static long a_drivetype(long d)
 {
-    if (d < 0 || d >= NDRV || !drv[d][0])
+    if (d < 0 || d >= NDRV || !on[d])
         return 0;
-    return d == 0 ? 2 : 3;
+    return d < 2 ? 2 : 3;
 }
 static long a_volume(long d, char *label, U32 *total, U32 *fr)
 {
-    static U32 id[9];
+    static U32 id[9] __attribute__((aligned(4)));
     long l, i, sh;
     U32 v;
     if (!a_drivetype(d) || !(l = Lock(drv[d])))
@@ -469,16 +542,15 @@ static long a_volume(long d, char *label, U32 *total, U32 *fr)
     label[0] = 0;
     if (id[7]) {
         U8 *b = (U8 *)(L(id[7] << 2, 40) << 2);
-        for (i = 0; i < b[0] && i < 11; i++)
+        for (i = 0; i < b[0] && i < 30; i++)
             label[i] = b[1 + i];
         label[i] = 0;
     }
-    for (sh = 0, v = id[5]; v > 1; v >>= 1)
-        sh++;
-    /* at most 2 GB, as DOS */
-    *total = id[3] >= (0x7FFF0000UL >> sh) ? 0x7FFF0000UL : id[3] << sh;
-    v = id[3] - id[4];
-    *fr = v >= (0x7FFF0000UL >> sh) ? 0x7FFF0000UL : v << sh;
+    /* (488 bytes a block in OFS). At most 2 GB, as DOS */
+    sh = id[5] ? id[5] : 512;
+    v = 0x7FFF0000UL / (U32)sh;
+    *total = id[3] >= v ? 0x7FFF0000UL : id[3] * sh;
+    *fr = id[3] - id[4] >= v ? 0x7FFF0000UL : (id[3] - id[4]) * sh;
     return 1;
 }
 
@@ -1044,7 +1116,8 @@ static long maprk(long code, long qual, long dead)
 static long a_tochar(long code, long sh)
 {
     long q = (sh & 1 ? 1 : 0) | (sh & 2 ? 8 : 0) | (sh & 8 ? 4 : 0) | (ralt ? 0x20 : 0);
-    if (code >= 128 || (numoff && vks[code] >= 0x60 && vks[code] <= 0x69))
+    /* (Del: 7Fh in the Amiga's keymaps, no character in Windows) */
+    if (code >= 128 || code == 0x46 || (numoff && vks[code] >= 0x60 && vks[code] <= 0x69))
         return 0;
     return maprk(code, q, 1);
 }
@@ -1078,6 +1151,16 @@ static long a_input(SYSEVENT *e)
 {
     void *m;
     static long px = -1, py = -1;
+    static U32 looked;
+    if (a_ticks() - looked > 700) {
+        looked = a_ticks();
+        volumes_poll();
+    }
+    if (changed) {
+        e->type = SE_DISK, e->a = changed, e->b = e->c = 0;
+        changed = 0;
+        return 1;
+    }
     /* our screen in front again (Left Amiga+M) with no window active: the
        keyboard is Windows' again */
     if (win && L(Int, 60) == P(scr) && L(Int, 52) != P(win)) {
@@ -1164,10 +1247,282 @@ static void a_blit(const SYSBLIT *b, long n)
 }
 static void a_exit(long c) { ami_done(); }
 
+/* ---- a floppy drive's own work: trackdisk.device, with AmigaDOS kept
+   away from the drive meanwhile ---- */
+static U32 *dreq;
+static void *dport;
+static U8 *dbuf;
+static long dsect, ddrive;
+#define DBUF (22 * 512L * 2)            /* a track and the one read back */
+static long td(long cmd, void *b, U32 n, U32 at)
+{
+    W(dreq, 28) = cmd;
+    L(dreq, 36) = n, L(dreq, 40) = P(b), L(dreq, 44) = at;
+    return (signed char)DoIO(dreq);
+}
+static void dclose(void)
+{
+    if (!dport)
+        return;
+    if (dreq) {
+        if (L(dreq, 20)) {              /* io_Device: it was opened */
+            td(4, 0, 0, 0);             /* CMD_UPDATE */
+            td(5, 0, 0, 0);             /* CMD_CLEAR */
+            td(9, 0, 0, 0);             /* TD_MOTOR: off */
+            CloseDevice(dreq);
+            Inhibit(drv[ddrive], 0);
+        }
+        DeleteIORequest(dreq);
+    }
+    if (dbuf)
+        FreeMem(dbuf, DBUF);
+    DeleteMsgPort(dport);
+    dport = 0, dreq = 0, dbuf = 0;
+}
+static long dopen(long d)
+{
+    static U32 geo[8];
+    dclose();
+    dport = CreateMsgPort();
+    dreq = dport ? CreateIORequest(dport, 56) : 0;
+    dbuf = AllocMem(DBUF, 0x10002UL);
+    ddrive = d;
+    if (!dreq || !dbuf || OpenDevice("trackdisk.device", d, dreq)) {
+        if (dreq)
+            L(dreq, 20) = 0;
+        dclose();
+        return DKE_NODRIVE;
+    }
+    Inhibit(drv[d], -1);
+    if (td(14, 0, 0, 0) || L(dreq, 32)) {               /* TD_CHANGESTATE */
+        dclose();
+        return DKE_NODISK;
+    }
+    dsect = 11;
+    if (!td(22, geo, 32, 0) && geo[5] >= 11 && geo[5] <= 22)   /* TD_GETGEOMETRY: 22 in high density */
+        dsect = geo[5];
+    return dsect;
+}
+static long derr(void)
+{
+    long e = IoErr();
+    char t[24], *o = cpy(t, "disk error ");
+    *o++ = '0' + e / 100 % 10, *o++ = '0' + e / 10 % 10, *o++ = '0' + e % 10, *o++ = '\n', *o = 0;
+    a_log(t);
+    return e == 226 ? DKE_NODISK : e == 214 ? DKE_PROTECT : e == 225 || e == 213 ? DKE_NOTDOS : DKE_ERROR;
+}
+static long protected_(void) { return !td(15, 0, 0, 0) && L(dreq, 32); }        /* TD_PROTSTATUS */
+static long a_disk(long op, long d, long arg, void *buf)
+{
+    static const U32 boot[] = {         /* ours: finds dos.library and starts it */
+        0x43FA001AUL,                   /* lea name(pc),a1 */
+        0x4EAEFFA0UL,                   /* jsr FindResident(a6) */
+        0x4A80670AUL,                   /* tst.l d0; beq.s fail */
+        0x20402068UL, 0x00167000UL,     /* movea.l d0,a0; movea.l 22(a0),a0; moveq #0,d0 */
+        0x4E7570FFUL,                   /* rts; fail: moveq #-1,d0 */
+        0x4E750000UL,                   /* rts */
+        0x646F732EUL, 0x6C696272UL, 0x61727900UL };     /* "dos.library" */
+    long n, i, e, l;
+    U32 *w, s;
+    if (d < 0 || d >= NDRV || !on[d])
+        return DKE_NODRIVE;
+    if (op == DK_STATE) {
+        l = Lock(drv[d]);
+        if (!l)
+            return derr();
+        UnLock(l);
+        return 0;
+    }
+    if (op == DK_NAME) {
+        U32 a, b;
+        return a_volume(d, buf, &a, &b) ? 0 : DKE_ERROR;
+    }
+    if (op == DK_LABEL) {
+        char c[64];
+        l = d < 2 || d > 4 ? 0 : Lock(drv[d]);  /* C: is a drawer: its volume */
+        if (l) {
+            n = NameFromLock(l, c, 60);
+            UnLock(l);
+            if (!n)
+                return DKE_ERROR;
+            for (i = 0; c[i] && c[i] != ':'; i++)
+                ;
+            c[i++] = ':', c[i] = 0;
+        } else
+            cpy(c, drv[d]);
+        if (!DOS(-720, c, buf, 0))      /* Relabel */
+            return derr();
+        if (d > 4) {                    /* the letter goes with it */
+            char *o = cpy(drv[d], buf);
+            o[0] = ':', o[1] = 0;
+        }
+        return 0;
+    }
+    if (d > 1)
+        return DKE_NODRIVE;
+    if (op == DK_OPEN)
+        return dopen(d);
+    if (!dport || d != ddrive)
+        return DKE_ERROR;
+    n = dsect * 512;
+    switch (op) {
+    case DK_READ:
+        if (td(2, dbuf, n, arg * n))
+            return td(14, 0, 0, 0) || !L(dreq, 32) ? DKE_ERROR : DKE_NODISK;
+        for (w = (U32 *)dbuf, i = 0; i < n / 4; i++)
+            ((U32 *)buf)[i] = w[i];
+        return 0;
+    case DK_WRITE:
+        if (protected_())
+            return DKE_PROTECT;
+        for (w = (U32 *)dbuf, i = 0; i < n / 4; i++)
+            w[i] = buf ? ((U32 *)buf)[i] : 0;
+        for (l = 0, e = 1; e && l < 3; l++) {
+            e = td(11, dbuf, n, arg * n);               /* TD_FORMAT */
+            if (e == 28 || e == 29)                     /* protected; no disk */
+                return e == 28 ? DKE_PROTECT : DKE_NODISK;
+            if (!e) {
+                td(5, 0, 0, 0);
+                e = td(2, dbuf + n, n, arg * n);
+                for (i = 0; !e && i < n / 4; i++)
+                    if (w[i] != w[n / 4 + i])
+                        e = 1;
+            }
+        }
+        return e ? DKE_ERROR : 0;
+    case DK_CLOSE:
+        dclose();
+        return 0;
+    case DK_INIT:
+        if (protected_())
+            return DKE_PROTECT;
+        td(4, 0, 0, 0), td(5, 0, 0, 0);
+        return DOS(-714, drv[d], buf, 0x444F5300UL | arg) ? 0 : derr();        /* Format */
+    case DK_BOOT:
+        if (protected_())
+            return DKE_PROTECT;
+        td(4, 0, 0, 0), td(5, 0, 0, 0);         /* what AmigaDOS wrote goes to the disk first */
+        if (td(2, dbuf, 1024, 0))
+            return DKE_ERROR;
+        w = (U32 *)dbuf;
+        w[1] = 0, w[2] = 880;
+        for (i = 0; i < 253; i++)
+            w[3 + i] = i < (long)(sizeof boot / 4) ? boot[i] : 0;
+        for (s = 0, i = 0; i < 256; i++) {
+            U32 v = s + w[i];
+            s = v < s ? v + 1 : v;
+        }
+        w[1] = ~s;
+        return td(3, dbuf, 1024, 0) || td(4, 0, 0, 0) ? DKE_ERROR : 0;
+    }
+    return DKE_ERROR;
+}
+
+/* ---- an icon's settings ---- */
+static long a_icon(long set, const char *p, SYSICON *ic)
+{
+    static U32 tt[257];
+    static U32 fib[66] __attribute__((aligned(4)));
+    char *b, *o;
+    U8 *d;
+    long i, k, n, l, r = 0;
+    U32 *t;
+    if (!Icon)
+        return 2;
+    b = path(p, 0);
+    if (isinfo(b))
+        b[len(b) - 5] = 0;
+    n = len(b);
+    if (b[n - 1] == ':')
+        cpy(b + n, "Disk");
+    d = GetDiskObject(b);
+    if (!d)
+        return 2;
+    if (!set) {
+        ic->type = d[48], ic->stack = L(d, 74);
+        ic->tool[0] = ic->types[0] = ic->comment[0] = 0;
+        if (L(d, 50) && len((char *)L(d, 50)) < 256)
+            cpy(ic->tool, (char *)L(d, 50));
+        o = ic->types;
+        for (t = (U32 *)L(d, 54); t && *t; t++) {
+            if (o - ic->types + len((char *)*t) + 2 > (long)sizeof ic->types) {
+                r = 8;                  /* not all of them: not to be written back */
+                break;
+            }
+            o = cpy(o, (char *)*t);
+            *o++ = '\n', *o = 0;
+        }
+        l = Lock(b);
+        if (l) {
+            if (Examine(l, fib))
+                ((U8 *)fib)[144 + 79] = 0, cpy(ic->comment, (char *)fib + 144);
+            UnLock(l);
+        }
+    } else {
+        U32 tool = L(d, 50), types = L(d, 54);
+        for (k = 0, o = ic->types; *o && k < 256; ) {
+            tt[k++] = P(o);
+            while (*o && *o != '\n')
+                o++;
+            if (*o)
+                *o++ = 0;
+        }
+        tt[k] = 0;
+        L(d, 74) = ic->stack;
+        L(d, 50) = ic->tool[0] ? P(ic->tool) : 0;
+        L(d, 54) = k ? P(tt) : 0;
+        if (!call(Icon, -84, 0, 0, 0, 0, P(b), P(d), 0))        /* PutDiskObject */
+            r = IoErr() ? 5 : 8;
+        L(d, 50) = tool, L(d, 54) = types;
+        l = r ? 0 : Lock(b);
+        if (l) {
+            i = Examine(l, fib) && !same_name((char *)fib + 144, ic->comment);
+            UnLock(l);
+            if (i && !DOS(-180, b, ic->comment, 0))             /* SetComment */
+                r = 5;
+        }
+    }
+    FreeDiskObject(d);
+    return r;
+}
+
+/* ---- the machine's preferences, as they were again at the end ---- */
+static U32 prefs0[58], prefs1[58];
+static long prefsset;
+static long a_setting(long what, long a, long b)
+{
+    if (what == ST_TIME) {
+        void *r;
+        W(treq, 28) = 11;               /* TR_SETSYSTIME */
+        L(treq, 32) = a, L(treq, 36) = 0;
+        if (DoIO(treq))
+            return 5;
+        r = (void *)call(Exec, -498, 0, 0, 0, 0, 0, P("battclock.resource"), 0);        /* OpenResource */
+        if (r)
+            call(r, -18, a, 0, 0, 0, 0, 0, 0);          /* WriteBattClock */
+        return 0;
+    }
+    if (!prefsset) {
+        call(Int, -132, 232, 0, 0, 0, P(prefs0), 0, 0);         /* GetPrefs */
+        call(Int, -132, 232, 0, 0, 0, P(prefs1), 0, 0);
+        prefsset = 1;
+    }
+    if (what == ST_KEYS) {
+        L(prefs1, 12) = a / 1000, L(prefs1, 16) = a % 1000 * 1000;      /* KeyRptDelay */
+        L(prefs1, 4) = b / 1000, L(prefs1, 8) = b % 1000 * 1000;        /* KeyRptSpeed */
+    } else if (what == ST_MOUSE) {
+        W(prefs1, 108) = a;             /* PointerTicks */
+        W(prefs1, 124) = (W(prefs1, 124) & 0x7FFF) | (b ? 0x8000 : 0);  /* MOUSE_ACCEL */
+    }
+    call(Int, -324, 232, 0, 0, 0, P(prefs1), 0, 0);             /* SetPrefs */
+    return 0;
+}
+
 static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_input, a_tochar, a_screen,
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
-    a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait };
+    a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
+    a_disk, a_icon, a_setting };
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { kernel_main(&S, 0); }
 
@@ -1207,6 +1562,9 @@ U32 ami_init(void)
 void ami_close(void)
 {
     int i;
+    dclose();
+    if (prefsset)
+        call(Int, -324, 232, 0, 0, 0, P(prefs0), 0, 0);
     for (i = 0; i < NFIND; i++)
         if (fnd[i].lock)
             UnLock(fnd[i].lock);

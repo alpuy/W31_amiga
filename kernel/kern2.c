@@ -564,7 +564,11 @@ void kernel_poll(void)
             MOUSE_EVENT_C(0x8001 | (WORD)e.c, x, y, 2, 0, 0);
         } else if (e.type == SE_REDRAW)
             InvalidateRect(0, NULL, TRUE);
-        else if (e.type == SE_QUIT) {
+        else if (e.type == SE_DISK) {   /* File Manager reads them again */
+            HWND h = FindWindow("WFS_Frame", NULL);
+            if (h)
+                PostMessage(h, 0x0034, 1, e.a);         /* WM_FILESYSCHANGE */
+        } else if (e.type == SE_QUIT) {
             HWND h = FindWindow("Progman", NULL);
             if (h)
                 PostMessage(h, WM_CLOSE, 0, 0);
@@ -929,7 +933,23 @@ DWORD WINAPI S_GETSYSTEMMSECCOUNT(void) { return sys->ticks(); }
 WORD WINAPI KB_INQUIRE(void *p) { bzero_(p, 4); return 4; }
 void WINAPI KB_ENABLE(FARPROC f, BYTE *st) { kbd_on = 1; }
 void WINAPI KB_DISABLE(void) { kbd_on = 0; }
-int WINAPI KB_SETSPEED(int n) { return -1; }
+/* n: Control Panel's delay (0..3) << 5 | rate (0..31); -1: can it? What
+   USER gives at the start changes nothing unless WIN.INI has it */
+int WINAPI KB_SETSPEED(int n)
+{
+    static BYTE started;
+    if (n == -1)
+        return 0;
+    if (started || GetProfileInt("windows", "KeyboardSpeed", -1) != -1)
+        sys->setting(ST_KEYS, 250L * (((n >> 5) & 3) + 1), 31000L / (62 + 28L * (n & 31)));
+    started = 1;
+    return 0;
+}
+/* the pointer's: speed 0, 1 with thresholds t1, 2 (WIN.INI's MouseSpeed...) */
+void ms_setspeed(int t1, int speed)
+{
+    sys->setting(ST_MOUSE, speed ? 1 : 2, speed > 1 || (speed && t1 < 6));
+}
 int WINAPI KB_TOASCII(WORD vk, WORD scan, BYTE *st, DWORD *out, WORD flags)
 {
     long c;

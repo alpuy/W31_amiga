@@ -41,11 +41,11 @@ int dos_getcwd(int d, LPSTR b)
     K_dos_getcwd(d, b);
     return 0;
 }
-int dos_freespace(int d, DWORD *f, DWORD *t) { return dos_free(d, t, f) ? -1 : 0; }
+int dos_freespace(int d, DWORD *f, DWORD *t) { return dos_free(d - 1, t, f) ? -1 : 0; }
 long dos_freeclusters(int d, unsigned *cl)
 {
     DWORD t, f;
-    if (dos_free(d, &t, &f)) return -1;
+    if (dos_free(d - 1, &t, &f)) return -1;
     *cl = 512;
     return (long)(f >> 9);
 }

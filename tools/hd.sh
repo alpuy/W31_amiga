@@ -6,5 +6,7 @@ for p in USER:USER.EXE GDI:GDI.EXE DISPLAY:VGA.DRV SHELL:SHELL.DLL COMMDLG:COMMD
   python3 -I tools/mkres.py $W16/build/dos/${p#*:} $S/${p%%:*}.RES || echo no $p; done
 for f in $W16/build/fonts/*.FON; do python3 -I tools/mkres.py $f $S/$(basename $f); done
 python3 -I tools/mkres.py $W16/build/dos/CARDS.DLL hd/WINDOWS/CARDS.DLL
+python3 -I tools/mkres.py $W16/build/dos/MAIN.CPL $S/MAIN.CPL
+cp $W16/assets/CONTROL.INI hd/WINDOWS/
 for g in MAIN ACCESSOR GAMES; do python3 $W16/tools/mkgrp.py -d $W16/build/dos progman/$g.txt hd/WINDOWS/$g.GRP; done
 printf '[Settings]\r\nWindow=40 30 600 440 1\r\ndisplay.drv=vga.drv\r\nOrder= 2 3 1\r\n\r\n[Groups]\r\nGroup1=C:\\WINDOWS\\MAIN.GRP\r\nGroup2=C:\\WINDOWS\\ACCESSOR.GRP\r\nGroup3=C:\\WINDOWS\\GAMES.GRP\r\n' > hd/WINDOWS/PROGMAN.INI

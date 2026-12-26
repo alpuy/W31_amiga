@@ -15,15 +15,18 @@ desde ahí se abren los programas y juegos de Amiga.
 - [`release/Windows31-boot.hdf.zip`](release/Windows31-boot.hdf.zip): un disco
   de 60 MB que ya arranca en Windows, para emuladores o tarjetas CF.
 
-Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt).
+Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
+[PENDIENTE.md](PENDIENTE.md).
 
 - Requiere un A1200 (AGA) con Kickstart 3.0 o 3.1; se recomiendan 8 MB de Fast.
-- 15 programas recompilados para 68020: Program Manager, File Manager, Notepad,
+- 16 programas recompilados para 68020: Program Manager, File Manager, Notepad,
   Write, Paintbrush, Calculator, Clock, Calendar, Cardfile...
 - Dibuja con el blitter (`display/ablit.c`): rellenos, tramas, copias, scroll,
   mapas de bits y texto, mientras la CPU sigue trabajando.
 - Busca los programas y juegos de Amiga del disco, los pone en grupos con su
   icono y los lanza como el Workbench. Al cerrarlos vuelve a Windows.
+- File Manager ve los disquetes de Amiga, los formatea, copia y renombra, y
+  edita los iconos (tooltypes, pila, herramienta). Hay Panel de control.
 - No ejecuta los `.EXE` x86 de Windows.
 - Probado en FS-UAE con Kickstart 3.1, no en una máquina real.
 
@@ -57,6 +60,8 @@ ROM=kick31.rom tools/uae.sh "" 30   # prueba en FS-UAE
 | `hd/` | la unidad C: |
 
 Licencia: CC0, con las excepciones indicadas en [`LICENSES/`](LICENSES).
+
+`test/disks.act` recorre disquetes, iconos y Panel de control en FS-UAE.
 
 ## Pruebas del dibujo
 

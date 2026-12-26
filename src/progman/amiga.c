@@ -142,3 +142,27 @@ void amiga_programs(HWND frame)
     mem_free(text);
     SetCursor(old);
 }
+
+/* File > Amiga Icon Information: the selected item's program */
+void cmd_amigaicon(HWND frame)
+{
+    HWND g = (HWND)(WORD)SendMessage(g_client, WM_MDIGETACTIVE, 0, 0);
+    itemprops ip;
+    char p[160];
+    int n = 0;
+    if (!g || IsIconic(g) || !group_selected_name(g) || !group_get_props(g, &ip)) {
+        MessageBox(frame, "Choose a program first.", "Icon Information", MB_OK | MB_ICONINFORMATION);
+        return;
+    }
+    if (ip.cmd) {
+        LPSTR s = ip.cmd;
+        char end = ' ';
+        if (*s == '"')
+            end = *s++;
+        while (*s && *s != end && n < (int)sizeof p - 1)
+            p[n++] = *s++;
+    }
+    p[n] = 0;
+    itemprops_free(&ip);
+    amiga_icon_info(frame, g_hinst, p);
+}

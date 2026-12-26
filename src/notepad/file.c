@@ -53,8 +53,11 @@ static void reset_edit(void)
     sync_scroll();
 }
 
+static BOOL g_lf;                       /* the file's lines end in LF alone */
+
 static void set_untitled(void)
 {
+    g_lf = FALSE;
     g_file[0] = 0;
     set_title();
 }
@@ -269,6 +272,33 @@ BOOL file_load(const char FAR *path, int how)
         return FALSE;
     }
     _lclose(f);
+    /* an Amiga's (or Unix's) lines end in LF alone: CR LF for the edit
+       control, and LF again when it is saved */
+    g_lf = FALSE;
+    {
+        LONG i, more = 0, k;
+        BOOL cr = FALSE;
+        for (i = 0; i < size; i++)
+            if (buf[i] == '\n') {
+                if (i && buf[i - 1] == '\r')
+                    cr = TRUE;
+                else
+                    more++;
+            }
+        if (more && !cr && size + more <= 0xFFFEL) {
+            LPSTR b2 = mem_alloc(size + more + 1);
+            if (b2) {
+                for (i = k = 0; i < size; i++) {
+                    if (buf[i] == '\n')
+                        b2[k++] = '\r';
+                    b2[k++] = buf[i];
+                }
+                mem_free(buf);
+                buf = b2, size = k;
+                g_lf = TRUE;
+            }
+        }
+    }
     if (!set_text(buf, (WORD)size)) {
         mem_free(buf);
         reset_edit();
@@ -384,6 +414,13 @@ static BOOL write_file(const char *name)
         mem_free(text);
         msg_box(g_main, IDS_CANTCREATE, name, MB_OK | MB_ICONEXCLAMATION);
         return FALSE;
+    }
+    if (g_lf) {
+        WORD i, k = 0;
+        for (i = 0; i < len; i++)
+            if (!(text[i] == '\r' && i + 1 < len && text[i + 1] == '\n'))
+                text[k++] = text[i];
+        len = k;
     }
     ok = _lwrite(f, text, len) == len;
     _lclose(f);
