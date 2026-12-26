@@ -441,7 +441,14 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
             return (HINSTANCE)SE_ERR_NOASSOC;
         }
         j.cmd[0] = 0;
-        append(j.cmd, &n, j.given[0] ? (LPCSTR)j.given : file, sizeof j.cmd);
+        {   /* (a name with blanks in quotes: WinExec cuts at the first) */
+            LPCSTR f = j.given[0] ? (LPCSTR)j.given : file, q = f;
+            while (*q && *q != ' ')
+                q++;
+            append(j.cmd, &n, *q && *f != '"' ? "\"" : "", sizeof j.cmd);
+            append(j.cmd, &n, f, sizeof j.cmd);
+            append(j.cmd, &n, *q && *f != '"' ? "\"" : "", sizeof j.cmd);
+        }
         if (params && *params) {
             append(j.cmd, &n, " ", sizeof j.cmd);
             append(j.cmd, &n, params, sizeof j.cmd);

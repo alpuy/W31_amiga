@@ -120,12 +120,14 @@ int     dos_open_test(LPCSTR path, int mode);   /* 0 ok, else DOS error */
 LPSTR   cur_dir(void);                  /* "C:\DIR\SUB", new string */
 
 typedef struct {                        /* the DOS find buffer (DTA) */
-    BYTE reserved[21];
+    WORD h, want;
+    char pat[80];
     BYTE attr;
-    WORD time, date;
-    DWORD size;
-    char name[13];
+    char name[108];                     /* as the disk has it */
+    char dos[13];                       /* DOS's for it */
 } dos_dta;
+void    cd_pretty(LPSTR path);          /* DOS's names in lower case */
+BOOL    long_path(LPCSTR p, LPSTR out, int size);
 
 /* ---- filelist.c: drawing the file dialogs' lists ---- */
 HBITMAP CDAPI LoadAlterBitmap(int id, DWORD rgbReplace, DWORD rgbInstead);

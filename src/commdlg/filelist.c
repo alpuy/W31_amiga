@@ -159,7 +159,10 @@ static void draw_item(const DRAWITEMSTRUCT FAR *d, int pic_x, int cell, int text
         SendMessage(d->hwndItem, CB_GETLBTEXT, d->itemID, (LPARAM)(LPSTR)t);
     else
         SendMessage(d->hwndItem, LB_GETTEXT, d->itemID, (LPARAM)(LPSTR)t);
-    s_lower(t);
+    if (d->CtlID == cmb2)
+        s_lower(t);
+    else
+        cd_pretty(t);
     n = s_len(t);
     b = CreateSolidBrush(GetSysColor(hi ? COLOR_HIGHLIGHT : COLOR_WINDOW));
     FillRect(d->hDC, &d->rcItem, b);

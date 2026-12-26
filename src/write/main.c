@@ -176,10 +176,9 @@ static BOOL open_path(LPCSTR path)
     {
         OFSTRUCT of;
         if (OpenFile(path, &of, OF_EXIST | OF_READ) != HFILE_ERROR)
-            AnsiLower(of.szPathName), s_cpy(g_path, of.szPathName, sizeof g_path);
+            long_path(of.szPathName, g_path, sizeof g_path);
         else
             s_cpy(g_path, path, sizeof g_path);
-        AnsiUpper(g_path);
     }
     set_title();
     doc_switched();
@@ -418,7 +417,6 @@ static LRESULT command(HWND w, WORD id)
         if (!save_to(path))
             return FALSE;
         s_cpy(g_path, path, sizeof g_path);
-        AnsiUpper(g_path);
         set_title();
         ole_saved();
         return TRUE;

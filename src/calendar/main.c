@@ -80,7 +80,6 @@ void CalSetTitle(void)
             if (*q == '\\' || *q == ':')
                 p = q + 1;
         lstrcpyn(name, p, sizeof name);
-        AnsiUpper(name);
     } else
         LoadStr(IDS_UNTITLED, name, sizeof name);
     wsprintf(t, "%s - %s", (LPSTR)app, (LPSTR)name);
@@ -318,6 +317,10 @@ static void AfterLoad(BOOL fOpened)
     UpdateHeader();
     ShowView(TRUE);
     DayGoto(vhdr.tmStart);
+    /* (what the Open box covered of the frame and the header) */
+    InvalidateRect(vhwndHeader, NULL, TRUE);
+    SetWindowPos(vhwndDisplay, NULL, 0, 0, 0, 0,
+                 SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
 }
 
 static void LoadFile(LPCSTR path)
@@ -337,6 +340,7 @@ static void LoadFile(LPCSTR path)
         if (!dot)
             lstrcat(p, ".CAL");
     }
+    long_path(p, p, sizeof p);
     if (!CalOpen(p)) {
         MsgBox(vhwndMain, IDS_CANTOPEN, MB_OK | MB_ICONEXCLAMATION, p);
         CalNew();

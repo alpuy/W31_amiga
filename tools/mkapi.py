@@ -16,7 +16,7 @@ EXTRA='''g_alloc64 lh_heapsize k_resfile k_resfile_free lh_alloc lh_realloc lh_f
 at_add at_find at_delete at_name at_init at_handle mk_fp memcpy memmove memset k_log k_logx k_icmp k_getattr
 GlobalHandlePtr k_nth_resource seg_limit task_exit dos_getdrive dos_setdrive dos_chdir dos_getcwd dos_getdta
 dos_setdta dos_findfirst dos_findnext dos_unlink dos_rename dos_mkdir dos_rmdir dos_now dos_hm dos_sec dos_year
-dos_md dos_wday dos_lasterr dos_free dos_label dos_setattr dos_ftime k_sys full_path drive_cwd'''.split()
+dos_md dos_wday dos_lasterr dos_free dos_label dos_setattr dos_ftime k_sys full_path long_path drive_cwd'''.split()
 def nm(f,opt):
     o=subprocess.run([O+'nm']+opt+[f],capture_output=True,text=True,check=True).stdout
     return [l.split()[-1] for l in o.splitlines() if l.split()]

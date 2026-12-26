@@ -27,6 +27,8 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
   icono y los lanza como el Workbench. Al cerrarlos vuelve a Windows.
 - File Manager muestra los nombres largos de Amiga, y los documentos se abren
   arrastrandolos sobre un programa (tambien en Program Manager).
+- Los cuadros Abrir y Guardar usan los mismos nombres. Las copias conservan la
+  fecha, el comentario y la proteccion.
 - File Manager ve los disquetes de Amiga, los formatea, copia y renombra, y
   edita los iconos (tooltypes, pila, herramienta). Hay Panel de control.
 - No ejecuta los `.EXE` x86 de Windows.

@@ -316,7 +316,7 @@ static BOOL save(BOOL ask)
         MessageBox(g_frame, "Cannot save the file.", "Paintbrush", MB_OK | MB_ICONEXCLAMATION);
         return FALSE;
     }
-    lstrcpy(g_path, p);
+    long_path(p, g_path, sizeof g_path);
     g_dirty = FALSE;
     pb_title();
     return TRUE;
@@ -375,7 +375,7 @@ static void command(UINT id)
         }
         if (save_changes() && file_dialog(FALSE, p)) {
             if (file_load(p)) {
-                lstrcpy(g_path, p);
+                long_path(p, g_path, sizeof g_path);
                 pb_title();
             } else
                 MessageBox(g_frame, "Cannot read this file.", "Paintbrush", MB_OK | MB_ICONEXCLAMATION);
@@ -509,7 +509,7 @@ LRESULT CALLBACK _export frame_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         DragFinish((HDROP)w);
         if (!g_embedded && save_changes()) {
             if (file_load(p)) {
-                lstrcpy(g_path, p);
+                long_path(p, g_path, sizeof g_path);
                 pb_title();
             } else
                 MessageBox(h, "Cannot read this file.", "Paintbrush", MB_OK | MB_ICONEXCLAMATION);
@@ -595,6 +595,8 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         lstrcpy(g_path, cmd);
         if (!file_load(g_path))
             g_path[0] = 0;
+        else
+            long_path(g_path, g_path, sizeof g_path);
     }
     pb_title();
     ShowWindow(g_frame, show);

@@ -1070,6 +1070,16 @@ static void changed_from(HWND h, PLB lb, int i)
    first every item off, then the items from the anchor on, the anchor
    keeping its own state), the caret back on the item. The item the
    bottom edge cuts is not scrolled into view (US32) */
+/* item i by a letter or by the owner's answer: in an extended box the
+   others are let go, as by the arrows */
+static void go_to(HWND h, PLB lb, int i)
+{
+    if (lbstyle(h) & LBS_EXTENDEDSEL)
+        key_select(h, lb, i, FALSE);
+    else
+        set_cur(h, lb, i);
+}
+
 static void click_select(HWND h, PLB lb, int i)
 {
     DWORD st = lbstyle(h);
@@ -1439,7 +1449,7 @@ LRESULT WINAPI __loadds ListBoxWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 return 0;
             if (r >= 0) {
                 if (r < lb->count) {
-                    set_cur(h, lb, r);
+                    go_to(h, lb, r);
                     notify(h, lb, LBN_SELCHANGE);
                 }
                 return 0;
@@ -1525,7 +1535,7 @@ LRESULT WINAPI __loadds ListBoxWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if ((lbstyle(h) & LBS_WANTKEYBOARDINPUT) && !hasstrings(h)) {
             int r = (int)send_message(lb->owner, WM_CHARTOITEM, wp, MAKELONG(h, lb->caret));
             if (valid_wnd(h) && r >= 0 && r < lb->count) {
-                set_cur(h, lb, r);
+                go_to(h, lb, r);
                 notify(h, lb, LBN_SELCHANGE);
             }
             return 0;
@@ -1534,7 +1544,7 @@ LRESULT WINAPI __loadds ListBoxWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         s[1] = 0;
         i = find(h, lb, lb->caret, s, FALSE);
         if (i >= 0) {
-            set_cur(h, lb, i);
+            go_to(h, lb, i);
             notify(h, lb, LBN_SELCHANGE);
         }
         return 0;

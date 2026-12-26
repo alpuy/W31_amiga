@@ -53,8 +53,13 @@ PROGRAMAS Y JUEGOS DE AMIGA
       F: en adelante    los demas volumenes
   Tambien puedes arrastrar documentos, uno o varios, sobre un programa en
   File Manager o sobre su icono en Program Manager: se abren con el.
-  File Manager muestra los nombres largos. Los programas de Windows
-  (Notepad, los cuadros Abrir y Guardar) los ven acortados: CARTA~F3.TXT.
+  Los nombres largos, con espacios y acentos, se ven y se escriben
+  tal cual en File Manager y en los cuadros Abrir y Guardar. En un
+  disquete o disco FFS caben 30 letras, con la extension.
+
+  Al copiar se conservan la fecha, el comentario y la proteccion.
+  Un archivo protegido no se borra: antes, quitale "Read Only" en
+  File > Properties.
   Un juego de disquete que arranca solo: Amiga > Restart Amiga, mete el
   disco en DF0: y pulsa Return.
   Amiga Shell: un Shell de AmigaDOS. EndCLI vuelve a Windows.

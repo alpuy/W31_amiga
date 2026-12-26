@@ -488,7 +488,6 @@ void print_file(void)
     n = LoadString(g_hinst, IDS_TITLEPREFIX, docname, sizeof docname);
     if (g_file[0]) {
         s_cpy(docname + n, s_basename(g_file), sizeof docname - n);
-        AnsiUpper(docname + n);
     } else {
         LoadString(g_hinst, IDS_UNTITLED, docname + n, sizeof docname - n);
     }

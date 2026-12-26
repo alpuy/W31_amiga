@@ -189,7 +189,8 @@ BOOL query_save(void)
         /* the name in capitals: "(UNTITLED)" (CF9) */
         char name[144];
         s_cpy(name, g_path[0] ? base_name(g_path) : load_str(IDS_UNTITLED), sizeof name);
-        AnsiUpper(name);
+        if (!g_path[0])
+            AnsiUpper(name);
         r = msg_box(IDS_SAVECHANGES, name, MB_YESNOCANCEL | MB_ICONEXCLAMATION);
     }
     if (r == IDCANCEL)
@@ -225,8 +226,7 @@ static void file_open(LPCSTR path)
         file_new();
         return;
     }
-    s_cpy(g_path, path, sizeof g_path);
-    AnsiUpper(g_path);
+    long_path(path, g_path, sizeof g_path);
     if (!g_ncards) {
         static char blank[INDEX_BYTES + 1];
         card_insert(blank);
@@ -263,7 +263,6 @@ static void file_save(LPCSTR path, int fmt)
             ole_rename(base_name(path));
         ole_saved();
         s_cpy(g_path, path, sizeof g_path);
-        AnsiUpper(g_path);
         g_dirty = FALSE;
         set_title();
     } else if (r == SAVE_RETRY) {

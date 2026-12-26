@@ -14,6 +14,7 @@
 #define WRITE_H
 
 #include <windows.h>
+BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 
 /* ---- command IDs: the original's (its MW_MENU resource, tools/nerc.py),
    so that SNAP's "cmd" works on both ---- */

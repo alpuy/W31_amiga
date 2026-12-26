@@ -77,6 +77,9 @@ static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer, *Icon;
 #define Seek(f, o, m) DOS(-66, f, o, m)
 #define DeleteFile(n) DOS(-72, n, 0, 0)
 #define Rename(a, b) DOS(-78, a, b, 0)
+#define SetComment(a, b) DOS(-180, a, b, 0)
+#define SetProtection(a, b) DOS(-186, a, b, 0)
+#define SetFileDate(a, b) DOS(-396, a, b, 0)
 #define Lock(n) DOS(-84, n, -2, 0)
 #define UnLock(l) DOS(-90, l, 0, 0)
 #define Examine(l, f) DOS(-102, l, f, 0)
@@ -461,6 +464,38 @@ static long a_stat(const char *p, SYSFIND *f)
     }
     UnLock(l);
     return r;
+}
+/* (the protection last: it may forbid the rest) */
+static long a_likeness(const char *from, const char *to)
+{
+    long l = Lock(path(from, 0)), ok;
+    U32 *b = (U32 *)fibs[0];
+    if (!l)
+        return err(0);
+    ok = Examine(l, fibs[0]);
+    UnLock(l);
+    if (!ok)
+        return err(0);
+    path(to, 1);
+    ok = SetComment(pb[1], (char *)fibs[0] + 144);
+    ok &= SetFileDate(pb[1], b + 33);
+    ok &= SetProtection(pb[1], b[29]);
+    return ok ? 0 : 5;
+}
+/* read-only: neither written nor deleted; archive: the bit is 0 when the
+   file is to be kept yet */
+static long a_setattr(const char *p, long a)
+{
+    long l = Lock(path(p, 0)), ok, v;
+    if (!l)
+        return err(0);
+    ok = Examine(l, fibs[0]);
+    UnLock(l);
+    if (!ok)
+        return err(0);
+    v = ((U32 *)fibs[0])[29];
+    v = a & 1 ? v | 5 : v & ~5L;
+    return err(SetProtection(pb[0], v));
 }
 static long a_findfirst(const char *p, SYSFIND *f)
 {
@@ -1493,7 +1528,7 @@ static long a_icon(long set, const char *p, SYSICON *ic)
         if (l) {
             i = Examine(l, fib) && !same_name((char *)fib + 144, ic->comment);
             UnLock(l);
-            if (i && !DOS(-180, b, ic->comment, 0))             /* SetComment */
+            if (i && !SetComment(b, ic->comment))
                 r = 5;
         }
     }
@@ -1537,7 +1572,7 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
-    a_disk, a_icon, a_setting, a_stat };
+    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr };
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { kernel_main(&S, 0); }
 

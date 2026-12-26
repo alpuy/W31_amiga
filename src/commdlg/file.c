@@ -24,6 +24,8 @@
  * WM_INITDIALOG comes last.
  */
 #include "commdlg.h"
+#include "sysif.h"
+extern struct sysif *k_sys(void);
 
 
 /* WM_COMMAND notification the dialog sends itself while it sets up a
@@ -70,10 +72,10 @@ static LPSTR name_part(LPCSTR p)
     return (LPSTR)n;
 }
 
-/* characters DOS does not take in a name */
+/* characters no name takes, here or on the Amiga */
 static BOOL bad_char(char c)
 {
-    static const char bad[] = "\"*+,/:;<=>?[]|";
+    static const char bad[] = "\"*/:<>?|";
     int i;
     if ((BYTE)c < ' ')
         return TRUE;
@@ -83,27 +85,49 @@ static BOOL bad_char(char c)
     return FALSE;
 }
 
-/* a DOS name: up to 8 + 3 good characters, at most one dot, not empty */
+/* a name: good characters, not empty, nor dots alone. (3.1 took DOS's
+   8.3 only; here the Amiga's are as good) */
 static BOOL valid_name(LPCSTR n)
 {
-    int base = 0, ext = -1;
-    if (!*n)
+    int k = 0;
+    if (*n == '.')
         return FALSE;
-    for (; *n; n++) {
-        if (*n == '.') {
-            if (ext >= 0)
-                return FALSE;
-            ext = 0;
-            continue;
-        }
-        if (bad_char(*n) || *n == ' ')
+    for (; *n; n++, k++)
+        if (bad_char(*n))
             return FALSE;
-        if (ext >= 0)
-            ext++;
-        else
-            base++;
-    }
-    return base > 0;
+    return k > 0;
+}
+
+/* does a name end in an extension? "Sr. Garcia" does not */
+static BOOL has_ext(LPCSTR n)
+{
+    LPCSTR e = s_rchr(n, '.');
+    int k = 0;
+    if (!e)
+        return FALSE;
+    for (e++; *e; e++, k++)
+        if (*e == ' ')
+            return FALSE;
+    return k <= 4;
+}
+
+/* the disk kept less of a name than was typed (a floppy's: 30) */
+static BOOL name_cut(LPCSTR full)
+{
+    SYSFIND f;
+    LPCSTR n = name_part(full);
+    int i;
+    if (!k_sys()->stat(full, &f) || s_len(n) <= s_len(f.real) || !lstrcmpi(n, f.name))
+        return FALSE;
+    for (i = 0; f.real[i]; i++)
+        ;
+    return i >= 30;
+}
+
+static void too_long(HWND dlg, LPCSTR caption)
+{
+    MessageBox(dlg, "This name is too long.\n\nThis disk takes names of up to 30 characters, the extension included.",
+               caption, MB_OK | MB_ICONEXCLAMATION);
 }
 
 static BOOL device_name(LPCSTR n)
@@ -187,7 +211,7 @@ static void fill_files(fstate FAR *st, LPCSTR patterns)
             dos_dta d;
             if (dos_findfirst(p, 0, &d) == 0)
                 do
-                    SendMessage(lb, LB_ADDSTRING, 0, (LPARAM)(LPSTR)d.name);
+                    SendMessage(lb, LB_ADDSTRING, 0, (LPARAM)(st->multi ? (LPSTR)d.dos : (LPSTR)d.name));
                 while (dos_findnext(&d) == 0);
         }
     }
@@ -207,7 +231,7 @@ static void fill_dirs(fstate FAR *st)
     if (!cwd)
         return;
     s_cpy(low, cwd, sizeof low);
-    s_lower(low);
+    cd_pretty(low);
     SetDlgItemText(st->dlg, stc1, low);
     if (!lb) {
         mem_free(cwd);
@@ -242,7 +266,7 @@ static void fill_dirs(fstate FAR *st)
                 continue;
             /* in order (lstrcmpi), as a sorted list box keeps it */
             for (k = first_sub; k < n; k++) {
-                char t[13];
+                char t[108];
                 SendMessage(lb, LB_GETTEXT, k, (LPARAM)(LPSTR)t);
                 if (lstrcmpi(d.name, t) < 0)
                     break;
@@ -319,7 +343,7 @@ static void fill_drives(fstate FAR *st)
         if (kind != PIC_FLOPPY && kind != PIC_NET && kind != PIC_CDROM) {
             /* a fixed disk: "x: " and its label, a disk without one too
                (W32OD on 3.1's Win32s: "c: ") */
-            char label[13];
+            char label[108];
             volume_label(d, label);
             text[2] = ' ';
             s_cpy(text + 3, label, sizeof text - 3);
@@ -348,6 +372,45 @@ static void notify_sel(fstate FAR *st, int id, int index, int code)
 }
 
 /* ---- set-up ---- */
+
+/* the lists wider than 3.1's, for the Amiga's names: up to 30 characters.
+   Files by WIDER, folders by half of it */
+#define WIDER   64
+static void widen(HWND dlg)
+{
+    HWND c;
+    RECT r, f, d;
+    int more, x, w;
+    GetWindowRect(GetDlgItem(dlg, lst1), &f);
+    GetWindowRect(GetDlgItem(dlg, lst2), &d);
+    if (f.right > d.left)
+        return;
+    for (c = GetWindow(dlg, GW_CHILD); c; c = GetWindow(c, GW_HWNDNEXT)) {
+        GetWindowRect(c, &r);
+        w = r.right - r.left;
+        more = w * 3 < f.right - f.left ? 0 : r.left < f.right ? WIDER : r.left < d.right ? WIDER / 2 : 0;
+        x = r.left < f.right ? 0 : r.left < d.right ? WIDER : WIDER + WIDER / 2;
+        if (GetDlgCtrlID(c) == cmb1 || GetDlgCtrlID(c) == cmb2) {
+            /* (its height is the dropped list's) */
+            RECT l;
+            SendMessage(c, CB_GETDROPPEDCONTROLRECT, 0, (LPARAM)(LPRECT)&l);
+            if (l.bottom > r.bottom)
+                r.bottom = l.bottom;
+        }
+        w += more;
+        more = r.bottom - r.top;
+        ScreenToClient(dlg, (LPPOINT)&r.left);
+        MoveWindow(c, r.left + x, r.top, w, more, FALSE);
+    }
+    GetWindowRect(dlg, &r);
+    w = r.right - r.left + WIDER + WIDER / 2;
+    x = r.left;
+    if (x + w > GetSystemMetrics(SM_CXSCREEN))
+        x = GetSystemMetrics(SM_CXSCREEN) - w;
+    if (x < 0)
+        x = 0;
+    MoveWindow(dlg, x, r.top, w, r.bottom - r.top, FALSE);
+}
 
 /* the filter strings: description, pattern, ... (custom first) */
 static void fill_types(fstate FAR *st)
@@ -425,6 +488,8 @@ static void init_dialog(fstate FAR *st)
             dos_setdrive((o->lpstrInitialDir[0] | 0x20) - 'a');
         dos_chdir(o->lpstrInitialDir);
     }
+    if (st->own_template)
+        widen(dlg);
     {   /* the name box as wide as the file list below it (observed: the
            original moves it one pixel left and widens it by two, to the
            list's edges) */
@@ -459,7 +524,7 @@ static void init_dialog(fstate FAR *st)
            whole, the folder stays). The caller's buffer itself comes back
            in lower case, even after Cancel. A pattern without a folder
            lists those files (UNVERIFIED: a pattern with one). */
-        AnsiLower(o->lpstrFile);
+        cd_pretty(o->lpstrFile);
         SetDlgItemText(dlg, edt1, o->lpstrFile);
         if (is_wild(o->lpstrFile) && name_part(o->lpstrFile) == o->lpstrFile)
             fill_files(st, o->lpstrFile);
@@ -780,9 +845,20 @@ static BOOL take_name(fstate FAR *st)
         return FALSE;
     }
     s_cpy(full, of.szPathName, sizeof full);
-    if (o->lpstrDefExt && o->lpstrDefExt[0] && !s_chr(name_part(full), '.')) {
+    if (o->lpstrDefExt && o->lpstrDefExt[0] && !has_ext(name_part(full))) {
+        int k = s_len(full);
+        LPSTR q = name_part(full);
         s_cat(full, ".", sizeof full);
         s_cat(full, o->lpstrDefExt, sizeof full);
+        while (*q && !(*q >= 'a' && *q <= 'z'))
+            q++;
+        if (q < full + k)               /* in the letters of the name */
+            s_lower(full + k);
+    }
+
+    if (s_len(full) > 124) {            /* it would be cut short */
+        cd_msgbox(dlg, st->caption, IDS_INVALIDNAME, typed, MB_OK | MB_ICONEXCLAMATION);
+        return FALSE;
     }
 
     if ((fl & OFN_PATHMUSTEXIST) && !path_exists(full)) {
@@ -802,7 +878,12 @@ static BOOL take_name(fstate FAR *st)
         if (st->save && !(fl & OFN_NOTESTFILECREATE)) {
             int e = dos_creat_new(full);
             if (e == 0) {
+                BOOL cut = name_cut(full);
                 dos_delete(full);
+                if (cut) {
+                    too_long(dlg, st->caption);
+                    return FALSE;
+                }
             } else if (e == 3) {
                 cd_msgbox(dlg, st->caption, IDS_PATHNOTFOUND, typed, MB_OK | MB_ICONEXCLAMATION);
                 return FALSE;
@@ -815,6 +896,12 @@ static BOOL take_name(fstate FAR *st)
             }
         }
     } else {
+        if (st->save && name_cut(full)) {   /* (another file's name) */
+            too_long(dlg, st->caption);
+            return FALSE;
+        }
+        /* as the disk has it, or DOS's names if the caller has no room */
+        long_path(full, full, o->nMaxFile < 126 ? (int)o->nMaxFile : 126);
         if (st->save && (fl & OFN_NOREADONLYRETURN) && (a & 0x01)) {
             cd_msgbox(dlg, st->caption, IDS_READONLY, full, MB_OK | MB_ICONEXCLAMATION);
             return FALSE;
@@ -951,7 +1038,7 @@ static BOOL file_proc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp, BOOL save)
                 i = (int)SendDlgItemMessage(dlg, lst1, LB_GETCURSEL, 0, 0);
                 if (i >= 0) {
                     SendDlgItemMessage(dlg, lst1, LB_GETTEXT, i, (LPARAM)(LPSTR)t);
-                    s_lower(t);
+                    cd_pretty(t);
                     SetDlgItemText(dlg, edt1, t);
                     notify_sel(st, lst1, i, CD_LBSELCHANGE);
                 }

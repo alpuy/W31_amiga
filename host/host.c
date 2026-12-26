@@ -360,9 +360,11 @@ static long h_icon(long set, const char *p, SYSICON *i)
     return 0;
 }
 static long h_setting(long w, long a, long b) { return 0; }
+static long h_likeness(const char *a, const char *b) { h_log("likeness "), h_log(a), h_log(" > "), h_log(b), h_log("\n"); return 0; }
+static long h_setattr(const char *p, long a) { return 0; }
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

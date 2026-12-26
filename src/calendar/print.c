@@ -381,7 +381,6 @@ static void PrintFailed(void)
             p = q + 1;
     if (*p) {
         lstrcpyn(name, p, sizeof name);
-        AnsiUpper(name);
     } else
         lstrcpy(name, "[Untitled]");
     MsgBox(vhwndMain, IDS_NOPRINT, MB_OK | MB_ICONEXCLAMATION, name);

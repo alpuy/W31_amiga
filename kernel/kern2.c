@@ -217,6 +217,8 @@ static MOD *mod_new(LPCSTR path)
     m->hmod = h;
     mod_name(path, m->name);
     lstrcpyn(m->path, path, sizeof m->path);
+    for (path = m->path; *path; path++)
+        *(char *)path = UP(*path);
     m->usage = 1;
     m->expver = 0x030A;
     for (l = &mods; *l; l = &(*l)->next)
@@ -1009,7 +1011,7 @@ void WINAPI SND_DOBEEP(UINT t) { sys->beep(); }
 
 /* ---- paths and files ---- */
 static char *cwd_(void) { return cur->cwd; }
-/* p as "X:\DIR\FILE", upper case, "." and ".." taken out */
+/* p as "X:\DIR\FILE", the letters as given, "." and ".." taken out */
 void full_path(LPCSTR p, LPSTR out)
 {
     char b[260];
@@ -1037,7 +1039,7 @@ void full_path(LPCSTR p, LPSTR out)
         }
     }
     while (*p && i < 250) {
-        b[i++] = *p == '/' ? '\\' : UP(*p);
+        b[i++] = *p == '/' ? '\\' : *p;
         p++;
     }
     b[i] = 0;
@@ -1073,6 +1075,53 @@ void full_path(LPCSTR p, LPSTR out)
     if (o > 3 && out[o - 1] == '\\')
         o--;
     out[o] = 0;
+}
+
+#include "dosname.h"
+/* p's full path with the names as the disk has them; if that is longer
+   than size (its end included), with DOS's. FALSE: neither fits */
+BOOL long_path(LPCSTR p, LPSTR out, int size)
+{
+    char f[200], o[320], c[128];
+    SYSFIND s;
+    int pass, i, k, n, at;
+    if (size > 126)
+        size = 126;
+    full_path(p, f);
+    for (pass = 0; pass < 2; pass++) {
+        lstrcpyn(o, f, 4);
+        for (i = k = 3; f[i];) {
+            for (n = 0; f[i] && f[i] != '\\'; )
+                c[n++] = f[i++];
+            c[n] = 0;
+            if (f[i])
+                i++;
+            if (k > 3)
+                o[k++] = '\\';
+            at = k;
+            if (pass) {
+                dosname(c, o + k);
+            } else {
+                lstrcpy(o + k, c);
+                if (sys->stat(o, &s) && s.real[0] != '.') {
+                    LPCSTR q = s.real;
+                    while (*q && *q != '\\' && *q != '"' && *q != ':')
+                        q++;
+                    if (!*q)
+                        lstrcpy(o + k, s.real);
+                }
+            }
+            k += lstrlen(o + at);
+            if (k > 180)
+                break;
+        }
+        if (k < size) {
+            lstrcpy(out, o);
+            return TRUE;
+        }
+    }
+    lstrcpyn(out, f, size);
+    return FALSE;
 }
 
 #define NFILE 40
@@ -1185,8 +1234,11 @@ int WINAPI GetTempFileName(BYTE d, LPCSTR pre, UINT u, LPSTR out)
     WORD v = u ? u : (WORD)sys->ticks() | 1;
     for (;;) {
         long h;
-        lstrcpy(out, "C:\\TEMP\\~");
-        k = 9;
+        /* the drive asked for (what is written is renamed there) */
+        if (d & 0x80)
+            out[0] = UP(d & 0x7F), lstrcpy(out + 1, ":\\~"), k = 4;
+        else
+            lstrcpy(out, "C:\\TEMP\\~"), k = 9;
         for (i = 0; i < 3 && pre && pre[i]; i++)
             out[k++] = pre[i];
         for (i = 12; i >= 0; i -= 4)
@@ -1207,7 +1259,7 @@ int WINAPI GetTempFileName(BYTE d, LPCSTR pre, UINT u, LPSTR out)
 }
 
 /* ---- what the programs asked DOS for (dosapi.h) ---- */
-static char dcwd[26][100];
+static char dcwd[26][128];
 LPCSTR drive_cwd(char d)
 {
     if (d == cur->cwd[0])
@@ -1219,7 +1271,7 @@ void dos_setdrive(WORD d)
 {
     if (d >= 26 || !sys->drivetype(d) || d == cur->cwd[0] - 'A')
         return;
-    lstrcpyn(dcwd[cur->cwd[0] - 'A'], cur->cwd + 2, 100);
+    lstrcpyn(dcwd[cur->cwd[0] - 'A'], cur->cwd + 2, 126);
     lstrcpy(cur->cwd + 2, dcwd[d][0] ? dcwd[d] : "\\");
     cur->cwd[0] = 'A' + d;
 }
@@ -1231,10 +1283,12 @@ WORD dos_chdir(LPCSTR p)
         doserr = 3;
         return 3;
     }
+    /* (room left for a file's name after it) */
+    long_path(b, b, 92);
     if (b[0] == cur->cwd[0])
         lstrcpy(cur->cwd, b);
     else
-        lstrcpyn(dcwd[b[0] - 'A'], b + 2, 100);
+        lstrcpyn(dcwd[b[0] - 'A'], b + 2, 126);
     return 0;
 }
 /* the directory without drive and leading backslash; drive 0 the current */

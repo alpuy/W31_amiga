@@ -20,6 +20,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 
 /** the largest picture side w16 makes, pixels (past it: "Not enough memory
     to edit image.", as Windows 3.1 said for 19200 by 14400) */

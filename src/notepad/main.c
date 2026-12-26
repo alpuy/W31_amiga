@@ -73,7 +73,6 @@ void set_title(void)
     int n = LoadString(g_hinst, IDS_TITLEPREFIX, title, sizeof title);
     if (g_file[0]) {
         s_cpy(title + n, s_basename(g_file), sizeof title - n);
-        AnsiUpper(title + n);
     } else {
         LoadString(g_hinst, IDS_UNTITLED, title + n, sizeof title - n);
     }
@@ -543,9 +542,7 @@ static BOOL parse_cmdline(LPSTR cmd, char *file)
     s_cpy(file, cmd, DOS_PATH);
     for (n = s_len(file); n > 0 && (file[n - 1] == ' ' || file[n - 1] == '\t'); n--)
         file[n - 1] = 0;
-    /* observed: in capitals ("c:\abc...z.txt" is "Cannot find the
-       C:\ABC...Z.TXT file"; Notepad audit 2, beyond its findings) */
-    AnsiUpper(file);
+    /* (3.1: in capitals; here the letters count in a name made with it) */
     return print;
 }
 

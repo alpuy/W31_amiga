@@ -17,6 +17,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       Manager: se abren con el, como en el Workbench
 - [x] El icono (`.info`) va con su archivo o cajon al renombrarlo, copiarlo,
       moverlo o borrarlo
+- [x] Las copias de File Manager conservan la fecha, el comentario y los bits
+      de proteccion; un archivo protegido no se borra
+- [x] Los cuadros Abrir, Guardar y Browse, y los titulos de los programas, con
+      los nombres largos; lo que se guarda lleva el nombre tal como se escribe
 
 ## Discos y Panel de control
 
@@ -24,16 +28,17 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       tarjeta; con disquetes está probado)
 - [ ] Copiar con una sola unidad: probar el cambio de discos de principio a fin
 - [ ] Disquetes de alta densidad (1,76 MB) y de PC (CrossDOS)
-- [ ] Propiedades en File Manager: cambiar los atributos no hace nada
+- [ ] Propiedades en File Manager: solo "Read Only" tiene efecto (los otros
+      atributos no existen en el Amiga)
 - [ ] Panel de control: Fonts, Ports, Printers y Sound; salvapantallas y fondos
 
 ## Workbench
 
-- [ ] Los programas de Windows (Notepad, los cuadros Abrir y Guardar...) siguen
-      viendo los nombres largos acortados, como `CARTA~F3.TXT`
-- [ ] Las copias no conservan la fecha, el comentario ni los bits de proteccion
 - [ ] Un icono de Program Manager deja de funcionar si se mueve o renombra su
       programa (hay que usar `File > Find Amiga Programs`)
+- [ ] Sysedit y los argumentos de los programas de Windows siguen usando los
+      nombres acortados, como `CARTA~F3.TXT`; tambien las rutas de mas de 125
+      letras
 - [ ] Papelera (hoy borrar es definitivo)
 - [ ] Preferencias que no cubra el Panel de control (impresora, pantalla...)
 - [ ] Probar `Format` y `Prefs` del Workbench lanzados desde Windows

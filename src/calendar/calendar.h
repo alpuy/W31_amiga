@@ -18,6 +18,7 @@
 #define CALENDAR_H
 
 #include <windows.h>
+BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 
 /* ---- dates and times ---- */
 #define DTMAX       43829u          /**< December 31, 2099 */

@@ -111,6 +111,9 @@ struct sysif {
     long (*icon)(long set, const char *path, SYSICON *i);   /* 0 ok, 2 no icon, else a DOS error */
     long (*setting)(long what, long a, long b);
     long (*stat)(const char *path, SYSFIND *f);     /* one entry; 0: none */
+    /* a copy gets its original's date, comment and protection; 0 done */
+    long (*likeness)(const char *from, const char *to);
+    long (*setattr)(const char *path, long attr);   /* DOS's bits 1 and 20h; 0 done */
 };
 extern struct sysif *sys;
 #endif

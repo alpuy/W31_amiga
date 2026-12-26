@@ -126,11 +126,10 @@ int fmt(LPSTR out, int n, LPCSTR f, ...)
 }
 
 /* ---- dates and times as File Manager shows them ----
-   The year is two characters, '0' + (year - 1900) / 10 and the units:
-   3.1's File Manager shows 2026 as "<6" (WF2), and so does this one. */
+   The year is two digits. (3.1 shows 2026 as "<6", WF2; not here) */
 void fmt_date(LPSTR out, WORD date)
 {
-    int y = 80 + (date >> 9), m = (date >> 5) & 15, d = date & 31;
+    int y = (80 + (date >> 9)) % 100, m = (date >> 5) & 15, d = date & 31;
     char ys[3];
     char sep[2];
     ys[0] = (char)('0' + y / 10);

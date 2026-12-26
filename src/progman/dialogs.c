@@ -166,10 +166,20 @@ static BOOL exec_here(HWND owner, const char FAR *cmd, BOOL minimized, BOOL run)
         return FALSE;
     /* ShellExecute takes the file and its parameters separately (DOS
        names have no spaces, so the first blank ends the file name) */
-    for (params = line; *params && *params != ' '; params++)
-        ;
-    if (*params)
+    if (*line == '"') {                 /* (here some do: in quotes) */
+        for (params = line; params[1] && params[1] != '"'; params++)
+            *params = params[1];
+        if (params[1])
+            params[1] = ' ';
         *params++ = 0;
+        while (*params == ' ')
+            params++;
+    } else {
+        for (params = line; *params && *params != ' '; params++)
+            ;
+        if (*params)
+            *params++ = 0;
+    }
     /* File > Run: a program named by a full path starts in its directory
        (Windows 3.1, probe SH5 run from File > Run: "C:\TMP\SH5.EXE a b"
        in C:\TMP, "c:\tmp\sub\sh5 f" in C:\TMP\SUB; a bare "SH5X.EXE"
@@ -249,6 +259,15 @@ static BOOL exec_here(HWND owner, const char FAR *cmd, BOOL minimized, BOOL run)
     return TRUE;
 }
 
+static BOOL has_blank(LPCSTR f) { while (*f && *f != ' ') f++; return *f != 0; }
+/* a file as a command line: in quotes when its name has blanks */
+static void set_command(HWND dlg, int id, LPCSTR f)
+{
+    char t[300];
+    wsprintf(t, has_blank(f) ? "\"%s\"" : "%s", (LPSTR)f);
+    SetDlgItemText(dlg, id, t);
+}
+
 BOOL CALLBACK __export RunDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
     LPSTR cmd;
@@ -292,7 +311,7 @@ BOOL CALLBACK __export RunDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             help_browse_topic(HELP_BROWSE_RUN);
             f = browse_file(dlg, IDS_FILTER_PROGRAMS);
             if (f) {
-                SetDlgItemText(dlg, IDC_RUNCMD, f);
+                set_command(dlg, IDC_RUNCMD, f);
                 mem_free(f);
             }
             /* observed: the focus goes to OK */
@@ -1188,7 +1207,7 @@ BOOL CALLBACK __export ItemPropsDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp
             help_browse_topic(HELP_BROWSE_ITEM);
             f = browse_file(dlg, IDS_FILTER_PROGRAMS);
             if (f) {
-                SetDlgItemText(dlg, IDC_CMDLINE, f);
+                set_command(dlg, IDC_CMDLINE, f);
                 mem_free(f);
             }
             /* observed (after a file was chosen): the focus goes to OK */

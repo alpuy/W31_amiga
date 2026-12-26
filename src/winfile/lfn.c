@@ -212,6 +212,8 @@ int lfn_copy(LPCSTR from, LPCSTR to)
     }
     if (in != -1)
         k_sys()->close(in);
+    if (ok)
+        k_sys()->likeness(from, to);    /* its date, comment, protection */
     GlobalUnlock(h);
     GlobalFree(h);
     return ok;

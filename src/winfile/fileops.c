@@ -9,6 +9,8 @@
  * time and attributes when copied.
  */
 #include "winfile.h"
+#include "sysif.h"
+extern struct sysif *k_sys(void);
 
 #define IDD_CURDIR      101
 #define IDD_FROM        102
@@ -259,16 +261,38 @@ BOOL CALLBACK _export ReplaceDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 }
 
 /* IDYES, IDNO or IDCANCEL */
+/* a box over the operation's own, which is disabled while it works: it
+   takes messages again for the box's time, or once the box is gone
+   another program's window would come to the front */
+static BOOL box_off;
+static HWND box_owner(void)
+{
+    HWND h = GetActiveWindow();
+    box_off = h && !IsWindowEnabled(h);
+    if (box_off)
+        EnableWindow(h, TRUE);
+    return h;
+}
+static void box_done(HWND h)
+{
+    if (box_off)
+        EnableWindow(h, FALSE);
+    box_off = FALSE;
+}
+
 static int confirm_replace(LPCSTR to, LPCSTR from)
 {
     FARPROC p;
+    HWND o;
     int r;
     if (rep_all || !g_confreplace)
         return IDYES;
     rep_to = to;
     rep_from = from;
     p = MakeProcInstance((FARPROC)ReplaceDlgProc, g_hinst);
-    r = DialogBox(g_hinst, "DLG_REPLACE", GetActiveWindow(), (DLGPROC)p);
+    o = box_owner();
+    r = DialogBox(g_hinst, "DLG_REPLACE", o, (DLGPROC)p);
+    box_done(o);
     FreeProcInstance(p);
     if (r == 107) {
         rep_all = TRUE;
@@ -315,13 +339,16 @@ BOOL CALLBACK _export DelConfDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 static int confirm_delete(LPCSTR path, BOOL dir)
 {
     FARPROC p;
+    HWND o;
     int r;
     if (rep_all || !(dir ? g_confsubdel : g_confdel))
         return IDYES;
     del_path = path;
     del_dir = dir;
     p = MakeProcInstance((FARPROC)DelConfDlgProc, g_hinst);
-    r = DialogBox(g_hinst, "DLG_DELCONF", GetActiveWindow(), (DLGPROC)p);
+    o = box_owner();
+    r = DialogBox(g_hinst, "DLG_DELCONF", o, (DLGPROC)p);
+    box_done(o);
     FreeProcInstance(p);
     if (r == 107) {
         rep_all = TRUE;
@@ -492,7 +519,7 @@ static BOOL copy_tree(BOOL move)
 {
     FINDBUF f;
     int kf = s_len(cp_from), kt = s_len(cp_to), r;
-    BOOL ok = TRUE;
+    BOOL ok = TRUE, made = FALSE;
     /* a directory moved on its drive is renamed (if DOS will not move
        it to another parent that way, it is copied) */
     if (move && same_drive(cp_from, cp_to) && fs_getattr(cp_to) < 0 &&
@@ -510,6 +537,7 @@ static BOOL copy_tree(BOOL move)
         }
         if (r == 0 && fs_mkdir(cp_to) != 0)
             return FALSE;
+        made = TRUE;
         tree_made(cp_to);
     }
     path_add(cp_from, "*.*", sizeof cp_from);
@@ -534,6 +562,8 @@ static BOOL copy_tree(BOOL move)
         } while (!cp_cancel && fs_findnext(&f) == 0);
         fs_findclose(&f);
     }
+    if (made)                           /* once filled: that changes its date */
+        k_sys()->likeness(cp_from, cp_to);
     if (move && ok)
         fs_rmdir(cp_from);
     return ok;
@@ -554,9 +584,11 @@ static BOOL path_within(LPCSTR to, LPCSTR from)
 static void copy_error(int kind, LPCSTR path, int ids)
 {
     char t[PATHLEN + 120];
+    HWND o = box_owner();
     wsprintf(t, load_str(ids), (LPSTR)path);
-    MessageBox(GetActiveWindow(), t, load_str(kind == IDM_MOVE ? IDS_MOVEERRT : IDS_COPYERRT),
+    MessageBox(o, t, load_str(kind == IDM_MOVE ? IDS_MOVEERRT : IDS_COPYERRT),
                MB_OK | MB_ICONSTOP);
+    box_done(o);
 }
 
 /* the directory being deleted, one path for every level */
@@ -590,8 +622,7 @@ static BOOL delete_level(void)
                         return FALSE;
                     }
                 } else {
-                    fs_setattr(del_at, 0);
-                    fs_unlink(del_at);
+                    fs_unlink(del_at);  /* (a protected one stays) */
                 }
             }
             del_at[k] = 0;
@@ -866,8 +897,14 @@ static void do_delete(LPDIRWIN d, LPCSTR list)
             if (!delete_tree(path))
                 break;
         } else {
-            fs_setattr(path, 0);
             fs_unlink(path);
+            if (fs_getattr(path) >= 0) {
+                char t[PATHLEN + 120];
+                HWND o = box_owner();
+                wsprintf(t, "Cannot delete %s.\n\nIt is protected (File Properties, Read Only) or in use.", (LPSTR)path);
+                MessageBox(o, t, "Error Deleting File", MB_OK | MB_ICONSTOP);
+                box_done(o);
+            }
         }
         if (fs_getattr(path) < 0)       /* (it may be protected) */
             with_icon(d, list, path, NULL, IDM_DELETE);

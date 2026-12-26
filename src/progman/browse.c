@@ -86,7 +86,6 @@ LPSTR browse_file(HWND owner, int filter_ids)
     /* UNVERIFIED: whether the original insists the file exists */
     ofn.Flags = OFN_HIDEREADONLY | OFN_SHOWHELP | OFN_PATHMUSTEXIST | OFN_FILEMUSTEXIST;
     if (GetOpenFileName(&ofn)) {
-        AnsiUpper(file);
         r = s_dup(file);
     }
     mem_free(filter);

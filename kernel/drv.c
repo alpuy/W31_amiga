@@ -39,7 +39,7 @@ WORD dos_label(WORD drive, LPSTR b)
     lstrcpyn(b, l, 12);
     return 0;
 }
-WORD dos_setattr(LPCSTR n, WORD a) { SYSFIND f; return k_getattr(n, &f) == 0xFFFF ? 2 : 0; }
+WORD dos_setattr(LPCSTR n, WORD a) { char p[200]; full_path(n, p); return (WORD)sys->setattr(p, a); }
 /* a file's date and time by its name; 0xFFFF none */
 WORD dos_ftime(LPCSTR n, WORD *date, WORD *time)
 {

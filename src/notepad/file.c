@@ -307,7 +307,7 @@ BOOL file_load(const char FAR *path, int how)
         return FALSE;
     }
     reset_edit();
-    s_cpy(g_file, name, sizeof g_file);
+    long_path(name, g_file, sizeof g_file);
     set_title();
     /* UNVERIFIED: a .LOG file whose text does not end in CR LF */
     if (starts_log(buf)) {
