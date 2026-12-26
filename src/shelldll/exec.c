@@ -186,6 +186,8 @@ static int amiga_program(LPCSTR file)
     return w == 0x3F3;
 }
 
+static int result_only;                 /* FindExecutable: no icon's default tool */
+
 /* resolve file into j: 0 or an error (2, 3, 27, 31) */
 static int prepare(JOB *j, LPCSTR file, LPCSTR op, LPCSTR params)
 {
@@ -249,7 +251,14 @@ static int prepare(JOB *j, LPCSTR file, LPCSTR op, LPCSTR params)
     j->is_program = sh_is_program(j->full);
     if (j->is_program)
         return 0;
-    return association(j, op, params, 0);
+    err = association(j, op, params, 0);
+    if (err == SE_ERR_NOASSOC && same_verb(op) && !result_only) {
+        /* the Amiga may have a program for it: its icon's default tool */
+        lstrcpyn(j->given, j->full, sizeof j->given);
+        j->is_program = 2;
+        return 0;
+    }
+    return err;
 }
 
 HINSTANCE find_exec(LPCSTR file, LPCSTR dir, LPSTR result, int verbonly)
@@ -259,7 +268,9 @@ HINSTANCE find_exec(LPCSTR file, LPCSTR dir, LPSTR result, int verbonly)
     int r;
     (void)verbonly;
     enter_dir(&c, dir);
+    result_only = 1;
     r = prepare(&j, file, NULL, NULL);
+    result_only = 0;
     leave_dir(&c);
     if (result)
         result[0] = 0;
@@ -437,6 +448,8 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
         }
     }
     h = WinExec(j.cmd, show);
+    if (h == 11 && j.is_program == 2)
+        h = SE_ERR_NOASSOC;
     if (h == 2 && j.registered) {
         FINDEXE f;
         const char __far *base = j.regprog, *s;

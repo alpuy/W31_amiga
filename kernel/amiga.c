@@ -45,7 +45,7 @@ static long call(void *b, long o, U32 d0, U32 d1, U32 d2, U32 d3, U32 a0, U32 a1
     r[0] = d0, r[1] = d1, r[2] = d2, r[3] = d3, r[4] = r[5] = 0, r[6] = a0, r[7] = a1, r[8] = a2, r[9] = 0;
     return lvo(b, o, r);
 }
-static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer;
+static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer, *Icon;
 #define P(x) ((U32)(x))
 #define AllocMem(n, f) ((void *)call(Exec, -198, P(n), f, 0, 0, 0, 0, 0))
 #define FreeMem(p, n) call(Exec, -210, P(n), 0, 0, 0, 0, P(p), 0)
@@ -88,13 +88,24 @@ static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer;
 #define DateStamp(d) DOS(-192, d, 0, 0)
 #define NameFromLock(l, b, n) DOS(-402, l, b, n)
 #define SystemTags(c, t) DOS(-606, c, t, 0)
+#define LoadSeg(n) DOS(-150, n, 0, 0)
+#define UnLoadSeg(s) DOS(-156, s, 0, 0)
+#define Delay(t) DOS(-198, t, 0, 0)
+#define DupLock(l) DOS(-96, l, 0, 0)
+#define SameLock(a, b) DOS(-420, a, b, 0)
+#define CreateNewProc(t) DOS(-498, t, 0, 0)
+#define Forbid() call(Exec, -132, 0, 0, 0, 0, 0, 0, 0)
+#define Permit() call(Exec, -138, 0, 0, 0, 0, 0, 0, 0)
+#define PutMsg(p, m) call(Exec, -366, 0, 0, 0, 0, P(p), P(m), 0)
+#define GetDiskObject(n) ((U8 *)call(Icon, -78, 0, 0, 0, 0, P(n), 0, 0))
+#define FreeDiskObject(o) call(Icon, -90, 0, 0, 0, 0, P(o), 0, 0)
 #define GetProgramDir() DOS(-600, 0, 0, 0)
 #define LockDosList(f) DOS(-654, f, 0, 0)
 #define UnLockDosList(f) DOS(-660, f, 0, 0)
 #define NextDosEntry(d, f) DOS(-690, d, f, 0)
 
 static void *self, *wbmsg, *stack, *tport, *treq, *scr, *win, *chip, *ptrchip, *ptrobj, *pool;
-static U32 poolsize, oldwp, basesec;
+static U32 poolsize, oldwp = 1, basesec;
 static U8 bitmap[40], pbm[40];
 #define STACK 32768L
 #define SCRW 640L
@@ -291,6 +302,36 @@ static void civil(U32 days, long *y, long *m, long *d)     /* days since 1978 */
     *d = days + 1;
 }
 
+/* SYSTEM.INI [Amiga]: DisplayID=0x... another screen mode, Memory=n the
+   most KB Windows takes */
+static U32 setting(const char *key, long base)
+{
+    static char b[4096];
+    long f = Open(path("C:\\WINDOWS\\SYSTEM.INI", 0), 1005), n, i, k;
+    U32 v = 0;
+    if (!f)
+        return 0;
+    n = Read(f, b, 4095);
+    Close(f);
+    if (n < 0)
+        n = 0;
+    b[n] = 0;
+    for (i = 0; i < n; i++) {
+        for (k = 0; key[k] && up(b[i + k]) == up(key[k]); k++)
+            ;
+        if (!key[k] && (!i || b[i - 1] == '\n')) {
+            for (i += k; i < n && b[i] > ' '; i++) {
+                int c = up(b[i]);
+                if (c == 'X') v = 0;
+                else if (c >= '0' && c <= '9') v = v * base + c - '0';
+                else if (c >= 'A' && c <= 'F') v = v * base + c - 'A' + 10;
+            }
+            return v;
+        }
+    }
+    return 0;
+}
+
 /* ---- files ---- */
 static long a_isdir(const char *p)
 {
@@ -302,9 +343,14 @@ static long a_isdir(const char *p)
     UnLock(l);
     return r;
 }
+static long amiga_list(void);
 static long a_open(const char *p, long m)
 {
-    long f = Open(path(p, 0), m == 3 ? 1006 : 1005);
+    long f = len(p);
+    if (f > 7 && p[f - 7] == '\\' && up(p[f - 6]) == 'A' && up(p[f - 5]) == 'M' && up(p[f - 4]) == 'I' &&
+        up(p[f - 3]) == 'G' && up(p[f - 2]) == 'A' && p[f - 1] == '$')
+        return amiga_list();
+    f = Open(path(p, 0), m == 3 ? 1006 : 1005);
     return f ? f : -1;
 }
 static long a_close(long h) { return Close(h); }
@@ -354,7 +400,16 @@ static long fnext(int i, SYSFIND *f)
         f->attr |= 1;
     n = len(s);
     if (n > 5 && s[n - 5] == '.' && up(s[n - 4]) == 'I' && up(s[n - 3]) == 'N' && up(s[n - 2]) == 'F' && up(s[n - 1]) == 'O')
-        f->attr |= 2;                   /* Workbench's icons: hidden */
+    {                                   /* Workbench's icons: hidden, but one
+                                           without its file is a program's */
+        long old = CurrentDir(fnd[i].lock), l;
+        s[n - 5] = 0;
+        l = Lock(s);
+        s[n - 5] = '.';
+        CurrentDir(old);
+        if (l)
+            UnLock(l), f->attr |= 2;
+    }
     f->size = b[31];
     civil(b[33], &y, &m, &d);
     f->date = y < 1980 ? 0x21 : ((y - 1980) << 9) | (m << 5) | d;
@@ -427,45 +482,375 @@ static long a_volume(long d, char *label, U32 *total, U32 *fr)
     return 1;
 }
 
-/* a native program, by itself: its console opens if it writes something */
-static long a_exec(const char *p, const char *a, const char *dir)
+/* ---- the Amiga's programs ----
+   Each has a process of ours, the launcher, which starts it, waits for its
+   end and brings Windows' screen back. A program or project with an icon
+   is started as Workbench does (the WBStartup message, the icon's stack
+   and default tool: what WHDLoad's games need), any other as a command. */
+#define NJOB 8
+#define CONTITLE "Programa de Amiga  (cierra: volver a Windows)"
+typedef struct {
+    long state;                         /* 0 free, 1 to start, 2 running */
+    long wb, stack, nargs, dir;
+    char cmd[600], tool[300], proj[300];
+    U32 msg[10], arg[4];                /* struct WBStartup, two WBArgs */
+} JOB;
+static JOB jobs[NJOB];
+
+static long hunk(const char *p)
 {
-    static char cmd[600];
-    static U32 t[12];
-    long l, old = 0, in, r;
-    char *o = cmd;
-    int k = 0;
-    *o++ = '"';
-    o = cpy(o, path(p, 0));
-    *o++ = '"', *o++ = ' ';
-    while (*a && o < cmd + 590)
-        *o++ = *a++;
-    *o = 0;
-    l = dir && dir[0] ? Lock(path(dir, 1)) : 0;
-    in = Open("CON:0/20/640/180/Amiga program/AUTO/CLOSE/WAIT", 1005);
+    long f = Open(p, 1005);
+    U32 w = 0;
+    if (!f)
+        return 0;
+    Read(f, &w, 4);
+    Close(f);
+    return w == 0x3F3;
+}
+static const char *base(const char *p)
+{
+    const char *b = p;
+    for (; *p; p++)
+        if (*p == ':' || *p == '/')
+            b = p + 1;
+    return b;
+}
+static long isinfo(const char *s)
+{
+    static const char x[] = ".INFO";
+    long n = len(s), i;
+    if (n < 6)
+        return 0;
+    for (i = 0; i < 5; i++)
+        if (up(s[n - 5 + i]) != x[i])
+            return 0;
+    return 1;
+}
+static long lockdir(const char *p)      /* the directory of a file */
+{
+    char d[300];
+    long n = base(p) - p;
+    cpy(d, p);
+    if (n && d[n - 1] == '/')
+        n--;
+    d[n] = 0;
+    return Lock(d);
+}
+/* an icon's default tool: where it says, by the project, in C:, or in
+   Workbench's drawers */
+static long findtool(const char *t, const char *proj, char *o)
+{
+    static const char *const in[] = { "C:", "SYS:Utilities/", "SYS:Tools/", "SYS:System/", "SYS:WHDLoad/", 0 };
+    const char *b = base(t);
+    char *e;
+    int i;
+    if (len(t) > 200 || !*b)
+        return 0;
+    cpy(o, t);
+    for (e = o; *e && *e != ':'; e++)
+        ;
+    if (*e && hunk(o))
+        return 1;
+    e = cpy(o, proj);
+    cpy(o + (base(o) - o), *e ? b : t);
+    if (hunk(o))
+        return 1;
+    for (i = 0; in[i]; i++) {
+        cpy(cpy(o, in[i]), b);
+        if (hunk(o))
+            return 1;
+    }
+    return 0;
+}
+
+static long iconx(const char *t)
+{
+    static const char x[] = "ICONX";
+    long i;
+    t = base(t);
+    for (i = 0; i < 6 && up(t[i]) == x[i]; i++)
+        ;
+    return i == 6;
+}
+static long conopen(void)               /* a command's console, on any screen */
+{
+    U32 s, w, r = 0, lk = call(Int, -414, 0, 0, 0, 0, 0, 0, 0);     /* LockIBase */
+    for (s = L(Int, 60); s; s = L(s, 0))
+        for (w = L(s, 4); w; w = L(w, 0)) {
+            const char *t = (const char *)L(w, 32), *c = CONTITLE;
+            while (t && *c && *t == *c)
+                t++, c++;
+            if (t && !*c)
+                r = 1;
+        }
+    call(Int, -420, 0, 0, 0, 0, lk, 0, 0);
+    return r;
+}
+static void back(void)
+{
+    U32 f;
+    Forbid();
+    f = L(Int, 60);
+    if (scr && f != P(scr) && (!f || (W(f, 20) & 15) == 1))     /* over Workbench's only */
+        call(Int, -252, 0, 0, 0, 0, P(scr), 0, 0);              /* ScreenToFront */
+    Permit();
+}
+static void run_wb(JOB *j)
+{
+    U32 t[20], port = P(CreateMsgPort()), p;
+    long seg = port ? LoadSeg(j->tool) : 0, i, k = 0;
+    const char *n = base(j->tool);
+    if (seg) {
+        for (i = 0; i < 10; i++)
+            j->msg[i] = 0;
+        j->arg[0] = lockdir(j->tool), j->arg[1] = P(n);
+        if (j->nargs > 1)
+            j->arg[2] = lockdir(j->proj), j->arg[3] = P(base(j->proj));
+        t[k++] = 0x800003E9UL, t[k++] = seg;            /* NP_Seglist, ours to free */
+        t[k++] = 0x800003EAUL, t[k++] = 0;
+        t[k++] = 0x800003F3UL, t[k++] = j->stack;
+        t[k++] = 0x800003F4UL, t[k++] = P(n);
+        t[k++] = 0x800003F2UL, t[k++] = DupLock(j->arg[j->nargs > 1 ? 2 : 0]);  /* NP_CurrentDir */
+        t[k++] = 0x800003F8UL, t[k++] = DupLock(j->arg[0]);     /* NP_HomeDir */
+        t[k++] = 0x800003F7UL, t[k++] = 0;                      /* NP_WindowPtr */
+        t[k] = 0;
+        p = CreateNewProc(t);
+        if (p) {
+            B(j->msg, 8) = 5;                   /* NT_MESSAGE */
+            L(j->msg, 14) = port, W(j->msg, 18) = 40;
+            L(j->msg, 20) = p + 92, L(j->msg, 24) = seg;
+            L(j->msg, 28) = j->nargs, L(j->msg, 36) = P(j->arg);
+            PutMsg(p + 92, j->msg);
+            while (!GetMsg(port))
+                WaitPort(port);
+        }
+        UnLoadSeg(seg);
+        for (i = 0; i < j->nargs; i++)
+            if (j->arg[i * 2])
+                UnLock(j->arg[i * 2]);
+    }
+    if (port)
+        DeleteMsgPort(port);
+}
+static void run_script(JOB *j)          /* IconX's work: the commands of a file */
+{
+    long in = Open(j->proj, 1005), out = in ? Open("CON:0/20/640/180/" CONTITLE "/AUTO/CLOSE/WAIT", 1006) : 0;
+    if (out) {
+        DOS(-222, "", in, out);         /* Execute */
+        Close(out);
+        do
+            Delay(15);
+        while (conopen());
+    }
+    if (in)
+        Close(in);
+}
+static void run_cli(JOB *j)
+{
+    U32 t[8];
+    long in = Open("CON:0/20/640/180/" CONTITLE "/AUTO/CLOSE/WAIT", 1005), k = 0;
     if (!in)
         in = Open("NIL:", 1005);
     t[k++] = 0x80000021UL, t[k++] = in;         /* SYS_Input */
     t[k++] = 0x80000022UL, t[k++] = 0;          /* SYS_Output: as the input */
-    t[k++] = 0x80000023UL, t[k++] = 1;          /* SYS_Asynch */
-    t[k++] = 0x800003F3UL, t[k++] = 16384;      /* NP_StackSize */
+    t[k++] = 0x800003F3UL, t[k++] = j->stack;
     t[k] = 0;
-    if (l)
-        old = CurrentDir(l);
-    r = SystemTags(cmd, t);
-    if (l) {
-        CurrentDir(old);
-        UnLock(l);
-    }
-    if (r == -1) {
-        Close(in);
-        return 5;
-    }
+    SystemTags(j->cmd, t);
+    Close(in);
+    do                                  /* what it wrote stays until read */
+        Delay(15);
+    while (conopen());
+}
+static void launcher(void)
+{
+    JOB *j;
+    L(FindTask(0), 184) = 0;            /* requesters: on Workbench's screen */
+    Forbid();
+    for (j = jobs; j < jobs + NJOB - 1 && j->state != 1; j++)
+        ;
+    j->state = 2;
+    Permit();
     call(Int, -342, 0, 0, 0, 0, 0, 0, 0);       /* WBenchToFront */
+    if (j->wb == 2)
+        run_script(j);
+    else if (j->wb)
+        run_wb(j);
+    else
+        run_cli(j);
+    back();
+    Forbid();                           /* until we are gone: our code may go too */
+    j->state = 0;
+}
+
+static long a_exec(const char *p, const char *a, const char *dir)
+{
+    U32 t[12];
+    JOB *j;
+    char *b, *o;
+    U8 *d;
+    long l = 0, k = 0, type = 0, exe, r = 0, n;
+    for (j = jobs; j < jobs + NJOB && j->state; j++)
+        ;
+    if (j == jobs + NJOB)
+        return 8;
+    while (*a == ' ')
+        a++;
+    b = path(p, 0);
+    n = isinfo(b);
+    if (n)
+        b[len(b) - 5] = 0;
+    exe = hunk(b);
+    j->wb = 0, j->nargs = 1, j->stack = 16384;
+    d = Icon ? GetDiskObject(b) : 0;
+    if (d) {
+        type = d[48];
+        if ((long)L(d, 74) > j->stack)
+            j->stack = L(d, 74);
+        if (type == 4 && !*a && L(d, 50) && *(char *)L(d, 50)) {    /* a project */
+            if (findtool((char *)L(d, 50), b, j->tool))
+                j->wb = 1, j->nargs = 2, cpy(j->proj, b);
+            else if (iconx((char *)L(d, 50)))
+                j->wb = 2, cpy(j->proj, b), l = lockdir(b);
+            else
+                r = 2;
+        } else if (type == 3 && !*a && exe) {
+            j->wb = 1;
+            cpy(j->tool, b);
+        }
+        FreeDiskObject(d);
+    }
+    if (!j->wb) {
+        if (!exe)
+            return r ? r : 11;
+        o = j->cmd;
+        *o++ = '"';
+        o = cpy(o, b);
+        *o++ = '"', *o++ = ' ';
+        while (*a && o < j->cmd + 590)
+            *o++ = *a++;
+        *o = 0;
+    }
+    if (j->stack > 200000L)
+        j->stack = 200000L;
+    if (!l)
+        l = dir && dir[0] ? Lock(path(dir, 1)) : 0;
+    t[k++] = 0x800003EBUL, t[k++] = P(launcher);        /* NP_Entry */
+    t[k++] = 0x800003F3UL, t[k++] = 12000;
+    t[k++] = 0x800003F4UL, t[k++] = P("Windows launcher");
+    t[k++] = 0x800003FAUL, t[k++] = 1;                  /* NP_Cli: for the path */
+    if (l)
+        t[k++] = 0x800003F2UL, t[k++] = l;              /* NP_CurrentDir: its to free */
+    t[k] = 0;
+    j->state = 1;
+    if (!CreateNewProc(t)) {
+        j->state = 0;
+        if (l)
+            UnLock(l);
+        return 8;
+    }
     return 0;
 }
 
+/* ---- the Amiga's programs with an icon, for Program Manager: reading the
+   file AMIGA$ makes the list: a line each, kind (T tool, G WHDLoad game),
+   name, DOS path of the icon ---- */
+#define DEPTH 5
+static long scanf_, scann;
+static U8 *scanfib;
+static void scan(char *p, char *q, long depth)  /* p AmigaDOS, q DOS: their ends */
+{
+    static char ap[300], dp[200];
+    static const char *const skip[] = { "C", "L", "S", "T", "LIBS", "DEVS", "FONTS", "LOCALE", "CLASSES", "STORAGE", "TRASHCAN", 0 };
+    U8 *f = scanfib + depth * 264;
+    long l, me, i, n;
+    if (!p) {
+        p = cpy(ap, drv[depth]), q = cpy(dp, "?:");
+        dp[0] = 'A' + depth;
+        depth = 0, f = scanfib;
+    }
+    l = Lock(ap);
+    if (!l)
+        return;
+    me = GetProgramDir();
+    if ((me && SameLock(l, me) == 0) || !Examine(l, f)) {
+        UnLock(l);
+        return;
+    }
+    while (scann < 400 && ExNext(l, f)) {
+        char *s = (char *)f + 8, *e = p, *g;
+        long dirp = (long)L(f, 4) > 0;
+        n = len(s);
+        if (p - ap + n > 250 || q - dp > 100)
+            continue;
+        if (p[-1] != ':' && p[-1] != '/')
+            *e++ = '/';
+        e = cpy(e, s);
+        g = q;
+        *g++ = '\\';
+        dosname(s, g);
+        if (dirp) {
+            for (i = 0; skip[i]; i++) {
+                const char *x = skip[i], *y = s;
+                while (*x && *x == up(*y))
+                    x++, y++;
+                if (!*x && !*y && !depth)
+                    break;
+            }
+            if (!skip[i] && depth < DEPTH - 1)
+                scan(e, g + len(g), depth + 1);
+        } else if (isinfo(s)) {
+            U8 *d;
+            long kind = 0;
+            e[-5] = 0;
+            d = GetDiskObject(ap);
+            if (d) {
+                if (d[48] == 3 && hunk(ap))
+                    kind = 'T';
+                if (d[48] == 4 && L(d, 50)) {
+                    const char *t = base((char *)L(d, 50));
+                    if (up(t[0]) == 'W' && up(t[1]) == 'H' && up(t[2]) == 'D')
+                        kind = 'G';
+                    else if (iconx(t))
+                        kind = 'T';
+                }
+                FreeDiskObject(d);
+            }
+            if (kind) {
+                char h[2];
+                h[0] = kind, h[1] = '\t';
+                Write(scanf_, h, 2);
+                Write(scanf_, s, n - 5);
+                Write(scanf_, "\t", 1);
+                Write(scanf_, dp, len(dp));
+                Write(scanf_, "\r\n", 2);
+                scann++;
+            }
+        }
+    }
+    *p = 0, *q = 0;
+    UnLock(l);
+}
+static long amiga_list(void)
+{
+    static const char out[] = "C:\\TEMP\\AMIGA.LST";
+    long d;
+    scanfib = AllocMem(DEPTH * 264L, 1);
+    scanf_ = scanfib ? Open(path(out, 0), 1006) : 0;
+    scann = 0;
+    if (scanf_) {
+        for (d = 3; d < NDRV && Icon; d++)
+            if (d != 4 && drv[d][0])
+                scan(0, 0, d);
+        Close(scanf_);
+    }
+    if (scanfib)
+        FreeMem(scanfib, DEPTH * 264L);
+    d = Open(path(out, 0), 1005);
+    return d ? d : -1;
+}
+
 /* ---- memory ---- */
+static U32 setting(const char *key, long base);
 static void *a_pool(U32 *size)
 {
     U32 n = AvailMem(4 | 0x20000), f = 4;           /* MEMF_FAST | MEMF_LARGEST */
@@ -473,8 +858,13 @@ static void *a_pool(U32 *size)
         n = AvailMem(0x20000), f = 0;
     /* some for the Amiga's own programs */
     n = n > 3000000L ? n - n / 4 : n > 1200000L ? n - 300000L : n - 100000L;
-    if (n > 6000000L)
-        n = 6000000L;
+    {
+        U32 most = setting("Memory=", 10) * 1024;
+        if (most < 1000000L)
+            most = 3000000L;
+        if (n > most)
+            n = most;
+    }
     n &= ~7UL;
     pool = AllocMem(n, f | 1);
     poolsize = *size = n;
@@ -522,37 +912,11 @@ static void a_palette(const U8 *p, long n)
     rgb32[1 + n * 3] = 0;
     call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(rgb32), 0);  /* LoadRGB32 */
 }
-/* SYSTEM.INI [Amiga] DisplayID=0x...: another screen mode */
-static U32 mode(void)
-{
-    static char b[4096];
-    const char *key = "DisplayID=";
-    long f = Open(path("C:\\WINDOWS\\SYSTEM.INI", 0), 1005), n, i, k;
-    U32 v = 0;
-    if (!f)
-        return 0;
-    n = Read(f, b, 4095);
-    Close(f);
-    for (i = 0; i < n; i++) {
-        for (k = 0; key[k] && up(b[i + k]) == up(key[k]); k++)
-            ;
-        if (!key[k] && (!i || b[i - 1] == '\n')) {
-            for (i += k; i < n && b[i] > ' '; i++) {
-                int c = up(b[i]);
-                if (c == 'X') v = 0;
-                else if (c >= '0' && c <= '9') v = v * 16 + c - '0';
-                else if (c >= 'A' && c <= 'F') v = v * 16 + c - 'A' + 10;
-            }
-            return v;
-        }
-    }
-    return 0;
-}
 static long a_screen(SYSSCREEN *s)
 {
     static U32 st[32], wt[32];
     static const U32 sprite[] = { 3UL << 16 | 17, 0, 0, 0, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0, 0, 0, 0 };
-    U32 id = mode(), port, m;
+    U32 id = setting("DisplayID=", 16), port, m;
     int k = 0, i;
     chip = AllocMem(SCRW / 8 * SCRH * 4 + 8, 0x10002UL);    /* MEMF_CHIP | MEMF_CLEAR */
     ptrchip = AllocMem(256, 0x10002UL);
@@ -776,12 +1140,16 @@ U32 ami_init(void)
         WaitPort(P(self) + 92);
         wbmsg = GetMsg(P(self) + 92);
     }
+    /* started at boot with the left mouse button held: not wanted now */
+    if (L(self, 172) && !(*(volatile U8 *)0xBFE001UL & 0x40))
+        return 0;
     Dos = OpenLib("dos.library", 39);
     Int = OpenLib("intuition.library", 39);
     Gfx = OpenLib("graphics.library", 39);
     Key = OpenLib("keymap.library", 37);
     if (!Dos || !Int || !Gfx || !Key)
         return 0;
+    Icon = OpenLib("icon.library", 37);
     oldwp = L(self, 184);
     L(self, 184) = 0xFFFFFFFFUL;        /* no "Please insert" requesters */
     tport = CreateMsgPort();
@@ -808,8 +1176,13 @@ void ami_close(void)
     }
     if (ptrobj)
         call(Int, -642, 0, 0, 0, 0, P(ptrobj), 0, 0);
-    if (scr)
-        call(Int, -66, 0, 0, 0, 0, P(scr), 0, 0);       /* CloseScreen */
+    if (scr) {
+        void *s = scr;
+        Forbid();                       /* the launchers' back() */
+        scr = 0;
+        Permit();
+        call(Int, -66, 0, 0, 0, 0, P(s), 0, 0);         /* CloseScreen */
+    }
     if (chip)
         FreeMem(chip, SCRW / 8 * SCRH * 4 + 8);
     if (ptrchip)
@@ -824,7 +1197,11 @@ void ami_close(void)
         DeleteIORequest(treq);
     if (tport)
         DeleteMsgPort(tport);
-    if (Dos)
+    for (i = 0; i < NJOB; i++)          /* the launchers run in our code */
+        while (jobs[i].state)
+            Delay(10);
+    if (Icon) CloseLib(Icon);
+    if (Dos && oldwp != 1)
         L(self, 184) = oldwp;
     if (Key) CloseLib(Key);
     if (Gfx) CloseLib(Gfx);

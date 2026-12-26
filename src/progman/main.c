@@ -546,6 +546,9 @@ static void command(HWND hwnd, WORD id)
     case IDM_ABOUT:
         cmd_about(hwnd);
         break;
+    case IDM_AMIGA:
+        amiga_programs(hwnd);
+        break;
     case IDM_NEW:
         cmd_new(hwnd);
         break;
@@ -656,6 +659,7 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
 #endif
         window_menu = GetSubMenu(GetMenu(hwnd), MENU_WINDOW);
         file_menu = GetSubMenu(GetMenu(hwnd), MENU_FILE);
+        InsertMenu(file_menu, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_AMIGA, "&Find Amiga Programs");
         cc.hWindowMenu = window_menu;
         cc.idFirstChild = IDM_FIRSTCHILD;
         /* observed: with group icons below its visible area the MDI
@@ -903,6 +907,8 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
     ShowWindow(g_frame, show);
     UpdateWindow(g_frame);
     load_groups();
+    if (!GetPrivateProfileInt(s_settings, "AmigaPrograms", 0, g_ini))
+        PostMessage(g_frame, WM_COMMAND, IDM_AMIGA, 0);
 #ifndef W16_WIN2
     pen_register(TRUE);
 #endif

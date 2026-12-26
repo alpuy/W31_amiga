@@ -783,19 +783,6 @@ out:
     return p;
 }
 
-/* another program of the machine: an Amiga executable or script (3F3, or
-   anything that is not MZ) */
-static BOOL is_native(LPCSTR path)
-{
-    long h = sys->open(path, 0);
-    DWORD w = 0;
-    if (h < 0)
-        return FALSE;
-    sys->read(h, &w, 4L);
-    sys->close(h);
-    return w == 0x3F3;
-}
-
 HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
 {
     char path[200], *sp_;
@@ -816,7 +803,7 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     if (!img) {
         k_logx("  no image", err);
         if (err == 11 || err == -1) {
-            if (is_native(path)) {
+            {                           /* a program of the machine's, or a file it has one for */
                 long e;
                 k_log("native program\n");
                 e = sys->exec(path, args, cur->cwd);

@@ -262,7 +262,7 @@ static long h_volume(long d, char *l, unsigned long *t, unsigned long *f)
     *t = 80000000, *f = 40000000;
     return h_drivetype(d) != 0;
 }
-static long h_exec(const char *p, const char *a, const char *d) { h_log("exec "); h_log(p); h_log(" "); h_log(a); h_log("\n"); return 0; }
+static long h_exec(const char *p, const char *a, const char *d) { long f = h_open(p, 0); unsigned long w = 0; if (f >= 0) { h_read(f, &w, 4); h_close(f); } if (w != 0x3F3) return 11; h_log("exec "); h_log(p); h_log(" "); h_log(a); h_log("\n"); return 0; }
 static void h_exit(long c) { sc(1, c, 0, 0, 0, 0); }
 static void h_flush(void *p, unsigned long n) {}
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,

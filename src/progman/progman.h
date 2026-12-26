@@ -51,6 +51,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_PROPERTIES      105
 #define IDM_RUN             106
 #define IDM_EXIT            107
+#define IDM_AMIGA           140         /* Find Amiga Programs (amiga.c) */
 #define IDM_AUTOARRANGE     110
 #define IDM_MINONRUN        111
 #define IDM_SAVESETTINGS    112
@@ -243,6 +244,7 @@ BOOL CALLBACK __export NewDlgProc(HWND, UINT, WPARAM, LPARAM);
 BOOL CALLBACK __export GroupPropsDlgProc(HWND, UINT, WPARAM, LPARAM);
 BOOL CALLBACK __export ItemPropsDlgProc(HWND, UINT, WPARAM, LPARAM);
 void cmd_new(HWND frame);
+void amiga_programs(HWND frame);
 void cmd_delete(HWND frame);
 void cmd_properties(HWND frame);
 void cmd_movecopy(HWND frame, BOOL copy_only);

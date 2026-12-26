@@ -1,0 +1,71 @@
+| a stand-in for WHDLoad: started as Workbench does, it writes the WBArgs' names
+	.text
+	move.l 4.w,%a6
+	sub.l %a1,%a1
+	jsr -294(%a6)
+	move.l %d0,%a3
+	moveq #0,%d7
+	tst.l 172(%a3)
+	bne.s 1f
+	lea 92(%a3),%a0
+	jsr -384(%a6)
+	lea 92(%a3),%a0
+	jsr -372(%a6)
+	move.l %d0,%d7
+1:	lea dn(%pc),%a1
+	moveq #37,%d0
+	jsr -552(%a6)
+	move.l %d0,%a6
+	lea con(%pc),%a0
+	move.l %a0,%d1
+	move.l #1005,%d2
+	jsr -30(%a6)
+	move.l %d0,%d4
+	lea m0(%pc),%a0
+	bsr out
+	tst.l %d7
+	beq.s 3f
+	move.l %d7,%a2
+	move.l 28(%a2),%d6
+	move.l 36(%a2),%a3
+2:	move.l (%a3)+,%d1
+	lea buf(%pc),%a0
+	move.l %a0,%d2
+	move.l #200,%d3
+	jsr -402(%a6)
+	lea buf(%pc),%a0
+	bsr out
+	lea sp_(%pc),%a0
+	bsr out
+	move.l (%a3)+,%a0
+	bsr out
+	lea nl(%pc),%a0
+	bsr out
+	subq.l #1,%d6
+	bne.s 2b
+3:	move.l #250,%d1
+	jsr -198(%a6)
+	move.l %d4,%d1
+	jsr -36(%a6)
+	tst.l %d7
+	beq.s 4f
+	move.l 4.w,%a6
+	jsr -132(%a6)
+	move.l %d7,%a1
+	jsr -378(%a6)
+4:	moveq #0,%d0
+	rts
+out:	move.l %a0,%d2
+	moveq #-1,%d3
+5:	addq.l #1,%d3
+	tst.b (%a0)+
+	bne.s 5b
+	move.l %d4,%d1
+	jmp -48(%a6)
+dn:	.asciz "dos.library"
+con:	.asciz "CON:0/20/640/150/Test tool"
+m0:	.asciz "started with:\n"
+sp_:	.asciz " | "
+nl:	.asciz "\n"
+	.even
+buf:	.space 204

@@ -856,9 +856,25 @@ static BOOL write_file(group FAR *g, BOOL full)
     return ok;
 }
 
+BOOL g_batch;                           /* many items to come (amiga.c) */
+
 static BOOL write_group(group FAR *g)
 {
+    if (g_batch && g->full) {
+        g->dirty = TRUE;
+        return TRUE;
+    }
     return write_file(g, FALSE);
+}
+
+/* the groups that got their items under g_batch */
+void group_write_batch(void)
+{
+    group FAR *g;
+    g_batch = FALSE;
+    for (g = first; g; g = g->next)
+        if (g->dirty && write_file(g, FALSE))
+            g->dirty = FALSE;
 }
 
 /* ---- loading, creating, freeing ---- */
@@ -1691,13 +1707,16 @@ static BOOL icon_bits(item FAR *t, HICON hicon)
        depth, observed in 3.1's files at 8, 16 and 24 bits per pixel); the
        XOR bits' rows are the display's: cx * bits per pixel, in words,
        for each plane */
-    cy = rd16(h, 6);
-    rowb = ((rd16(h, 4) * h[11] + 15) / 16) * 2;
-    cband = ((rd16(h, 4) + 15) / 16) * 2 * cy;
+    /* (its words as this machine has them; a group file's low byte first) */
+    cy = *(const WORD FAR *)(h + 6);
+    rowb = ((*(const WORD FAR *)(h + 4) * h[11] + 15) / 16) * 2;
+    cband = ((*(const WORD FAR *)(h + 4) + 15) / 16) * 2 * cy;
     cbxor = rowb * cy * h[10];
     if (rowb && cy && (DWORD)12 + cband + cbxor <= have &&
         (t->icon = mem_alloc(12UL + cband + cbxor)) != NULL) {
         copy(t->icon, h, 12 + cband + cbxor);
+        for (rowb = 0; rowb < 10; rowb += 2)
+            wr16((BYTE FAR *)t->icon, rowb, *(const WORD FAR *)(h + rowb));
         t->cbhdr = 12;
         t->cband = cband;
         t->cbxor = cbxor;
@@ -2114,7 +2133,7 @@ BOOL group_add_item(HWND hwnd, const itemprops FAR *ip)
         free_item(t);
         return FALSE;
     }
-    g->dirty = FALSE;
+    g->dirty = g_batch;
     invalidate_item(hwnd, g->sel);
     g->sel = t;
     invalidate_item(hwnd, t);

@@ -55,6 +55,11 @@ static void open_icons(ICONFILE *x, LPCSTR file)
     if (x->f == HFILE_ERROR)
         return;
     x->kind = 1;
+    if (rd(x->f, 0, mz, 6) && mz[0] == 0xE310 && mz[1] == 1) {
+        x->kind = 4;                    /* Workbench's .info */
+        x->count = 1;
+        return;
+    }
     if (rd(x->f, 0, mz, 6) && mz[0] == 0 && mz[1] == 0x0100) {
         if (mz[2]) {
             x->kind = 3;
@@ -149,6 +154,88 @@ static HICON make_icon(HGLOBAL h)
     return i;
 }
 
+/* a Workbench icon (DiskObject, DrawerData, Image, bit planes) as a 32 x 32
+   one: its pixels twice as high as wide, colour 0 transparent, Workbench's
+   first eight colours by the nearest of VGA's */
+static HICON amiga_icon(HINSTANCE inst, HFILE f)
+{
+    static const BYTE pal[16][3] = { {0,0,0},{0,0,128},{0,128,0},{0,128,128},{128,0,0},{128,0,128},{128,128,0},{128,128,128},
+        {192,192,192},{0,0,255},{0,255,0},{0,255,255},{255,0,0},{255,0,255},{255,255,0},{255,255,255} };  /* B G R */
+    static const BYTE map[8] = { 8, 0, 15, 4, 7, 8, 3, 9 };
+    BYTE h[78], im[20];
+    BITMAPINFOHEADER *b;
+    HGLOBAL g, img;
+    BYTE __far *p, *q, *xm, *am;
+    long at = 78, w, ht, d, rb, side, dw, dh, x0, y0, x, y, i;
+    DWORD n;
+    if (!rd(f, 0, h, 78))
+        return NULL;
+    if (*(DWORD *)(h + 66))             /* do_DrawerData */
+        at += 56;
+    if (!rd(f, at, im, 20))
+        return NULL;
+    w = *(WORD *)(im + 4), ht = *(WORD *)(im + 6), d = *(WORD *)(im + 8);
+    if (w < 1 || ht < 1 || d < 1 || w > 640 || ht > 256 || d > 8)
+        return NULL;
+    rb = (w + 15) / 16 * 2;
+    n = (DWORD)rb * ht * (d > 3 ? 3 : d);
+    if (n > 0xFFF0L || !(g = GlobalAlloc(GMEM_MOVEABLE, n)))
+        return NULL;
+    p = (BYTE __far *)GlobalLock(g);
+    img = rd(f, at + 20, p, (WORD)n) ? DirectResAlloc(inst, RT_ICON_N, 40 + 64 + 512 + 128) : NULL;
+    if (img) {
+        q = (BYTE *)GlobalLock(img);
+        sh_fill(q, 0, 40 + 64 + 512 + 128);
+        b = (BITMAPINFOHEADER *)q;
+        b->biSize = 40, b->biWidth = 32, b->biHeight = 64, b->biPlanes = 1, b->biBitCount = 4;
+        b->biSizeImage = 640;
+        for (i = 0; i < 16; i++)
+            for (x = 0; x < 3; x++)
+                q[40 + i * 4 + x] = pal[i][x];
+        xm = q + 104, am = xm + 512;
+        side = w > ht * 2 ? w : ht * 2;
+        if (side < 32)
+            side = 32;
+        dw = w * 32 / side, dh = ht * 64 / side;
+        if (dw < 1) dw = 1;
+        if (dh < 1) dh = 1;
+        x0 = (32 - dw) / 2, y0 = (32 - dh) / 2;
+        for (y = 0; y < 32; y++)
+            for (x = 0; x < 32; x++) {
+                int c = 0, best = 0;
+                BYTE cnt[8];
+                BYTE *xo = xm + (31 - y) * 16 + x / 2, *ao = am + (31 - y) * 4 + x / 8;
+                if (x >= x0 && x < x0 + dw && y >= y0 && y < y0 + dh) {
+                    long sx = (x - x0) * w / dw, ex = (x - x0 + 1) * w / dw, sy = (y - y0) * ht / dh, ey = (y - y0 + 1) * ht / dh, u, v;
+                    if (ex <= sx) ex = sx + 1;
+                    if (ey <= sy) ey = sy + 1;
+                    for (i = 0; i < 8; i++)
+                        cnt[i] = 0;
+                    for (v = sy; v < ey; v++)
+                        for (u = sx; u < ex; u++) {
+                            c = 0;
+                            for (i = 0; i < d && i < 3; i++)
+                                if (p[(i * ht + v) * rb + u / 8] & (0x80 >> (u & 7)))
+                                    c |= 1 << i;
+                            if (cnt[c] < 250)
+                                cnt[c] += c == 1 ? 3 : c ? 2 : 1;       /* lines are not lost */
+                        }
+                    for (c = 0, i = 0; i < 8; i++)
+                        if (cnt[i] > best)
+                            best = cnt[i], c = i;
+                }
+                if (c)
+                    *xo |= x & 1 ? map[c] : map[c] << 4;
+                else
+                    *ao |= 0x80 >> (x & 7);
+            }
+        GlobalUnlock(img);
+    }
+    GlobalUnlock(g);
+    GlobalFree(g);
+    return img ? make_icon(img) : NULL;
+}
+
 static HICON icon_at(HINSTANCE inst, ICONFILE *x, WORD index)
 {
     HGLOBAL g, img;
@@ -165,6 +252,8 @@ static HICON icon_at(HINSTANCE inst, ICONFILE *x, WORD index)
         img = res_block(inst, x->res, FindResource(x->res, MAKEINTRESOURCE(id), RT_ICON), RT_ICON_N);
         return img ? make_icon(img) : NULL;
     }
+    if (x->kind == 4)
+        return index ? NULL : amiga_icon(inst, x->f);
     if (x->kind == 3) {
         /* the file's directory as a group directory (ids 1..n) */
         WORD n, i;

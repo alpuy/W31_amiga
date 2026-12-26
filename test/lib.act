@@ -1,0 +1,21 @@
+# the whole tour, from power on; captions with their times go to $S/cap.txt
+T0=$(date +%s.%N)
+c(){ xdotool mousedown 1; sleep .07; xdotool mouseup 1; sleep .07; }
+dc(){ c; c; }
+k(){ xdotool key --delay 60 "$@"; }
+t(){ xdotool type --delay ${2:-80} "$1"; }
+cap(){ echo "$(echo "$(date +%s.%N) - $T0" | bc)|$1" >> $S/cap.txt; }
+snap(){ N=$((${N:-0}+1)); import -window root $S/v$(printf %02d $N).png; }
+MX=0; MY=0
+step(){ xdotool mousemove_relative -- $1 $2; sleep .05; }
+go(){ local dx=$(($1-MX)) dy=$(($2-MY)) n i px=0 py=0 x y; n=$(( (${dx#-}>${dy#-}?${dx#-}:${dy#-})/10+1 ))
+ for ((i=1;i<=n;i++)); do x=$((dx*i/n)); y=$((dy*i/n)); step $((x-px)) $((y-py)); px=$x; py=$y; done; MX=$1; MY=$2; sleep .2; }
+home(){ for i in {1..12}; do step -25 -25; done; sleep 1; MX=0; MY=0; }
+menu(){ k F10; sleep .3; k Return; sleep .9; k $1; }           # File menu, then a letter
+# the middle of Reversi's square (column row from 0) on Windows' screen
+board(){ import -window root $S/b.png; python3 -c "
+import sys;from PIL import Image
+im=Image.open('$S/b.png').convert('RGB');W,H=im.size;p=im.load()
+g=[(x,y) for y in range(0,H,2) for x in range(0,W,2) if p[x,y][1]>100 and p[x,y][0]<30 and p[x,y][2]<30]
+x0=min(a for a,b in g);x1=max(a for a,b in g);y0=min(b for a,b in g);y1=max(b for a,b in g)
+print(int(((x0+(x1-x0)*($1+.5)/8)-69)/1.04),int(((y0+(y1-y0)*($2+.5)/8)-53)/1.05))"; }

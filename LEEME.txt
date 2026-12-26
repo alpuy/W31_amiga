@@ -10,10 +10,20 @@ NECESITAS
   - Memoria Fast: recomendado 8 MB
   - Unos 3 MB libres en el disco duro
 
-INSTALAR
-  Copia el cajon "Windows31" donde quieras del disco duro y haz doble clic
-  en "Win". Desde el Shell:  cd Windows31   y despues   Win
-  Si lo copias desde un PC, conserva los nombres de los archivos.
+INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
+  1. Copia el cajon "Windows31" al disco duro del Amiga. Si lo copias
+     desde un PC, conserva los nombres de los archivos.
+  2. Haz doble clic en "Arranque", escribe s y pulsa Return.
+  3. Reinicia: el Amiga arranca en Windows.
+  Solo anade unas lineas a S:User-Startup (guarda una copia como
+  S:User-Startup.w31). Para deshacerlo, abre "Arranque" otra vez, o
+  "Boot Setup" en el grupo Amiga de Windows.
+  Para entrar una vez en el Workbench, manten pulsado el boton izquierdo
+  del raton al arrancar. Al salir de Windows tambien aparece.
+  Sin cambiar el arranque: doble clic en "Win".
+
+  O usa Windows31-boot.hdf, un disco de 60 MB que ya arranca en Windows,
+  en un emulador o grabado en una tarjeta CF (borra la tarjeta entera).
 
   Pantalla: 640x480 entrelazada, 16 colores. Para otro modo, anade a
   WINDOWS/SYSTEM.INI estas lineas (con el DisplayID de tu monitor):
@@ -29,16 +39,28 @@ TECLAS
   ( del teclado num.     Bloq Num
   Amiga izq. + M         cambia entre Windows y las pantallas del Amiga
 
-EJECUTAR PROGRAMAS DE AMIGA DESDE WINDOWS
-  Program Manager > File > Run, y escribe la ruta con estas unidades:
+PROGRAMAS Y JUEGOS DE AMIGA
+  La primera vez, Program Manager busca en los discos los programas con
+  icono y crea los grupos "Amiga" y "Amiga Games" (juegos de WHDLoad).
+  Si instalas algo nuevo: File > Find Amiga Programs (rehace los grupos).
+  Doble clic: el programa se abre en su pantalla y, al cerrarlo, vuelves
+  a Windows. Se lanza como en el Workbench: con los tooltypes, la pila y
+  la herramienta de su icono. WHDLoad tiene que estar instalado en C:.
+  Tambien desde File Manager, o con File > Run (los que no tienen icono):
       A:  DF0:          C:  el cajon Windows31
       D:  SYS:          E:  RAM:
       F: en adelante    los demas volumenes montados al arrancar
-  Ejemplo:   d:\utilities\multiview
-  Pasa al Workbench y arranca el programa. Para volver a Windows, Amiga
-  izquierda + M. La memoria que usa Windows no esta disponible para ellos:
-  con 8 MB de Fast les quedan unos 2 MB mas la Chip.
   Los nombres que no caben en 8.3 se ven acortados, como PROGR~3F.
+  Un juego de disquete que arranca solo: Amiga > Restart Amiga, mete el
+  disco en DF0: y pulsa Return.
+  Amiga Shell: un Shell de AmigaDOS. EndCLI vuelve a Windows.
+
+  Memoria: Windows usa como mucho 3 MB de Fast y 150 KB de Chip; el resto
+  es para tus programas. Para darle menos o mas (en KB), en SYSTEM.INI:
+      [Amiga]
+      Memory=2000
+  Un juego que necesite toda la memoria Chip, o que no funcione en un
+  A1200, tampoco funcionara desde aqui.
 
 PROGRAMAS INCLUIDOS (compilados para 68020)
   Program Manager, File Manager, Notepad, Write, Paintbrush, Calculator,
@@ -53,6 +75,7 @@ LIMITES
     TrueType, objetos OLE, red y ventana de MS-DOS.
   - Los textos estan en ingles.
   - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.
+  - WHDLoad no se ha probado: solo un programa que imita como se lanza.
   - Probado en un A1200 emulado (FS-UAE, Kickstart 3.1, 8 MB Fast), no en
     una maquina real.
 
