@@ -1119,9 +1119,11 @@ static void click_select(HWND h, PLB lb, int i)
         }
         if (shift) {
             int a = lb->anchor;
+            BOOL was = a >= 0 && a < lb->count && item(lb, a)->sel;
             caret_off(h, lb);
             for (k = 0; k < lb->count; k++)
-                set_sel(h, lb, k, FALSE, FALSE);
+                if (k != a || !was)     /* (File Manager lost the first file of the range) */
+                    set_sel(h, lb, k, FALSE, FALSE);
             caret_on(h, lb);
             caret_off(h, lb);
             for (k = 0; k < lb->count; k++)
