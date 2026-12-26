@@ -1,5 +1,5 @@
 import sys,collections; sys.argv,A=['x'],sys.argv
-import os; os.chdir(f'/tmp/claude-0/s/132905175367/scratchpad/p_{A[1]}'); sys.path.insert(0,'/home/user/w31amiga/port/tools')
+import os; H=os.path.dirname(os.path.abspath(__file__)); os.chdir(os.environ.get('TMPDIR','/tmp')+f'/w16amiga/p_{A[1]}'); sys.path.insert(0,H)
 import sym
 def load(n):
     d=collections.Counter()

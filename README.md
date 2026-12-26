@@ -1,0 +1,44 @@
+# w16 para Amiga 1200
+
+Port nativo a 68020 y AmigaOS 3.1 de [w16](https://github.com/segin/w16), una
+reimplementación libre (CC0) de Windows 3.1. No contiene código de Microsoft
+Windows ni la ROM del Amiga.
+
+**Descarga:** [`release/Windows31-Amiga.lha`](release/Windows31-Amiga.lha) (o
+el [ZIP](release/Windows31-Amiga.zip)). Copia el cajón `Windows31` al disco duro
+y haz doble clic en `Win`. Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt).
+
+- Requiere un A1200 (AGA) con Kickstart 3.0 o 3.1; se recomiendan 8 MB de Fast.
+- 15 programas recompilados para 68020: Program Manager, File Manager, Notepad,
+  Write, Paintbrush, Calculator, Clock, Calendar, Cardfile...
+- Lanza programas nativos de Amiga desde `File > Run`.
+- No ejecuta los `.EXE` x86 de Windows.
+- Probado en FS-UAE con Kickstart 3.1, no en una máquina real.
+
+## Compilar
+
+Hacen falta:
+
+- un `m68k-elf-gcc` 13 en `/opt/m68k`, con su libgcc compilada con
+  `-mshort -msoft-float` (el 68EC020 del A1200 no tiene FPU);
+- el repositorio de w16, commit `b1b2752`, compilado según su `BUILDING.md`, en
+  `../w16` o donde diga la variable `W16` (de ahí salen recursos y fuentes);
+- Python 3 y, para empaquetar, `zip` y `lha`.
+
+```
+tools/build.sh   # núcleo y bibliotecas: out/Win
+tools/all.sh     # los programas: hd/WINDOWS/*.EXE
+tools/hd.sh      # recursos, fuentes y grupos
+tools/pack.sh    # out/Windows31-Amiga.lha y .zip
+ROM=kick31.rom tools/uae.sh "" 30   # prueba en FS-UAE
+```
+
+| Carpeta | Contenido |
+|---|---|
+| `kernel/` | KERNEL y la capa de AmigaOS (`amiga.c`) |
+| `display/` | controlador de pantalla por planos |
+| `src/` | GDI, USER, SHELL, COMMDLG y los programas, de w16, adaptados |
+| `crt/`, `host/` | arranque de los programas; versión de prueba para qemu-m68k |
+| `hd/` | la unidad C: |
+
+Licencia: CC0, con las excepciones indicadas en [`LICENSES/`](LICENSES).

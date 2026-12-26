@@ -1,6 +1,7 @@
 # sym.py ADDR... - names the addresses of the last run (log gives each program's place)
 import sys,re,subprocess,bisect
-P='/home/user/w31amiga/port/'
+import os
+P=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))+'/'
 def syms(f,base=0):
     o=subprocess.run(['/opt/m68k/bin/m68k-elf-nm','-n',f],capture_output=True,text=True).stdout
     return [(int(l.split()[0],16)+base,l.split()[2]) for l in o.splitlines() if len(l.split())==3 and l.split()[1] in 'tTwW']

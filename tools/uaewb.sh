@@ -1,6 +1,6 @@
 #!/bin/bash
 # uae.sh [SHELL.EXE] [SECONDS] [xdotool actions file] - runs the Amiga build on the user's Kickstart in FS-UAE
-cd "$(dirname "$0")/.."; S=${RUN:-/tmp/claude-0/s/132905175367/scratchpad/uae}; mkdir -p $S; rm -rf $S/hd $S/*.png; mkdir -p $S/hd/S $S/hd/Windows31
+cd "$(dirname "$0")/.."; S=${RUN:-${TMPDIR:-/tmp}/w16amiga/uae}; mkdir -p $S; rm -rf $S/hd $S/*.png; mkdir -p $S/hd/S $S/hd/Windows31
 cp -r hd/. $S/hd/Windows31/; cp out/Win $S/hd/Windows31/Win; [ -n "$1" ] && sed -i "s/^shell=.*/shell=$1/" $S/hd/Windows31/WINDOWS/SYSTEM.INI
 echo > $S/hd/Windows31/DEBUG
 [ -d extra ] && cp -r extra/. $S/hd/
@@ -9,7 +9,7 @@ cat > $S/c.fs-uae <<C
 [config]
 amiga_model = A1200
 accuracy = 0
-kickstart_file = $(ls /root/.claude/uploads/*/*amiga-os-310-a1200.rom)
+kickstart_file = ${ROM:?set ROM to your Kickstart 3.1 file}
 fast_memory = 8192
 hard_drive_0 = $S/hd
 hard_drive_0_label = System

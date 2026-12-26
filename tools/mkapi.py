@@ -6,7 +6,8 @@ build/api.c (names, ordinals, functions) and build/api.S (what programs
 link with: one jump through the table for each function)."""
 import re, subprocess, sys
 O='/opt/m68k/bin/m68k-elf-'
-W='/home/user/w31amiga/w16/docs/exports/'
+import os
+W=os.environ['W16']+'/docs/exports/'
 MODS=['KERNEL','USER','GDI','DISPLAY','SYSTEM','KEYBOARD','MOUSE','SOUND','COMM','SHELL','COMMDLG']
 RO={'USER':'user','GDI':'gdi','DISPLAY':'display','SHELL':'shelldll','COMMDLG':'commdlg'}
 KEEP={'gdi':['gdi_init','gdi_setds'],'user':['user_init','user_setds','KBD_EVENT','MOUSE_EVENT_C','U_INITAPP','U_USERYIELD','U_SIGNALPROC'],
