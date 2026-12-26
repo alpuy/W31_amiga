@@ -1,0 +1,68 @@
+# the whole tour, from power on; captions with their times go to $S/cap.txt
+T0=$(date +%s.%N)
+c(){ xdotool mousedown 1; sleep .07; xdotool mouseup 1; sleep .07; }
+dc(){ c; c; }
+k(){ xdotool key --delay 60 "$@"; }
+t(){ xdotool type --delay ${2:-80} "$1"; }
+cap(){ echo "$(echo "$(date +%s.%N) - $T0" | bc)|$1" >> $S/cap.txt; }
+snap(){ N=$((${N:-0}+1)); import -window root $S/v$(printf %02d $N).png; }
+MX=0; MY=0
+step(){ xdotool mousemove_relative -- $1 $2; sleep .045; }
+go(){ local dx=$(($1-MX)) dy=$(($2-MY)) n i px=0 py=0 x y; n=$(( (${dx#-}>${dy#-}?${dx#-}:${dy#-})/16+1 ))
+ for ((i=1;i<=n;i++)); do x=$((dx*i/n)); y=$((dy*i/n)); step $((x-px)) $((y-py)); px=$x; py=$y; done; MX=$1; MY=$2; sleep .2; }
+home(){ for i in {1..12}; do step -25 -25; done; sleep 1; MX=0; MY=0; }
+menu(){ k F10; sleep .3; k Return; sleep .9; k $1; }           # File menu, then a letter
+# the middle of Reversi's square (column row from 0) on Windows' screen
+board(){ import -window root $S/b.png; python3 -c "
+import sys;from PIL import Image
+im=Image.open('$S/b.png').convert('RGB');W,H=im.size;p=im.load()
+g=[(x,y) for y in range(0,H,2) for x in range(0,W,2) if p[x,y][1]>100 and p[x,y][0]<30 and p[x,y][2]<30]
+x0=min(a for a,b in g);x1=max(a for a,b in g);y0=min(b for a,b in g);y1=max(b for a,b in g)
+print(int(((x0+(x1-x0)*($1+.5)/8)-69)/1.04),int(((y0+(y1-y0)*($2+.5)/8)-53)/1.05))"; }
+rm -f $S/cap.txt
+cap "Encendido: Amiga 1200 (emulado), Kickstart 3.1, 8 MB Fast"
+sleep 6; cap "Workbench: doble clic en System, Windows31 y Win"
+go 36 40; dc; sleep 2; go 100 165; dc; sleep 2; go 55 115; sleep .4; snap; dc
+cap "Arranca el port de w16 (68020 nativo)"; sleep 11
+home; snap
+cap "File Manager: archivos y unidades del Amiga"
+go 90 110; dc; sleep 5; snap; go 116 79; dc; sleep 4; snap; menu x; sleep 2.5
+cap "Notepad: escribir y guardar"
+go 166 110; dc; sleep 3; t "Hola desde un Amiga 1200!"; k Return; t "Windows 3.1 en 68020."; sleep 1; k ctrl+s; sleep 3; t "hola.txt"; sleep .5; snap; k Return; sleep 2.5; snap; menu x; sleep 2.5
+cap "Write"
+go 241 110; dc; sleep 4; t "Un documento de Write."; sleep 1.5; snap; menu x; sleep 2; snap; k n; sleep 2.5
+cap "Paintbrush: dibujar con el raton"
+go 315 110; dc; sleep 5
+go 255 373; c; sleep .3; go 92 258; c; sleep .3; go 140 110; xdotool mousedown 1; sleep .1; go 270 190; sleep .1; xdotool mouseup 1; sleep 1.5
+go 379 373; c; sleep .3; go 92 320; c; sleep .3; go 310 130; xdotool mousedown 1; sleep .1; go 470 260; sleep .1; xdotool mouseup 1; sleep 1.5
+go 317 373; c; sleep .3; go 92 196; c; sleep .3; go 130 300; xdotool mousedown 1; sleep .1; go 210 250; go 290 310; go 370 250; go 450 310; sleep .1; xdotool mouseup 1; sleep 1.5
+sleep 1; snap
+menu x; sleep 2; k n; sleep 2.5
+cap "System Editor"
+go 390 110; dc; sleep 4.5; snap; menu x; sleep 2.5
+cap "About w16"
+go 90 186; dc; sleep 3; snap; k Return; sleep 2
+cap "Accessories: Calculator"
+go 85 305; dc; sleep 3; snap; go 113 136; dc; sleep 3.5; t "12.5*3" 250; k Return; sleep 1; snap; k F10; sleep .3; k Right; sleep .3; k Return; sleep .8; k s; sleep 5; snap
+k F10; sleep .3; k Left; sleep .3; k Return; sleep .8; k c; sleep 2.5; snap
+cap "Clock"
+go 187 136; dc; sleep 5; snap; k F10; sleep .3; k Left; sleep .3; k Return; sleep .8; k c; sleep 2.5
+cap "Calendar"
+go 263 136; dc; sleep 4; t "Probar el Amiga"; sleep 1; snap; menu x; sleep 2; k n; sleep 2.5
+cap "Cardfile"
+go 337 136; dc; sleep 4; k F7; sleep 2; t "Ana"; k Return; sleep 1.5; t "Tel. 1234"; sleep 1; snap; menu x; sleep 2; k n; sleep 2.5
+cap "Character Map"
+go 412 136; dc; sleep 5; snap; go 22 45; dc; sleep 3; snap
+cap "Games: Klondike"
+go 162 305; dc; sleep 3; snap
+go 135 158; dc; sleep 6; snap; go 300 121; dc; sleep 4; go 45 85; c; sleep 1; c; sleep 1; c; sleep 1; snap; k F10; sleep .3; k Left; sleep .3; k Return; sleep .8; k c; sleep 3
+cap "Reversi"
+go 210 158; dc; sleep 4; sleep 2; go $(board 5 4); c; sleep 6; go $(board 7 7); snap; k F10; sleep .3; k Left; sleep .3; k Return; sleep .8; k c; sleep 3
+cap "Task Manager"
+k ctrl+Escape; sleep 2.5; snap; k Return; sleep 2
+cap "File > Run: un programa nativo de Amiga (d:\\\\hello)"
+menu r; sleep 2; t 'd:\hello' 150; sleep .6; snap; k Return; sleep 3; snap; sleep 5
+cap "Amiga izquierda + M: de vuelta en Windows"
+xdotool keydown Super_L; sleep .1; k m; xdotool keyup Super_L; sleep 3; snap
+cap "Salir: se vuelve al Workbench"
+menu x; sleep 2; snap; k Return; sleep 4; snap

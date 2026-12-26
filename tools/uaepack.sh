@@ -22,8 +22,11 @@ automatic_input_grab = 0
 initial_input_grab = 0
 joystick_port_1 = none
 C
+[ -n "$VIDEO" ] && PRE=1
 D=${DISP:-:77}; Xvfb $D -screen 0 800x640x24 >/dev/null 2>&1 & X=$!
 sleep 1; DISPLAY=$D SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 fs-uae $S/c.fs-uae > $S/fsuae.log 2>&1 & F=$!
 export DISPLAY=$D
+[ -n "$VIDEO" ] && { ffmpeg -loglevel error -y -f x11grab -draw_mouse 0 -framerate 25 -video_size 720x568 -i $D+${VX:-40},36 -c:v libx264 -preset ultrafast -crf 14 $S/raw.mkv </dev/null 2>$S/ff.log & V=$!; }
 if [ -n "$3" ]; then . $3; else sleep ${2:-30}; import -window root $S/a.png; fi
+[ -n "$V" ] && { kill -INT $V; wait $V; }
 kill $F $X 2>/dev/null; ls $S/*.png
