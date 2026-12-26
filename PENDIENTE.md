@@ -11,6 +11,12 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Tamaño real de los discos en File Manager; textos de Amiga en Notepad
 - [x] Información del icono (tooltypes, pila, herramienta, comentario) y Panel
       de control: Color, Mouse, Desktop, Keyboard, International, Date/Time
+- [x] Nombres largos en File Manager (con espacios y acentos): verlos, abrir,
+      crear carpetas, renombrar, copiar, mover, borrar y buscar
+- [x] Arrastrar documentos sobre un programa, en File Manager y en Program
+      Manager: se abren con el, como en el Workbench
+- [x] El icono (`.info`) va con su archivo o cajon al renombrarlo, copiarlo,
+      moverlo o borrarlo
 
 ## Discos y Panel de control
 
@@ -23,8 +29,11 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 ## Workbench
 
-- [ ] Arrastrar un documento sobre un programa de Amiga
-- [ ] Nombres largos en File Manager (hoy `PROGR~3F`)
+- [ ] Los programas de Windows (Notepad, los cuadros Abrir y Guardar...) siguen
+      viendo los nombres largos acortados, como `CARTA~F3.TXT`
+- [ ] Las copias no conservan la fecha, el comentario ni los bits de proteccion
+- [ ] Un icono de Program Manager deja de funcionar si se mueve o renombra su
+      programa (hay que usar `File > Find Amiga Programs`)
 - [ ] Papelera (hoy borrar es definitivo)
 - [ ] Preferencias que no cubra el Panel de control (impresora, pantalla...)
 - [ ] Probar `Format` y `Prefs` del Workbench lanzados desde Windows

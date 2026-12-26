@@ -744,7 +744,10 @@ static void relayout_change(HWND h, PED e, WORD pos, WORD rem, WORD ins)
     }
     lt = ltab(e);
     if (tail) {
-        fmemcpy(lt + L + cnt, lt + j, tail * 2);
+        /* (one index: GCC 13 took lt + L + cnt's L from a register the
+           calls above had overwritten: tools/clobber.py looks for that) */
+        k = L + cnt;
+        fmemcpy(&lt[k], &lt[j], tail * 2);
         for (k = L + cnt; k < L + cnt + tail; k++)
             lt[k] += delta;
     }

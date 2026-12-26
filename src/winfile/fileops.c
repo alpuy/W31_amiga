@@ -61,7 +61,7 @@ static BOOL quoted(LPCSTR s)
 /** @brief A name in the text, in quotes if need be. @return past it */
 static LPSTR put_name(LPSTR p, LPCSTR name)
 {
-    BOOL q = g_wfw && quoted(name);
+    BOOL q = quoted(name);
     if (q)
         *p++ = '"';
     lstrcpy(p, name);
@@ -351,6 +351,7 @@ static BOOL is_dir(LPCSTR path)
    level of copy_tree holds its find buffer and two lengths, and goes no
    deeper than FS_MAXDEPTH (cp_push keeps the paths within fs_maxpath) */
 static char cp_from[PATHLEN], cp_to[PATHLEN];
+static BOOL cp_kept;                    /* No there: its icon stays too */
 static BOOL cp_cancel;                  /* Cancel in Confirm File Replace */
 
 /** @brief Select Filename: a name DOS can have for one that it cannot (obs
@@ -469,8 +470,10 @@ static BOOL copy_one(BOOL move)
             cp_cancel = TRUE;
             return FALSE;
         }
-        if (r != IDYES)
+        if (r != IDYES) {
+            cp_kept = TRUE;
             return TRUE;
+        }
         fs_setattr(cp_to, 0);
         fs_unlink(cp_to);
     }
@@ -616,7 +619,7 @@ BOOL next_name(LPCSTR FAR *p, LPSTR buf, int n)
     if (!**p)
         return FALSE;
     while (**p && (in || **p != ' ')) {
-        if (**p == '"' && g_wfw)
+        if (**p == '"')
             in = !in;
         else if (k < n - 1)
             buf[k++] = **p;
@@ -718,6 +721,37 @@ static LPCSTR base_name(LPCSTR path)
    always goes into it as its own name, the destination made if need be
    (obs WF22, WF23: C:\WFTEST copied to D:\WF is D:\WF\WFTEST, BETA to
    a new C:\NEWB is C:\NEWB\BETA); never into itself (WF23) */
+/* An Amiga file's or drawer's icon ("Visor.info" is "Visor"'s), which the
+   lists hide, goes where it goes, as on Workbench: renamed, copied, moved
+   (to: its new path) or deleted. Not one that is itself in the list */
+static void with_icon(LPDIRWIN d, LPCSTR list, LPCSTR path, LPCSTR to, int kind)
+{
+    char a[PATHLEN], b[PATHLEN], name[PATHLEN];
+    LPCSTR p = list;
+    int n = s_len(path);
+    if ((n > 5 && !lstrcmpi(path + n - 5, ".info")) || n + 6 > PATHLEN || (to && s_len(to) + 6 > PATHLEN))
+        return;
+    s_cpy(a, path, sizeof a);
+    s_cat(a, ".info", sizeof a);
+    if (fs_getattr(a) < 0 || is_dir(a))
+        return;
+    while (next_name(&p, name, sizeof name)) {
+        full_path(d, name, b);
+        if (!lstrcmpi(a, b))
+            return;
+    }
+    if (kind == IDM_DELETE) {
+        fs_unlink(a);
+        return;
+    }
+    s_cpy(b, to, sizeof b);
+    s_cat(b, ".info", sizeof b);
+    if (kind == IDM_RENAME)
+        fs_rename(a, b);
+    else if (lstrcmpi(a, b) && copy_file(a, b) && kind == IDM_MOVE)
+        fs_unlink(a);
+}
+
 static void do_copy(LPDIRWIN d, LPCSTR fromlist, LPCSTR dest, int kind)
 {
     char name[PATHLEN], src[PATHLEN], target[PATHLEN];
@@ -737,6 +771,7 @@ static void do_copy(LPDIRWIN d, LPCSTR fromlist, LPCSTR dest, int kind)
             if (is_dir(src) && net_notify(src, 3) != 0)
                 continue;
             if (fs_rename(src, target) == 0) {
+                with_icon(d, fromlist, src, target, kind);
                 /* the new name takes the old one's place in the selection
                    (when the old one was in this window's directory) */
                 int n = (int)SendMessage(d->dirlb, LB_GETCOUNT, 0, 0), i;
@@ -779,7 +814,10 @@ static void do_copy(LPDIRWIN d, LPCSTR fromlist, LPCSTR dest, int kind)
         } else {
             s_cpy(cp_to, target, sizeof cp_to);
         }
-        copy_one(kind == IDM_MOVE);
+        s_cpy(name, cp_to, sizeof name);
+        cp_kept = FALSE;
+        if (copy_one(kind == IDM_MOVE) && !cp_kept)
+            with_icon(d, fromlist, src, name, kind);
     }
     SetCursor(oc);
     if (kind == IDM_MOVE)
@@ -831,6 +869,8 @@ static void do_delete(LPDIRWIN d, LPCSTR list)
             fs_setattr(path, 0);
             fs_unlink(path);
         }
+        if (fs_getattr(path) < 0)       /* (it may be protected) */
+            with_icon(d, list, path, NULL, IDM_DELETE);
     }
     refresh_reselect(d, caret);
     tree_refresh(d);
@@ -856,7 +896,7 @@ static void copy_to_clipboard(LPDIRWIN d, LPCSTR list)
     h = GlobalAlloc(GMEM_MOVEABLE | GMEM_DDESHARE, s_len(path) + 1);
     if (!h)
         return;
-    lstrcpy((LPSTR)GlobalLock(h), path);
+    lstrcpy((LPSTR)GlobalLock(h), alias_path(path, path));
     GlobalUnlock(h);
     if (OpenClipboard(g_frame)) {
         EmptyClipboard();
@@ -876,8 +916,12 @@ static BOOL one_name(LPSTR to)
 {
     char name[PATHLEN], more[4];
     LPCSTR p = to;
-    if (!g_wfw)
+    if (!g_wfw && to[0] != '"') {       /* a name with blanks needs none here */
+        int k = s_len(to);
+        while (k > 0 && to[k - 1] == ' ')
+            to[--k] = 0;
         return to[0] != 0;
+    }
     if (!next_name(&p, name, sizeof name))
         return FALSE;
     if (next_name(&p, more, sizeof more)) {
@@ -965,7 +1009,8 @@ BOOL CALLBACK _export SuperDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 LPCSTR p = from;
                 while (next_name(&p, name, sizeof name)) {
                     full_path(d, name, path);
-                    ShellExecute(g_frame, "print", path, NULL, d->path, SW_SHOWMINNOACTIVE);
+                    alias_path(path, path);
+                    ShellExecute(g_frame, "print", path, NULL, NULL, SW_SHOWMINNOACTIVE);
                 }
                 break;
             }
@@ -1003,7 +1048,9 @@ BOOL CALLBACK _export MakeDirDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             LPCSTR p = path;
             GetDlgItemText(h, IDD_NAME, path, sizeof path);
             EndDialog(h, 1);
-            if (next_name(&p, name, sizeof name)) {     /* (the first: obs LF1) */
+            (void)p;
+            s_cpy(name, path, sizeof name);
+            if (one_name(name)) {       /* (blanks and all) */
                 full_path(d, name, path);
                 if (net_notify(path, 1) == 0)
                     fs_mkdir(path);
@@ -1022,6 +1069,29 @@ BOOL CALLBACK _export MakeDirDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         break;
     }
     return FALSE;
+}
+
+/* File > Run: a program or a file by its real name, blanks and all, or in
+   quotes with parameters after it: the DOS name in its place */
+static void run_line(LPDIRWIN d, LPSTR cmd)
+{
+    char full[PATHLEN], name[PATHLEN], rest[PATHLEN];
+    LPCSTR p = cmd;
+    if (cmd[0] == '"') {
+        if (!next_name(&p, name, sizeof name))
+            return;
+        s_cpy(rest, p, sizeof rest);
+    } else {
+        s_cpy(name, cmd, sizeof name);
+        rest[0] = 0;
+        if (!quoted(name))
+            return;
+    }
+    full_path(d, name, full);
+    if (fs_getattr(full) < 0)
+        return;                         /* parameters, perhaps */
+    alias_path(full, cmd);
+    s_cat(cmd, rest, PATHLEN * 2);
 }
 
 BOOL CALLBACK _export RunDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
@@ -1059,7 +1129,11 @@ BOOL CALLBACK _export RunDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 was[2] = '\\';
                 was[3] = 0;
                 dos_getcwd(d->drive + 1, was + 3);
-                dos_chdir(d->path);
+                {
+                    char t[PATHLEN];
+                    run_line(d, cmd);
+                    dos_chdir(alias_path(d->path, t));
+                }
                 dos_setdrive(d->drive);
                 r = WinExec(cmd, min ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL);
                 dos_chdir(was);
@@ -1431,8 +1505,13 @@ void file_open(LPDIRWIN d)
         treewin_change_dir(d, path);
         return;
     }
-    if ((UINT)ShellExecute(g_frame, NULL, path, NULL, d->path, SW_SHOWNORMAL) > 32 && g_minonrun)
+    {
+        char dir[PATHLEN];
+        alias_path(path, path);
+        alias_path(d->path, dir);
+    if ((UINT)ShellExecute(g_frame, NULL, path, NULL, dir, SW_SHOWNORMAL) > 32 && g_minonrun)
         ShowWindow(g_frame, SW_MINIMIZE);
+    }
 }
 
 /** @brief Whether a selection's text names nothing, or a root directory. */

@@ -17,8 +17,12 @@
  * moved; Ctrl copies, Alt moves (3.1's rules). The lists are subclassed
  * to start a drag when the pointer leaves the pressed line with the
  * button down, and to answer the drop messages.
+ *
+ * Files dropped on a program in the list are opened with it (3.1 has it
+ * too; here also the Amiga's programs: openwith.h).
  */
 #include "winfile.h"
+#include "openwith.h"
 
 #define WM_DROPOBJECT       0x022A
 #define WM_QUERYDROPOBJECT  0x022B
@@ -53,6 +57,9 @@ static int drag_kind;
 static int drag_drive;                  /* the source's drive */
 static LPDIRWIN drag_from;
 static int hit_item;                    /* target_of's line, -1 none */
+static int hit_prog;                    /* that line is a program: OW_*, else 0 */
+static BOOL drag_files;                 /* only files are dragged, no directories */
+static HWND press_from;                 /* the list dragged from */
 static HWND drag_lb;                    /* the file list dragged from */
 static BOOL drag_hidden;                /* its dragged lines without pictures */
 
@@ -87,6 +94,7 @@ static BOOL target_of(HWND w, int x, int y, LPSTR out)
     LPDIRWIN d;
     char cls[16];
     hit_item = -1;
+    hit_prog = 0;
     GetClassName(w, cls, sizeof cls);
     if (!lstrcmp(cls, "WFS_Drives")) {
         int i = x < 0 ? -1 : x / g_dxdrive;
@@ -131,6 +139,17 @@ static BOOL target_of(HWND w, int x, int y, LPSTR out)
             } else if (e->attr & ATTR_DIR) {
                 path_add(out, e->name, PATHLEN);
                 hit_item = i;
+            } else if (drag_files && !(w == press_from && SendMessage(w, LB_GETSEL, i, 0) > 0)) {
+                char full[PATHLEN];
+                s_cpy(full, out, sizeof full);
+                path_add(full, e->name, sizeof full);
+                if (!e->opens)          /* (looked at once: floppies) */
+                    e->opens = (BYTE)openwith_kind(full);
+                if (e->opens != OW_NO) {
+                    s_cpy(out, full, PATHLEN);
+                    hit_item = i;
+                    hit_prog = e->opens;
+                }
             }
         }
         return TRUE;
@@ -217,6 +236,35 @@ static HCURSOR drag_cursor(BOOL copy)
     return LoadCursor(g_hinst, MAKEINTRESOURCE(id));
 }
 
+/* the dragged files opened with a program */
+static void open_with(LPCSTR prog, int kind, LPCSTR names)
+{
+    char name[PATHLEN], path[PATHLEN], p[PATHLEN];
+    LPCSTR s;
+    LPSTR o;
+    DWORD n = 1;
+    HGLOBAL h;
+    for (s = names; next_name(&s, name, sizeof name); ) {
+        full_path(drag_from, name, path);
+        n += s_len(path) + 14;
+    }
+    if (n > 0xFFF0L || (h = GlobalAlloc(GMEM_MOVEABLE, n)) == NULL)
+        return;
+    o = (LPSTR)GlobalLock(h);
+    for (s = names; next_name(&s, name, sizeof name); ) {
+        full_path(drag_from, name, path);
+        alias_path(path, path);
+        lstrcpy(o, path);
+        o += s_len(o);
+        *o++ = 0x1C;
+    }
+    *o = 0;
+    if (openwith_start(g_frame, alias_path(prog, p), kind, (LPCSTR)GlobalLock(h), g_confmouse) && g_minonrun)
+        ShowWindow(g_frame, SW_MINIMIZE);
+    GlobalUnlock(h);
+    GlobalFree(h);
+}
+
 /* a drop on one of our windows: copy or move there */
 static LRESULT drop_here(HWND w, LPDRAGINFO di)
 {
@@ -225,10 +273,14 @@ static LRESULT drop_here(HWND w, LPDRAGINFO di)
     BOOL copy;
     if (!drag_from || !target_of(w, di->pt.x, di->pt.y, dest))
         return 0;
+    if (hit_prog) {
+        open_with(dest, hit_prog, (LPCSTR)NP0(di->list));
+        return 1;
+    }
     if (!lstrcmpi(dest, drag_from->path) && dirwin_of(GetParent(GetParent(w))) == drag_from)
         return 0;
     copy = copying((dest[0] | 0x20) - 'a');
-    list = (LPSTR)MAKELP(HIWORD((DWORD)(LPVOID)&dest), di->list);
+    list = (LPSTR)NP0(di->list);
     if (g_confmouse) {
         /* "Confirm Mouse Operation", "Are you sure you want to move the
            selected files or directories to C:\WFTEST\ALPHA?" (obs WF11) */
@@ -252,6 +304,7 @@ static void post_dropfiles(HWND sink, POINT pt, LPCSTR list)
     RECT r;
     while (next_name(&p, name, sizeof name)) {
         full_path(drag_from, name, path);
+        alias_path(path, path);         /* (as Windows' programs take them) */
         n += s_len(path) + 1;
     }
     if (n > 0xFFF0L)                    /* one segment: the offsets are words */
@@ -268,6 +321,7 @@ static void post_dropfiles(HWND sink, POINT pt, LPCSTR list)
     p = list;
     while (next_name(&p, name, sizeof name)) {
         full_path(drag_from, name, path);
+        alias_path(path, path);
         lstrcpy((LPSTR)(b + at), path);
         at += s_len(path) + 1;
     }
@@ -287,6 +341,7 @@ static void start_drag(HWND lb)
     char name[PATHLEN];
     LPCSTR p;
     int count = 0, kind = 0;
+    BOOL files = TRUE;
     HGLOBAL hof = NULL;
     DWORD r;
     if (!d)
@@ -305,6 +360,8 @@ static void start_drag(HWND lb)
         int a;
         full_path(d, name, full);
         a = fs_getattr(full);
+        if (a < 0 || (a & ATTR_DIR))
+            files = FALSE;
         kind = (a >= 0 && (a & ATTR_DIR)) ? DOF_DIRECTORY :
                is_program(name) ? DOF_EXECUTABLE : DOF_DOCUMENT;
     }
@@ -327,6 +384,7 @@ static void start_drag(HWND lb)
         hof = GlobalAlloc(GMEM_MOVEABLE | GMEM_SHARE, sizeof(OFSTRUCT));
         if (hof) {
             of = (OFSTRUCT FAR *)GlobalLock(hof);
+            alias_path(full, full);
             OpenFile(full, of, OF_PARSE);
             GlobalUnlock(hof);
         }
@@ -335,6 +393,8 @@ static void start_drag(HWND lb)
     GlobalFree(hl);
     drag_lb = lb == d->dirlb ? lb : NULL;
     drag_hidden = FALSE;
+    drag_files = files;
+    press_from = lb;
     drag_kind = kind;
     drag_drive = d->drive;
     drag_from = d;
@@ -355,6 +415,30 @@ static BOOL is_ours(HWND w)
     return w && GetWindowTask(w) == GetCurrentTask();
 }
 
+static HWND held_lb;                    /* a press on one of several selected files:
+                                           kept from the list until the button is up
+                                           (it would leave that one alone selected) */
+static LPARAM held_at;
+
+static BOOL one_of_many(HWND h, int x, int y)
+{
+    int i, n = (int)SendMessage(h, LB_GETCOUNT, 0, 0);
+    POINT p;
+    RECT r, c;
+    if (!(GetWindowLong(h, GWL_STYLE) & LBS_EXTENDEDSEL) || (int)SendMessage(h, LB_GETSELCOUNT, 0, 0) < 2)
+        return FALSE;
+    p.x = x, p.y = y;
+    GetClientRect(h, &c);
+    for (i = (int)SendMessage(h, LB_GETTOPINDEX, 0, 0); i >= 0 && i < n; i++) {
+        SendMessage(h, LB_GETITEMRECT, i, (LPARAM)(LPRECT)&r);
+        if (PtInRect(&r, p))
+            return SendMessage(h, LB_GETSEL, i, 0) > 0;
+        if (r.left > c.right)
+            break;
+    }
+    return FALSE;
+}
+
 LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     switch (msg) {
@@ -362,15 +446,28 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         press_lb = h;
         press_pt.x = (short)LOWORD(lp);
         press_pt.y = (short)HIWORD(lp);
+        held_lb = NULL;
+        if (!(wp & (MK_SHIFT | MK_CONTROL)) && one_of_many(h, press_pt.x, press_pt.y)) {
+            held_lb = h;
+            held_at = lp;
+            SetFocus(h);
+            SetCapture(h);
+            return 0;
+        }
         break;
     case WM_LBUTTONUP:
         press_lb = NULL;
+        if (held_lb == h) {             /* only a click: the list's now */
+            held_lb = NULL;
+            ReleaseCapture();
+            CallWindowProc((FARPROC)lb_proc, h, WM_LBUTTONDOWN, MK_LBUTTON, held_at);
+        }
         break;
     case WM_MOUSEMOVE:
         if (press_lb == h && (wp & MK_LBUTTON)) {
             long dx = (short)LOWORD(lp) - press_pt.x, dy = (short)HIWORD(lp) - press_pt.y;
             if (dx * dx + dy * dy > 4) {
-                press_lb = NULL;
+                press_lb = held_lb = NULL;
                 ReleaseCapture();
                 start_drag(h);
                 return 0;
@@ -408,7 +505,7 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 drag_ours = is_ours(drag_sink);
                 hide_dragged(drag_ours);
                 if (drag_ours && target_of(drag_sink, di->pt.x, di->pt.y, dest))
-                    SetCursor(drag_cursor(copying((dest[0] | 0x20) - 'a')));
+                    SetCursor(drag_cursor(!hit_prog && copying((dest[0] | 0x20) - 'a')));
             } else if (!wp) {
                 drag_sink = NULL;
             }

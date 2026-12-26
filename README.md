@@ -25,6 +25,8 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
   mapas de bits y texto, mientras la CPU sigue trabajando.
 - Busca los programas y juegos de Amiga del disco, los pone en grupos con su
   icono y los lanza como el Workbench. Al cerrarlos vuelve a Windows.
+- File Manager muestra los nombres largos de Amiga, y los documentos se abren
+  arrastrandolos sobre un programa (tambien en Program Manager).
 - File Manager ve los disquetes de Amiga, los formatea, copia y renombra, y
   edita los iconos (tooltypes, pila, herramienta). Hay Panel de control.
 - No ejecuta los `.EXE` x86 de Windows.
@@ -67,5 +69,7 @@ Licencia: CC0, con las excepciones indicadas en [`LICENSES/`](LICENSES).
 
 - `tools/drawtest.sh 40 3000`: el mismo dibujo aleatorio con blitter y sin él
   debe dejar la misma pantalla (con `qemu-m68k` y un blitter emulado).
+- `tools/clobber.py ELF`: busca un error de GCC 13 (usa un registro que una
+  llamada ha borrado); `tools/build.sh` lo pasa solo.
 - `tools/bench.sh NOMBRE MODO`: tiempos en FS-UAE con precisión de ciclos.
   MODO es `Blitter=` de SYSTEM.INI: 0 sin blitter, 1 cuando compensa, 2 siempre.

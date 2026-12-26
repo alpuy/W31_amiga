@@ -342,6 +342,8 @@ typedef struct tagDENTRY {
     BYTE  pic;                          /* BM_* */
     BYTE  sel;                          /* scratch */
     BYTE  islong;                       /* a name DOS cannot have (lfn.c) */
+    BYTE  opens;                        /* dnd.c: takes files dropped on it: 1 no, 2 a Windows
+                                           program, 3 an Amiga one; 0 not looked at yet */
     char  name[1];                      /* as long as it is */
 } DENTRY, FAR *LPDENTRY;
 
@@ -673,6 +675,8 @@ typedef struct tagFINDBUF {             /* the DOS find buffer (DTA), and */
     char  dosname[13];
     WORD  h;                            /* lfn.c's: the driver's search, 0 DOS's */
     LPSTR name;                         /* the name found, until the next call */
+    int   want;                         /* lfn.c's: the attributes asked for */
+    char  pat[64];                      /* and the pattern */
 } FINDBUF;
 /* lfn.c: the files, by DOS or a network driver's long file names */
 void  lfn_init(HINSTANCE driver);
@@ -683,6 +687,7 @@ BOOL  lfn_name(LPCSTR name);
 int   lfn_copy(LPCSTR from, LPCSTR to);
 BOOL  lfn_label(int drive, LPSTR out);
 int   fs_maxpath(LPCSTR path);
+LPSTR alias_path(LPCSTR path, LPSTR out);
 int   fs_findfirst(LPCSTR spec, int attr, FINDBUF FAR *f);
 int   fs_findnext(FINDBUF FAR *f);
 void  fs_findclose(FINDBUF FAR *f);

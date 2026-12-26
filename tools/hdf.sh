@@ -22,5 +22,5 @@ X
 rdbtool $O create size=${M}Mi + init + add size=100% name=DH0 dostype=DOS3 bootable=True > /dev/null || exit 1
 xdftool $O open part=DH0 + format Windows ffs+intl > /dev/null || exit 1
 { echo "$O open part=DH0"; } > /dev/null
-a=(xdftool $O open part=DH0); for f in $D/*; do a+=(+ write $f); done; "${a[@]}" || exit 1
+a=(xdftool $O open part=DH0); for f in $D/*; do a+=(+ write "$f"); done; "${a[@]}" || exit 1
 rm -rf $D; ls -l $O

@@ -205,17 +205,44 @@ static void h_palette(const unsigned char *p, long n) { long i; for (i = 0; i < 
 static void h_cursor(const unsigned char *a, const unsigned char *x, long hx, long hy) {}
 static void h_movecursor(long x, long y) {}
 static void h_beep(void) { h_log("(beep)\n"); }
-static char pb[2][300];
+#include "dosname.h"
+static char pb[2][400];
+static int same(const char *a, const char *b)
+{
+    while (*a && dn_up(*a) == dn_up(*b)) a++, b++;
+    return !*a && !*b;
+}
+/* each name as it is there: by itself, in any case, or by its DOS name */
 static const char *path(const char *p, int k)
 {
-    char *o = pb[k];
-    long i = 1;
+    static unsigned char d[2048];
+    char *o = pb[k], c[256], m[16];
+    long i = 1, n, f, r, at, hit;
     o[0] = *p | 32;
-    for (p += 2; *p; p++)
-        o[i++] = *p == '\\' ? '/' : *p >= 'a' && *p <= 'z' ? *p - 32 : *p;
-    if (o[i - 1] == '/') i--;
-    o[i] = 0;
-    return o;
+    p += 2;
+    for (;;) {
+        while (*p == '\\' || *p == '/') p++;
+        for (n = 0; *p && *p != '\\' && *p != '/' && n < 255; ) c[n++] = *p++;
+        c[n] = 0;
+        o[i] = 0;
+        if (!n) return o;
+        f = sc(5, (long)o, 0, 0, 0, 0);
+        for (hit = 0; f >= 0 && !hit && (r = sc(220, f, (long)d, sizeof d, 0, 0)) > 0; )
+            for (at = 0; at < r && !hit; at += (d[at + 16] << 8) | d[at + 17]) {
+                const char *e = (const char *)d + at + 19;
+                if (*e == '.') continue;
+                if (!same(e, c)) {
+                    dosname(e, m);
+                    if (!same(m, c)) continue;
+                }
+                for (n = 0; e[n]; n++) c[n] = e[n];
+                c[n] = 0;
+                hit = 1;
+            }
+        if (f >= 0) sc(6, f, 0, 0, 0, 0);
+        o[i++] = '/';
+        for (n = 0; c[n] && i < 390; n++) o[i++] = c[n];
+    }
 }
 static long h_isdir(const char *p)
 {
@@ -254,8 +281,9 @@ static long fnext(int i, SYSFIND *f)
         e = (unsigned char *)fnd[i].b + fnd[i].at;
         fnd[i].at += (e[16] << 8) | e[17];
         if (e[19] == '.') continue;
-        for (k = 0; k < 31 && e[19 + k]; k++) f->name[k] = e[19 + k];
-        f->name[k] = 0;
+        for (k = 0; k < 107 && e[19 + k]; k++) f->real[k] = e[19 + k];
+        f->real[k] = 0;
+        dosname(f->real, f->name);
         f->attr = e[18] == 4 ? 0x10 : 0x20;
         f->size = 0;
         f->date = (12 << 9) | (12 << 5) | 25, f->time = 12 << 11;
@@ -263,7 +291,7 @@ static long fnext(int i, SYSFIND *f)
             long j = 0;
             for (k = 0; fnd[i].dir[k]; k++) p[j++] = fnd[i].dir[k];
             p[j++] = '/';
-            for (k = 0; f->name[k]; k++) p[j++] = f->name[k];
+            for (k = 0; f->real[k]; k++) p[j++] = f->real[k];
             p[j] = 0;
             h = sc(5, (long)p, 0, 0, 0, 0);
             if (h >= 0) { f->size = sc(19, h, 0, 2, 0, 0); sc(6, h, 0, 0, 0, 0); }
@@ -287,6 +315,22 @@ static long h_findfirst(const char *d, SYSFIND *f)
 }
 static long h_findnext(long h, SYSFIND *f) { return fnext((int)h - 1, f); }
 static void h_findclose(long h) { sc(6, fnd[h - 1].fd, 0, 0, 0, 0); fnd[h - 1].fd = 0; }
+static long h_stat(const char *p, SYSFIND *f)
+{
+    const char *q = path(p, 0), *b = q, *s;
+    long h = sc(5, (long)q, 0, 0, 0, 0), k;
+    if (h < 0) return 0;
+    for (s = q; *s; s++) if (*s == '/') b = s + 1;
+    for (k = 0; k < 107 && b[k]; k++) f->real[k] = b[k];
+    f->real[k] = 0;
+    dosname(f->real, f->name);
+    f->size = sc(19, h, 0, 2, 0, 0);
+    sc(6, h, 0, 0, 0, 0);
+    f->attr = h_isdir(p) ? 0x10 : 0x20;
+    if (f->attr == 0x10) f->size = 0;
+    f->date = (12 << 9) | (12 << 5) | 25, f->time = 12 << 11;
+    return 1;
+}
 static void h_gettime(long *t)
 {
     unsigned long s = h_ticks() / 1000;
@@ -319,6 +363,6 @@ static long h_setting(long w, long a, long b) { return 0; }
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

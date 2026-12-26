@@ -101,7 +101,7 @@ void amiga_icon_info(HWND owner, HINSTANCE inst, LPCSTR path)
 {
     static const char *const kind[] = { "Disk", "Drawer", "Tool", "Project", "Trashcan", "Device", "Kickstart", "Application" };
     HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(SYSICON)), t;
-    char title[80], n[16];
+    char title[120], n[40];
     LPCSTR b = path, p;
     long e;
     if (!g)

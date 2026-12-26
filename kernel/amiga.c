@@ -92,6 +92,7 @@ static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer, *Icon;
 #define UnLoadSeg(s) DOS(-156, s, 0, 0)
 #define Delay(t) DOS(-198, t, 0, 0)
 #define DupLock(l) DOS(-96, l, 0, 0)
+#define ParentDir(l) DOS(-210, l, 0, 0)
 #define SameLock(a, b) DOS(-420, a, b, 0)
 #define CreateNewProc(t) DOS(-498, t, 0, 0)
 #define Forbid() call(Exec, -132, 0, 0, 0, 0, 0, 0, 0)
@@ -250,59 +251,10 @@ static void drives(void)
     changed = 0;
 }
 
-/* a name as DOS has it: 8.3, others as "ABCD~hh.EXT", hh from the name */
-static int okch(int c)
-{
-    const char *bad = " \"*+,./:;<=>?[\\]|";
-    if (c < 33 || c == 127)
-        return 0;
-    while (*bad)
-        if (*bad++ == c)
-            return 0;
-    return 1;
-}
-static void dosname(const char *s, char *o)
-{
-    long n = len(s), dot = -1, i, k, ok = 1;
-    U16 h = 0;
-    for (i = 0; i < n; i++) {
-        if (s[i] == '.')
-            dot = i;
-        h = h * 33 + (U8)up(s[i]);
-    }
-    if (dot == 0)
-        dot = -1;
-    k = dot < 0 ? n : dot;
-    if (k > 8 || (dot >= 0 && (n - dot - 1 > 3 || n - dot - 1 == 0)))
-        ok = 0;
-    for (i = 0; i < n; i++)
-        if (i != dot && !okch((U8)s[i]))
-            ok = 0;
-    if (ok) {
-        for (i = 0; i < n; i++)
-            o[i] = up(s[i]);
-        o[n] = 0;
-        return;
-    }
-    for (i = 0, n = 0; i < k && n < 5; i++)
-        if (okch((U8)s[i]))
-            o[n++] = up(s[i]);
-    h ^= h >> 8;
-    o[n++] = '~', o[n++] = "0123456789ABCDEF"[(h >> 4) & 15], o[n++] = "0123456789ABCDEF"[h & 15];
-    if (dot >= 0) {
-        o[n++] = '.';
-        for (i = dot + 1, k = 0; s[i] && k < 3; i++)
-            if (okch((U8)s[i]))
-                o[n++] = up(s[i]), k++;
-        if (!k)
-            n--;
-    }
-    o[n] = 0;
-}
-
+#include "dosname.h"
 static U8 fibs[3][264] __attribute__((aligned(4)));
 /* X:\DIR\FILE as an AmigaDOS path; names with ~ are looked for */
-static char pb[2][300];
+static char pb[2][400];
 static char *path(const char *p, int k)
 {
     char *o, *b = pb[k];
@@ -312,12 +264,12 @@ static char *path(const char *p, int k)
     o = cpy(b, drv[d]);
     p += 2;
     while (*p) {
-        char c[40], *start;
+        char c[108], *start;
         long n = 0, tilde = 0;
         while (*p == '\\' || *p == '/')
             p++;
         while (*p && *p != '\\' && *p != '/') {
-            if (n < 39)
+            if (n < 107)
                 c[n++] = *p;
             if (*p == '~')
                 tilde = 1;
@@ -338,7 +290,6 @@ static char *path(const char *p, int k)
                         for (i = 0; m[i] && m[i] == up(c[i]); i++)
                             ;
                         if (!m[i] && !c[i]) {
-                            fibs[2][8 + 31] = 0;
                             cpy(c, (char *)fibs[2] + 8);
                             break;
                         }
@@ -349,7 +300,7 @@ static char *path(const char *p, int k)
         if (o[-1] != ':' && o[-1] != '/')
             *o++ = '/';
         (void)start;
-        if (o - b > 250)
+        if (o - b + len(c) > 280)
             break;
         o = cpy(o, c);
     }
@@ -457,25 +408,23 @@ static long a_mkdir(const char *p)
 static long a_rmdir(const char *p) { return a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
 #define NFIND 16
 static struct { U32 fib[66]; long lock; } fnd[NFIND] __attribute__((aligned(4)));
-static long fnext(int i, SYSFIND *f)
+/* dir: the directory's lock */
+static void entry(U32 *b, long dir, SYSFIND *f)
 {
-    U32 *b = fnd[i].fib;
     long y, m, d, n;
     char *s = (char *)b + 8;
-    if (!ExNext(fnd[i].lock, b)) {
-        UnLock(fnd[i].lock);
-        fnd[i].lock = 0;
-        return 0;
-    }
     dosname(s, f->name);
+    for (n = 0; n < 107 && s[n]; n++)
+        f->real[n] = s[n];
+    f->real[n] = 0;
     f->attr = (long)b[1] > 0 ? 0x10 : 0x20;
     if (b[29] & 5)                      /* delete or write forbidden */
         f->attr |= 1;
     n = len(s);
-    if (n > 5 && s[n - 5] == '.' && up(s[n - 4]) == 'I' && up(s[n - 3]) == 'N' && up(s[n - 2]) == 'F' && up(s[n - 1]) == 'O')
+    if (dir && n > 5 && s[n - 5] == '.' && up(s[n - 4]) == 'I' && up(s[n - 3]) == 'N' && up(s[n - 2]) == 'F' && up(s[n - 1]) == 'O')
     {                                   /* Workbench's icons: hidden, but one
                                            without its file is a program's */
-        long old = CurrentDir(fnd[i].lock), l;
+        long old = CurrentDir(dir), l;
         s[n - 5] = 0;
         l = Lock(s);
         s[n - 5] = '.';
@@ -487,7 +436,31 @@ static long fnext(int i, SYSFIND *f)
     civil(b[33], &y, &m, &d);
     f->date = y < 1980 ? 0x21 : ((y - 1980) << 9) | (m << 5) | d;
     f->time = ((b[34] / 60) << 11) | ((b[34] % 60) << 5) | (b[35] / 100);
+}
+static long fnext(int i, SYSFIND *f)
+{
+    if (!ExNext(fnd[i].lock, fnd[i].fib)) {
+        UnLock(fnd[i].lock);
+        fnd[i].lock = 0;
+        return 0;
+    }
+    entry(fnd[i].fib, fnd[i].lock, f);
     return 1;
+}
+static long a_stat(const char *p, SYSFIND *f)
+{
+    long l = Lock(path(p, 0)), dir, r = 0;
+    if (!l)
+        return 0;
+    if (Examine(l, fibs[0])) {
+        dir = ParentDir(l);
+        entry((U32 *)fibs[0], dir, f);
+        if (dir)
+            UnLock(dir);
+        r = 1;
+    }
+    UnLock(l);
+    return r;
 }
 static long a_findfirst(const char *p, SYSFIND *f)
 {
@@ -560,12 +533,13 @@ static long a_volume(long d, char *label, U32 *total, U32 *fr)
    is started as Workbench does (the WBStartup message, the icon's stack
    and default tool: what WHDLoad's games need), any other as a command. */
 #define NJOB 8
+#define NDOC 8                          /* files dropped on a program */
 #define CONTITLE "Programa de Amiga  (cierra: volver a Windows)"
 typedef struct {
     long state;                         /* 0 free, 1 to start, 2 running */
     long wb, stack, nargs, dir;
-    char cmd[600], tool[300], proj[300];
-    U32 msg[10], arg[4];                /* struct WBStartup, two WBArgs */
+    char cmd[1300], tool[400], proj[1200], *doc[NDOC];     /* doc: in proj */
+    U32 msg[10], arg[2 + 2 * NDOC];     /* struct WBStartup, the WBArgs */
 } JOB;
 static JOB jobs[NJOB];
 
@@ -600,7 +574,7 @@ static long isinfo(const char *s)
 }
 static long lockdir(const char *p)      /* the directory of a file */
 {
-    char d[300];
+    char d[400];
     long n = base(p) - p;
     cpy(d, p);
     if (n && d[n - 1] == '/')
@@ -676,8 +650,8 @@ static void run_wb(JOB *j)
         for (i = 0; i < 10; i++)
             j->msg[i] = 0;
         j->arg[0] = lockdir(j->tool), j->arg[1] = P(n);
-        if (j->nargs > 1)
-            j->arg[2] = lockdir(j->proj), j->arg[3] = P(base(j->proj));
+        for (i = 1; i < j->nargs; i++)
+            j->arg[i * 2] = lockdir(j->doc[i - 1]), j->arg[i * 2 + 1] = P(base(j->doc[i - 1]));
         t[k++] = 0x800003E9UL, t[k++] = seg;            /* NP_Seglist, ours to free */
         t[k++] = 0x800003EAUL, t[k++] = 0;
         t[k++] = 0x800003F3UL, t[k++] = j->stack;
@@ -754,13 +728,38 @@ static void launcher(void)
     j->state = 0;
 }
 
+static char *quote(char *o, const char *s)      /* a command's word */
+{
+    *o++ = '"';
+    for (; *s; s++) {
+        if (*s == '"' || *s == '*')
+            *o++ = '*';
+        *o++ = *s;
+    }
+    *o++ = '"', *o++ = ' ';
+    return o;
+}
+/* b's last name as the disk has it: "VISOR" is "Visor" there */
+static void realname(char *b)
+{
+    long l = Lock(b);
+    char *n = b, *q;
+    if (!l)
+        return;
+    for (q = b; *q; q++)
+        if (*q == '/' || *q == ':')
+            n = q + 1;
+    if (*n && Examine(l, fibs[0]) && len((char *)fibs[0] + 8) == len(n))
+        cpy(n, (char *)fibs[0] + 8);
+    UnLock(l);
+}
 static long a_exec(const char *p, const char *a, const char *dir)
 {
     U32 t[12];
     JOB *j;
     char *b, *o;
     U8 *d;
-    long l = 0, k = 0, type = 0, exe, r = 0, n;
+    long l = 0, k = 0, type = 0, exe, r = 0, n, docs;
     for (j = jobs; j < jobs + NJOB && j->state; j++)
         ;
     if (j == jobs + NJOB)
@@ -768,19 +767,36 @@ static long a_exec(const char *p, const char *a, const char *dir)
     while (*a == ' ')
         a++;
     b = path(p, 0);
+    realname(b);
     n = isinfo(b);
     if (n)
         b[len(b) - 5] = 0;
     exe = hunk(b);
     j->wb = 0, j->nargs = 1, j->stack = 16384;
+    docs = *a == 1;
+    for (o = j->proj; *a == 1 && j->nargs <= NDOC; ) {
+        char one[260], *q;
+        for (n = 0, a++; *a && *a != 1; a++)
+            if (n < 259)
+                one[n++] = *a;
+        one[n] = 0;
+        q = path(one, 1);
+        realname(q);
+        if (o + len(q) + 1 > j->proj + sizeof j->proj)
+            break;
+        j->doc[j->nargs++ - 1] = o;
+        o = cpy(o, q) + 1;
+    }
+    if (docs)
+        a = "";
     d = Icon ? GetDiskObject(b) : 0;
     if (d) {
         type = d[48];
         if ((long)L(d, 74) > j->stack)
             j->stack = L(d, 74);
-        if (type == 4 && !*a && L(d, 50) && *(char *)L(d, 50)) {    /* a project */
+        if (type == 4 && !docs && !*a && L(d, 50) && *(char *)L(d, 50)) {    /* a project */
             if (findtool((char *)L(d, 50), b, j->tool))
-                j->wb = 1, j->nargs = 2, cpy(j->proj, b);
+                j->wb = 1, j->nargs = 2, cpy(j->doc[0] = j->proj, b);
             else if (iconx((char *)L(d, 50)))
                 j->wb = 2, cpy(j->proj, b), l = lockdir(b);
             else
@@ -794,11 +810,10 @@ static long a_exec(const char *p, const char *a, const char *dir)
     if (!j->wb) {
         if (!exe)
             return r ? r : 11;
-        o = j->cmd;
-        *o++ = '"';
-        o = cpy(o, b);
-        *o++ = '"', *o++ = ' ';
-        while (*a && o < j->cmd + 590)
+        o = quote(j->cmd, b);
+        for (n = 0; docs && n < j->nargs - 1 && o - j->cmd + 2 * len(j->doc[n]) + 4 < sizeof j->cmd; n++)
+            o = quote(o, j->doc[n]);
+        while (*a && o < j->cmd + 1200)
             *o++ = *a++;
         *o = 0;
     }
@@ -1522,7 +1537,7 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
-    a_disk, a_icon, a_setting };
+    a_disk, a_icon, a_setting, a_stat };
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { kernel_main(&S, 0); }
 

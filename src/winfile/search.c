@@ -470,6 +470,7 @@ static void open_selected(void)
     int i = (int)SendMessage(search_lb, LB_GETCARETINDEX, 0, 0);
     if (i < 0 || SendMessage(search_lb, LB_GETTEXT, i, (LPARAM)(LPSTR)t) == LB_ERR)
         return;
+    alias_path(t, t);
     if ((UINT)ShellExecute(g_frame, NULL, t, NULL, NULL, SW_SHOWNORMAL) > 32 && g_minonrun)
         ShowWindow(g_frame, SW_MINIMIZE);
 }

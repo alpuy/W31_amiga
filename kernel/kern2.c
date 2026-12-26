@@ -1337,24 +1337,14 @@ WORD dos_findnext(void)
 /* one entry by its full name: attributes, 0xFFFF none */
 WORD k_getattr(LPCSTR name, SYSFIND *f)
 {
-    char p[200], *b, n[32];
-    long h;
+    char p[200];
     full_path(name, p);
     if (!p[3]) {
         bzero_(f, sizeof *f);
         return 0x10;
     }
-    b = (char *)base(p);
-    lstrcpyn(n, b, 32);
-    if (b > p + 3) b[-1] = 0; else *b = 0;
-    for (h = sys->findfirst(p, f); h;) {
-        if (!k_icmp(f->name, n)) {
-            sys->findclose(h);
-            return (WORD)f->attr;
-        }
-        if (!sys->findnext(h, f))
-            break;
-    }
+    if (sys->stat(p, f))
+        return (WORD)f->attr;
     doserr = 2;
     return 0xFFFF;
 }

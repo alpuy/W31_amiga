@@ -113,6 +113,7 @@ static void add(LPDIRWIN d, FINDBUF FAR *f, BYTE pic)
     e->attr = f->attr;
     e->pic = pic;
     e->sel = 0;
+    e->opens = 0;
     e->islong = f->h && lfn_name(f->name);
     s_cpy(e->name, f->name, s_len(f->name) + 1);
     SendMessage(d->dirlb, LB_ADDSTRING, 0, (LPARAM)e);

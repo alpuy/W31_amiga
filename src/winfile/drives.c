@@ -160,6 +160,7 @@ BOOL volume_label(int drive, LPSTR out, int n)
         t[0] = 0;
     if (!t[0] && lfn_drive(drive)) {    /* (DOS's first: obs LF4) */
         char l[32];
+        l[0] = 0;
         lfn_label(drive, l);
         s_cpy(t, l, sizeof t);
     }

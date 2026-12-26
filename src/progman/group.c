@@ -56,6 +56,9 @@
  * group file stays below 64K.
  */
 #include "progman.h"
+#include "sysif.h"
+#include "openwith.h"
+extern struct sysif *k_sys(void);
 
 #define CX_SPACING      75              /* observed item grid */
 #define CY_SPACING      72
@@ -2763,6 +2766,29 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
     s_cpy(desc, file + d, e - d);
     AnsiLower(desc);
     AnsiUpperBuff(desc, 1);
+    {   /* a long name, not all in capitals: as the disk has it */
+        SYSFIND f;
+        LPSTR r = f.real;
+        BOOL low = FALSE;
+        if (k_sys()->stat(file, &f)) {
+            for (e = 0; r[e]; e++)
+                if (r[e] >= 'a')
+                    low = TRUE;
+            if (low) {
+                for (n = e; n > 1 && r[n - 1] != '.'; n--)
+                    ;
+                if (n > 1 && e - n <= 4)
+                    r[n - 1] = 0;
+                mem_free(desc);
+                desc = s_dup(r);
+                if (!desc) {
+                    mem_free(dir);
+                    mem_free((LPSTR)t);
+                    return FALSE;
+                }
+            }
+        }
+    }
     /* the working directory: without its last backslash, except a root */
     s_cpy(dir, file, d + 1);
     if (d > 1 && dir[d - 1] == '\\' && !(d == 3 && dir[1] == ':'))
@@ -2798,6 +2824,57 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
     return TRUE;
 }
 
+/* Documents dropped on the icon of a program are opened with it (an Amiga
+   program or one of Windows'); a program dropped there becomes an item, as
+   anywhere else. FALSE: not such a drop */
+static BOOL drop_on_item(HWND hwnd, group FAR *g, HDROP h, UINT n, POINT pt)
+{
+    item FAR *t = IsIconic(hwnd) ? NULL : hit(hwnd, g, pt.x, pt.y);
+    itemprops ip;
+    LPSTR list, o;
+    UINT i, k = 1;
+    int kind = OW_NO;
+    if (!t || !item_props(t, &ip))
+        return FALSE;
+    if (ip.cmd[0]) {                    /* its command's first word */
+        char prog[144];
+        OFSTRUCT of;
+        LPSTR p = ip.cmd;
+        BOOL q = *p == '"';
+        int j = 0;
+        if (q)
+            p++;
+        while (*p && *p != (q ? '"' : ' ') && j < 143)
+            prog[j++] = *p++;
+        prog[j] = 0;
+        if (OpenFile(prog, &of, OF_EXIST) != HFILE_ERROR) {
+            kind = openwith_kind(of.szPathName);
+            if (kind == OW_NO && s_len(of.szPathName) > 4 &&
+                !lstrcmpi(of.szPathName + s_len(of.szPathName) - 4, ".INF"))
+                kind = OW_AMIGA;        /* an Amiga icon: its program's */
+        }
+        if (kind != OW_NO) {
+            for (i = 0; i < n; i++)
+                k += DragQueryFile(h, i, NULL, 0) + 2;
+            list = o = mem_alloc(k);
+            for (i = 0; list && i < n; i++) {
+                DragQueryFile(h, i, o, k - (UINT)(o - list));
+                if (openwith_kind(o) != OW_NO)
+                    break;
+                o += s_len(o);
+                *o++ = 0x1C, *o = 0;
+            }
+            if (!list || i < n)
+                kind = OW_NO;
+            else
+                openwith_start(g_frame, of.szPathName, kind, list, TRUE);
+            mem_free(list);
+        }
+    }
+    itemprops_free(&ip);
+    return kind != OW_NO;
+}
+
 static void drop_files(HWND hwnd, HDROP h)
 {
     group FAR *g = grp_of(hwnd);
@@ -2805,6 +2882,10 @@ static void drop_files(HWND hwnd, HDROP h)
     WORD before = g ? g->nz : 0;
     POINT pt;
     BOOL in_client = DragQueryPoint(h, &pt);
+    if (g && in_client && drop_on_item(hwnd, g, h, n, pt)) {
+        DragFinish(h);
+        return;
+    }
     for (i = 0; (g = grp_of(hwnd)) != NULL && i < n; i++) {
         UINT len = DragQueryFile(h, i, NULL, 0);
         LPSTR file = mem_alloc(len + 1);

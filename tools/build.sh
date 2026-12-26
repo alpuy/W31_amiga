@@ -22,5 +22,5 @@ $CC -m68020 -msoft-float -c build/api.S -o build/apistubs.o
 ./build.sh -DMODNAME=app -DAPPDATA -c kernel/moddata.c -o build/md_app.o 2>/dev/null
 L="$K build/switch.o build/api.o build/gdi.lo build/user.lo build/display.lo build/shelldll.lo build/commdlg.lo"
 echo "main: host"; $LD -T crt/main.ld build/alias.ld --defsym=BASE=0x01000000 -o out/w31host build/host_host.c.o $L $LIBGCC -Map build/host.map 2>&1 | grep -v 'RWX\|missing .note\|NOTE' | sort | uniq | head -${ERR:-40}
-[ -f build/kernel_amiga.c.o ] && { echo "main: amiga"; $LD -T crt/main.ld build/alias.ld --defsym=BASE=0 --emit-relocs -o build/w31amiga build/kernel_amiga.c.o $L $LIBGCC -Map build/amiga.map 2>&1 | grep -v 'RWX\|missing .note\|NOTE' | sort | uniq | head -20; python3 tools/mkhunk.py build/w31amiga out/Win; }
+[ -f build/kernel_amiga.c.o ] && { echo "main: amiga"; $LD -T crt/main.ld build/alias.ld --defsym=BASE=0 --emit-relocs -o build/w31amiga build/kernel_amiga.c.o $L $LIBGCC -Map build/amiga.map 2>&1 | grep -v 'RWX\|missing .note\|NOTE' | sort | uniq | head -20; python3 tools/mkhunk.py build/w31amiga out/Win; python3 tools/clobber.py build/w31amiga | grep -v '^0 found'; }
 true

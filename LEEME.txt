@@ -51,7 +51,10 @@ PROGRAMAS Y JUEGOS DE AMIGA
       C:  el cajon Windows31
       D:  SYS:          E:  RAM:
       F: en adelante    los demas volumenes
-  Los nombres que no caben en 8.3 se ven acortados, como PROGR~3F.
+  Tambien puedes arrastrar documentos, uno o varios, sobre un programa en
+  File Manager o sobre su icono en Program Manager: se abren con el.
+  File Manager muestra los nombres largos. Los programas de Windows
+  (Notepad, los cuadros Abrir y Guardar) los ven acortados: CARTA~F3.TXT.
   Un juego de disquete que arranca solo: Amiga > Restart Amiga, mete el
   disco en DF0: y pulsa Return.
   Amiga Shell: un Shell de AmigaDOS. EndCLI vuelve a Windows.
@@ -73,6 +76,8 @@ DISCOS E ICONOS DE AMIGA (File Manager)
                            S:Startup-Sequence lo pones tu.
   Disk > Copy Disk         copia de A: a B:, o con una sola unidad.
   Disk > Label Disk        cambia el nombre.
+  El icono (.info) de un archivo va con el al copiarlo, moverlo,
+  renombrarlo o borrarlo.
   File > Amiga Icon Information (tambien en Program Manager): tooltypes,
   pila, herramienta y comentario de un icono.
   Formatear y copiar BORRAN el disco de destino.

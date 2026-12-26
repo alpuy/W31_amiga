@@ -19,6 +19,7 @@ typedef struct {        /* find: one directory entry */
     unsigned long size;
     unsigned long attr;                 /* DOS attributes */
     unsigned long date, time;           /* DOS packed date and time */
+    char real[108];                     /* the name as the machine has it */
 } SYSFIND;
 
 typedef struct {
@@ -101,7 +102,7 @@ struct sysif {
     void (*gettime)(long *t);                       /* year mon day hour min sec wday */
     long (*drivetype)(long drive);                  /* 0 A: ...; 0 none 2 floppy 3 fixed 4 ram/net */
     long (*volume)(long drive, char *label, unsigned long *total, unsigned long *free_);
-    long (*exec)(const char *path, const char *args, const char *dir); /* a native program; 0 ok */
+    long (*exec)(const char *path, const char *args, const char *dir); /* a native program; 0 ok; args "\1PATH\1PATH": files to open */
     void (*exit)(long code);
     void (*flush)(void *p, unsigned long n);        /* code written: caches */
     void (*blit)(const SYSBLIT *b, long n);         /* n blits; the last may still run */
@@ -109,6 +110,7 @@ struct sysif {
     long (*disk)(long op, long drive, long arg, void *buf);
     long (*icon)(long set, const char *path, SYSICON *i);   /* 0 ok, 2 no icon, else a DOS error */
     long (*setting)(long what, long a, long b);
+    long (*stat)(const char *path, SYSFIND *f);     /* one entry; 0: none */
 };
 extern struct sysif *sys;
 #endif
