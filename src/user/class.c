@@ -115,7 +115,7 @@ static PCLS register_class(const WNDCLASS __far *wc, BOOL system)
     c->hIcon = wc->hIcon;
     c->hCursor = wc->hCursor;
     c->hbrBackground = wc->hbrBackground;
-    c->lpszMenuName = menu ? (LPCSTR)UH_PTR(&uhStr, menu)
+    c->lpszMenuName = menu ? (LPCSTR)(0x10000UL | menu)  /* found by class_menu_name */
                     : ISATOM(wc->lpszMenuName) ? wc->lpszMenuName : (LPCSTR)0;
     c->next = classes;
     classes = (WORD)c;

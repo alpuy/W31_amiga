@@ -25,7 +25,8 @@ static HBITMAP bmChecks;
 
 static BYTE state(HWND h)
 {
-    return (BYTE)(GetWindowWord(h, 0) & 0xFF);
+    PWND w = valid_wnd(h);
+    return w ? WND_EXTRA(w)[0] : 0;
 }
 
 static void set_state(HWND h, BYTE s)

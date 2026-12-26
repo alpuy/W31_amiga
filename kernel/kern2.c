@@ -946,26 +946,33 @@ int WINAPI KB_TOASCII(WORD vk, WORD scan, BYTE *st, DWORD *out, WORD flags)
     long c;
     if (scan & 0x8000)
         return 0;
-    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) { *(WORD *)out = '0' + vk - VK_NUMPAD0; return 1; }
+    if (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9) { *out = '0' + vk - VK_NUMPAD0; return 1; }
     switch (vk) {
-    case VK_BACK: *(WORD *)out = st[VK_CONTROL] & 0x80 ? 127 : 8; return 1;
-    case VK_TAB: *(WORD *)out = 9; return 1;
-    case VK_RETURN: *(WORD *)out = st[VK_CONTROL] & 0x80 ? 10 : 13; return 1;
-    case VK_ESCAPE: *(WORD *)out = 27; return 1;
-    case VK_SPACE: *(WORD *)out = ' '; return 1;
+    case VK_BACK: *out = st[VK_CONTROL] & 0x80 ? 127 : 8; return 1;
+    case VK_TAB: *out = 9; return 1;
+    case VK_RETURN: *out = st[VK_CONTROL] & 0x80 ? 10 : 13; return 1;
+    case VK_ESCAPE: *out = 27; return 1;
+    case VK_SPACE: *out = ' '; return 1;
     }
     if ((st[VK_CONTROL] & 0x80) && !(st[VK_MENU] & 0x80)) {
-        if (vk >= 'A' && vk <= 'Z') { *(WORD *)out = vk - 64; return 1; }
+        if (vk >= 'A' && vk <= 'Z') { *out = vk - 64; return 1; }
         return 0;
     }
     c = sys->tochar(scan & 0xFF, (st[VK_SHIFT] & 0x80 ? 1 : 0) | (st[VK_MENU] & 0x80 ? 4 : 0) |
                     (st[VK_CAPITAL] & 1 ? 8 : 0));
     if (c <= 0)
         return 0;
-    *(WORD *)out = (WORD)c;
+    *out = (WORD)c;
     return 1;
 }
-int WINAPI ToAscii(UINT vk, UINT scan, BYTE *st, DWORD *out, UINT f) { return KB_TOASCII(vk, scan, st, out, f); }
+int WINAPI ToAscii(UINT vk, UINT scan, BYTE *st, DWORD *out, UINT f)
+{
+    DWORD c = 0;
+    int n = KB_TOASCII(vk, scan, st, &c, f);
+    if (n)
+        *(WORD *)out = (WORD)c;
+    return n;
+}
 /* Amiga text is Latin-1, Windows' ANSI set: "OEM" is the same here */
 int WINAPI AnsiToOem(const char FAR *s, char FAR *d) { while ((*d++ = *s++) != 0) ; return -1; }
 int WINAPI OemToAnsi(const char FAR *s, char FAR *d) { return AnsiToOem(s, d); }

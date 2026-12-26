@@ -1,0 +1,7 @@
+sleep 13
+k(){ xdotool key --delay 60 "$@"; }
+s(){ import -window root $S/$1.png; }
+t(){ xdotool type --delay 90 "$1"; }
+k Right; sleep 0.5; k Return; sleep 3; t "Hello from the Amiga 1200!"; sleep 1; s b1
+k F10; k Return; sleep 1; s b2; k x; sleep 1.5; k n; sleep 1
+k F10; k Return; sleep 0.6; k r; sleep 1.5; t 'd:\hello'; sleep 1; s b3; k Return; sleep 3; s b4; sleep 6; s b5

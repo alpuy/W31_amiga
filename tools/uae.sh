@@ -20,6 +20,7 @@ fullscreen = 0
 base_dir = $S/base
 automatic_input_grab = 0
 initial_input_grab = 0
+joystick_port_1 = none
 C
 D=${DISP:-:77}; Xvfb $D -screen 0 800x640x24 >/dev/null 2>&1 & X=$!
 sleep 1; DISPLAY=$D SDL_AUDIODRIVER=dummy LIBGL_ALWAYS_SOFTWARE=1 fs-uae $S/c.fs-uae > $S/fsuae.log 2>&1 & F=$!
