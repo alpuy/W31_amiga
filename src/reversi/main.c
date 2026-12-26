@@ -825,6 +825,15 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     if (!CreateWindow("w16Reversi", szApp, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                       r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL))
         return 1;
+    {   /* all of it on the screen, and above the desktop's icons if it can be */
+        int most = GetSystemMetrics(SM_CYSCREEN) - 72, y;
+        GetWindowRect(hwndMain, &r);
+        if (r.bottom > most) {
+            y = most - (r.bottom - r.top);
+            SetWindowPos(hwndMain, NULL, r.left, y < 0 ? 0 : y, 0, 0,
+                         SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+    }
     haccel = LoadAccelerators(inst, MAKEINTRESOURCE(IDA_ACCEL));
     ShowWindow(hwndMain, show);
     new_game();

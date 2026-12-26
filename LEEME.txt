@@ -83,6 +83,11 @@ VENTANAS E ICONOS DE AMIGA
   Cada disco tiene su icono en el escritorio: doble clic lo abre en File
   Manager, y lo que sueltes encima se copia alli. Puedes moverlos. Para
   quitarlos, AmigaDisks=0 en la seccion [Settings] de PROGMAN.INI.
+  Tambien puedes dejar fuera archivos, programas y cajones: arrastralos de
+  File Manager al escritorio, o usa File > Leave Out on Desktop. Siguen en
+  su disco; el icono solo los senala. Doble clic los abre, y puedes soltar
+  archivos sobre un programa (los abre) o un cajon (los copia). Con un clic
+  sale su menu: Put Away lo quita del escritorio, sin borrar nada.
   View > Icons, en File Manager: los iconos de Amiga con su dibujo y en su
   sitio. Arrastralos para moverlos; Save Icon Positions lo guarda en el
   disco y Arrange Icons los ordena.

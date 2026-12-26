@@ -412,6 +412,9 @@ static void init_menu(HMENU m, int pos)
             InsertMenu(m, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_AMIGAICON, "Amiga &Icon Information...");
         if (GetMenuState(m, IDM_TRASH, MF_BYCOMMAND) == (UINT)-1)
             InsertMenu(m, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_TRASH, "Trash Can (&Undelete)...");
+        if (GetMenuState(m, IDM_LEAVEOUT, MF_BYCOMMAND) == (UINT)-1)
+            InsertMenu(m, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_LEAVEOUT, "Lea&ve Out on Desktop");
+        EnableMenuItem(m, IDM_LEAVEOUT, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_AMIGAICON, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_ATTRIBS, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_PRINT, MF_BYCOMMAND | (print ? MF_ENABLED : MF_GRAYED));
@@ -639,6 +642,7 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
     case IDM_RENAME:
     case IDM_ATTRIBS:
     case IDM_AMIGAICON:
+    case IDM_LEAVEOUT:
     case IDM_RUN:
     case IDM_PRINT:
     case IDM_MAKEDIR:
@@ -812,8 +816,28 @@ static BOOL tools_command(UINT id)
    it (their names, each with its 0) to be copied there */
 static void open_disk(int drive, HGLOBAL h)
 {
-    char dest[4], path[PATHLEN];
+    char dest[PATHLEN], path[PATHLEN];
     LPDIRWIN d = dirwin_of(active_dirwin());
+    DWORD skip = 0;
+    if (drive == 0x100 && h) {          /* a drawer left out: its path first */
+        LPSTR p = (LPSTR)GlobalLock(h);
+        s_cpy(dest, p, sizeof dest);
+        skip = s_len(p) + 1;
+        drive = (dest[0] | 0x20) - 'a';
+        if (!p[skip]) {
+            GlobalUnlock(h);
+            GlobalFree(h);
+            if (disk_ready(drive)) {
+                treewin_create(dest, "*.*", d ? d->view : VIEW_NAMEONLY, d ? d->sort : SORT_NAME,
+                               d ? d->attribs : ATTR_DEFAULT, d ? d->split : -1, NULL, SW_SHOWNORMAL, NULL);
+                status_update();
+            }
+            return;
+        }
+        GlobalUnlock(h);
+    } else {
+        wsprintf(dest, "%c:\\", drive + 'A');
+    }
     if (!h) {
         treewin_open_drive(drive);
         return;
@@ -823,7 +847,7 @@ static void open_disk(int drive, HGLOBAL h)
         d = dirwin_of(active_dirwin());
     }
     if (d && disk_ready(drive)) {
-        LPSTR p = (LPSTR)GlobalLock(h), list, o, q;
+        LPSTR p = (LPSTR)GlobalLock(h) + skip, list, o, q;
         DWORD room = 1;
         HGLOBAL g;
         for (q = p; *q; q += s_len(q) + 1)
@@ -844,7 +868,6 @@ static void open_disk(int drive, HGLOBAL h)
         }
         if (list) {
             *o = 0;
-            wsprintf(dest, "%c:\\", drive + 'A');
             file_transfer(d, list, dest, IDM_COPY);
             GlobalUnlock(g);
             GlobalFree(g);

@@ -345,6 +345,23 @@ static void post_dropfiles(HWND sink, POINT pt, LPCSTR list)
         GlobalFree(h);                  /* nobody will */
 }
 
+/* File, Leave Out: to Program Manager's desktop (progman/leftout.c), at no
+   place of theirs */
+void leave_out(LPDIRWIN d, LPCSTR list)
+{
+    HWND w = FindWindow("W31AmigaDesk", NULL);
+    LPDIRWIN before = drag_from;
+    POINT pt;
+    if (!w) {
+        MessageBeep(0);
+        return;
+    }
+    pt.x = pt.y = -1;
+    drag_from = d;
+    post_dropfiles(w, pt, list);
+    drag_from = before;
+}
+
 static void start_drag(HWND lb)
 {
     LPDIRWIN d = dirwin_of(GetParent(GetParent(lb)));

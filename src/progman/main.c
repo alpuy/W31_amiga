@@ -14,6 +14,9 @@ void disks_update(void);
 void appicons_update(void);             /* appicons.c */
 void appwins_update(void);
 int appwins_count(void);
+void leftout_init(void);
+void leftout_update(void);
+void leftout_moved(LPCSTR real, LPCSTR dos, LPCSTR now);
 #include <dde.h>
 
 HINSTANCE g_hinst;
@@ -655,6 +658,11 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         }
         if (wp == 2) {
             disks_update();
+            leftout_update();
+            return 0;
+        }
+        if (wp == 3) {                  /* File Manager: files changed */
+            leftout_update();
             return 0;
         }
         appicons_update();
@@ -664,6 +672,7 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     if (msg >= 0xC000 && lp && msg == RegisterWindowMessage("W31AmigaMoved")) {
         LPCSTR FAR *p = (LPCSTR FAR *)lp;       /* File Manager's (fileops.c) */
         group_path_moved(p[0], p[1], p[2]);
+        leftout_moved(p[0], p[1], p[2]);
         return 0;
     }
 #ifndef W16_WIN2
@@ -941,6 +950,7 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
     ShowWindow(g_frame, show);
     UpdateWindow(g_frame);
     load_groups();
+    leftout_init();
     PostMessage(g_frame, apps_msg(), 0, 0);
     PostMessage(g_frame, apps_msg(), 1, 0);
     PostMessage(g_frame, apps_msg(), 2, 0);

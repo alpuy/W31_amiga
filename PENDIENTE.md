@@ -55,7 +55,9 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 ## Respecto al Workbench 3.1
 
-- [ ] Dejar archivos fuera, en el escritorio (Leave Out)
+- [x] Dejar archivos, programas y cajones fuera, en el escritorio (Leave Out)
+- [ ] Arrastrar un icono suelto del escritorio a File Manager, a un disco o a la
+      papelera: solo cambia de sitio
 - [ ] Crear el icono de un cajón nuevo o cambiar su dibujo desde Windows
 - [ ] Formatear discos duros y tarjetas; International y Directory Cache
 - [ ] Panel propio para impresora, puerto serie, modo de pantalla, overscan,
@@ -96,7 +98,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Fuentes TrueType
 - [ ] Textos en español
 - [ ] Objetos OLE, red y ventana de MS-DOS
-- [ ] Reversi: letras del tablero cortadas y ventana más alta que la pantalla
+- [x] Reversi: letras del tablero cortadas y ventana fuera de la pantalla
 
 ## Velocidad y pruebas
 

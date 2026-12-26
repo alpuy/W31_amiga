@@ -9,6 +9,7 @@
  * time and attributes when copied.
  */
 #include "winfile.h"
+#include "apps.h"
 #include "trash.h"
 #include "sysif.h"
 extern struct sysif *k_sys(void);
@@ -724,6 +725,11 @@ void refresh_all(void)
             dir_read(e);
             dir_sel_restore(e, sel);
         }
+    }
+    {
+        HWND p = FindWindow("Progman", NULL);   /* the desktop's (leftout.c) */
+        if (p)
+            PostMessage(p, apps_msg(), 3, 0);
     }
     status_update();
 }
@@ -1667,6 +1673,14 @@ void file_command(LPDIRWIN d, WPARAM id)
         if (op_from)
             GlobalUnlock(op_from);
         amiga_icon_info(g_frame, g_hinst, full);
+        break;
+    }
+    case IDM_LEAVEOUT: {
+        LPCSTR p = op_from ? (LPCSTR)GlobalLock(op_from) : NULL;
+        if (p && *p)
+            leave_out(d, p);
+        if (op_from)
+            GlobalUnlock(op_from);
         break;
     }
     case IDM_ATTRIBS:

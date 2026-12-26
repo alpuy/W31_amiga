@@ -17,7 +17,7 @@ static LPCSTR last_name(LPCSTR p)
 
 int openwith_kind(LPCSTR path)
 {
-    BYTE b[4];
+    BYTE b[40];
     LPCSTR n = last_name(path), e = NULL;
     long h, r;
     for (; *n; n++)
@@ -27,12 +27,15 @@ int openwith_kind(LPCSTR path)
     h = k_sys()->open(path, 0);
     if (h == -1)
         return OW_NO;
-    r = k_sys()->read(h, b, 4);
+    r = k_sys()->read(h, b, sizeof b);
     k_sys()->close(h);
     if (r < 4)
         return OW_NO;
     if (b[0] == 0 && b[1] == 0 && b[2] == 3 && b[3] == 0xF3)
-        return OW_AMIGA;
+        /* Windows' are of the same format, "W68A" in them (kern2.c's
+           load_image) */
+        return r == sizeof b && b[36] == 'W' && b[37] == '6' && b[38] == '8' && b[39] == 'A' ? OW_WINDOWS
+                                                                                            : OW_AMIGA;
     return e && !lstrcmpi(e, ".EXE") ? OW_WINDOWS : OW_NO;
 }
 

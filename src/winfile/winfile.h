@@ -58,6 +58,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_VICONS          410         /* icons.c */
 #define IDM_ICONARRANGE     411
 #define IDM_ICONSAVE        412
+#define IDM_LEAVEOUT        120         /* Leave Out: on the desktop (dnd.c) */
 #define IDM_TRASH           119         /* the Trash Can (crt/trash.c) */
 #define IDM_UNDELETE        117         /* WfW: with an undelete library */
 #define IDM_DISKCOPY        201
@@ -564,6 +565,7 @@ HGLOBAL selected_text(LPDIRWIN d, BOOL tree);
 BOOL  next_name(LPCSTR FAR *p, LPSTR buf, int n);
 int   run_dialog(LPCSTR name, FARPROC proc);
 void  full_path(LPDIRWIN d, LPCSTR name, LPSTR out);
+void  leave_out(LPDIRWIN d, LPCSTR list);
 void  refresh_all(void);
 BOOL  disk_ready(int drive);
 void  disks_changed(DWORD mask);

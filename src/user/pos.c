@@ -967,10 +967,10 @@ static void icon_place(PWND w, POINT *pt)
     pr = (w->style & WS_CHILD) ? parent->rcClient : PW(hwndDesktop)->rcWindow;
     /* (hidden icons do not count: US24 on 3.1, a third icon made while
        the second was hidden took the second's place) */
-    for (s = parent->hwndChild; s; s = PW(s)->hwndNext)
-        if (s != HW(w) && (PW(s)->style & (WS_MINIMIZE | WS_VISIBLE)) == (WS_MINIMIZE | WS_VISIBLE))
-            n++;
-    {
+    /* the first cell with no icon on it: they can be moved, and those on
+       the desktop go and come (progman/leftout.c). It was the number of
+       icons there: two came to lie on one place */
+    for (;; n++) {
         /* (a parent narrower than one spacing, or a spacing of 0: one
            column, not a division by zero; USER audit, C10) */
         int cols = cx > 0 ? (pr.right - pr.left) / cx : 1;
@@ -978,6 +978,17 @@ static void icon_place(PWND w, POINT *pt)
             cols = 1;
         pt->x = (n % cols) * cx + (cx - sysmet[SM_CXICON]) / 2;
         pt->y = (pr.bottom - pr.top) - cy * (1 + n / cols);
+        if (pt->y < 0)
+            break;                      /* full */
+        for (s = parent->hwndChild; s; s = PW(s)->hwndNext) {
+            int dx = PW(s)->rcWindow.left - pr.left - pt->x, dy = PW(s)->rcWindow.top - pr.top - pt->y;
+            if (s != HW(w) && (PW(s)->style & (WS_MINIMIZE | WS_VISIBLE)) == (WS_MINIMIZE | WS_VISIBLE) &&
+                dx > -sysmet[SM_CXICON] && dx < sysmet[SM_CXICON] &&
+                dy > -sysmet[SM_CYICON] && dy < sysmet[SM_CYICON])
+                break;
+        }
+        if (!s)
+            break;
     }
     /* the icon's window starts a whole spacing above the bottom, on the
        desktop (US4: 408 on a 480-line screen, its title at 444) and in a

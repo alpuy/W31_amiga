@@ -176,7 +176,7 @@ static char cls_disk[] = "W31AmigaDisk";
 static struct { HWND h; HICON icon; char name[40]; } dk[26];
 static BOOL placing;
 
-static HWND file_manager(int drive)
+HWND file_manager(int drive)
 {
     char t[24];
     HWND w = FindWindow("WFS_Frame", NULL);

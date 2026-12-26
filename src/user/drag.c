@@ -142,6 +142,19 @@ static HWND query(HWND scope, HWND from, WORD flags, DRAGINFO __far *info, POINT
 {
     HWND w = WindowFromPoint(pt);
     HTASK task = GetWindowTask(from);
+    if ((w == hwndDesktop || !w) && scope == hwndDesktop && (flags & 0x8000)) {
+        /* the desktop itself: Program Manager's window for it, if there is
+           one (progman/leftout.c); its client area is at 0, 0 */
+        w = FindWindow("W31AmigaDesk", NULL);
+        if (w && valid_wnd(w)) {
+            info->hwndSink = (WORD)w;
+            info->x = pt.x;
+            info->y = pt.y;
+            if (send_message(w, WM_QUERYDROPOBJECT, 0, (LPARAM)info) && valid_wnd(w))
+                return w;
+        }
+        return 0;
+    }
     while (w && w != hwndDesktop) {
         PWND pw = valid_wnd(w);
         if (!pw)
