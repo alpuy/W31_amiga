@@ -134,6 +134,18 @@ static void a_log(const char *s)
     Write(f, s, len(s));
     Close(f);
 }
+static void lognum(const char *s, U32 v)
+{
+    char t[12], *p = t + 11;
+    if (!logging)
+        return;
+    *p = 0, *--p = '\n';
+    do
+        *--p = '0' + v % 10;
+    while ((v /= 10) != 0 && p > t);
+    a_log(s);
+    a_log(p);
+}
 
 /* ---- drives: C: this program's directory, D: SYS:, E: RAM:, A: DF0:,
    F: and on the other volumes mounted at the start ---- */
@@ -995,6 +1007,213 @@ static void *a_pool(U32 *size)
 static void *a_alloc(U32 n) { return AllocMem(n, 0x10001UL); }
 static void a_free(void *p, U32 n) { FreeMem(p, n); }
 
+/* ---- sound: audio.device, two channels (one left, one right), fed by a
+   process of its own so that it does not stop while Windows works. The
+   device and its channels are ours only while a sound plays: the Amiga's
+   programs find them free ---- */
+#define SBUF 8192L                      /* a buffer's bytes, one channel */
+static struct {
+    SYSSOUND s;
+    volatile long busy, quit, ended;    /* ended: for SE_SOUND */
+    volatile long state;                /* the player's answer: 1 plays, -1 cannot */
+    void *task;
+    long vol, k, rate;                  /* k frames of the sound make one of ours */
+    long at, loops;
+    U32 t0;
+    long heard;
+} snd = { { 0 }, 0, 0, 0, 0, 0, 64 };
+static U32 a_ticks(void);
+
+/* the next piece of the sound, signed 8 bits; its frames, 0 at the end */
+static long sfill(signed char *l, signed char *r)
+{
+    const U8 *d = snd.s.data;
+    long n = 0, ch = snd.s.chans, b = snd.s.bits / 8, k = snd.k, i, v, w;
+    while (n < SBUF && snd.loops >= 0) {
+        const U8 *p = d + snd.at * ch * b;
+        if (snd.at + k > snd.s.frames) {
+            if (snd.loops && !--snd.loops) {
+                snd.loops = -1;         /* (0: for ever) */
+                break;
+            }
+            snd.at = 0;
+            if (snd.s.frames < k)
+                break;
+            continue;
+        }
+        for (v = w = 0, i = 0; i < k; i++) {
+            if (b == 1) {
+                v += (long)*p++ - 128;
+                w += ch == 2 ? (long)*p++ - 128 : 0;
+            } else {                    /* the high byte */
+                v += (signed char)p[1], p += 2;
+                if (ch == 2)
+                    w += (signed char)p[1], p += 2;
+            }
+        }
+        snd.at += k;
+        l[n] = k == 1 ? v : k == 2 ? v >> 1 : v / k;
+        if (ch == 2)
+            r[n] = k == 1 ? w : k == 2 ? w >> 1 : w / k;
+        n++;
+    }
+    if (n & 1)                          /* words */
+        l[n] = 0, r[n] = 0, n++;
+    return n;
+}
+#define BeginIO(r) call((void *)L(r, 20), -30, 0, 0, 0, 0, 0, P(r), 0)
+/* a buffer's two requests waited for; 0: asked to stop before */
+static long sdone(void **r, void *port)
+{
+    long i;
+    for (i = 0; i < 2; i++) {
+        while (!CheckIO(r[i])) {
+            if (snd.quit)
+                return 0;
+            Wait(1UL << B(port, 15) | 1UL << 12);
+        }
+        WaitIO(r[i]);
+    }
+    return 1;
+}
+static void player(void)
+{
+    static const U8 pairs[4] = { 3, 5, 10, 12 };
+    void *port = CreateMsgPort(), *io[4], *open = 0;
+    long going[2] = { 0, 0 };
+    signed char *buf = AllocMem(SBUF * 4, 2);
+    U32 unit, clock = L(Exec, 568) * 5;         /* ex_EClockFrequency */
+    long i, n, b;
+    for (i = 0; i < 4; i++)
+        io[i] = port ? CreateIORequest(port, 68) : 0;
+    if (buf && io[0] && io[1] && io[2] && io[3]) {
+        B(io[0], 9) = 0;                /* (any program may have them instead) */
+        L(io[0], 34) = P(pairs), L(io[0], 38) = 4;
+        if (!OpenDevice("audio.device", 0, io[0]))
+            open = io[0];
+    }
+    if (open) {
+        unit = L(io[0], 24);
+        for (i = 3; i >= 0; i--) {
+            L(io[i], 20) = L(io[0], 20), W(io[i], 32) = W(io[0], 32);
+            L(io[i], 24) = i & 1 ? unit & 6 : unit & 9;         /* right 1, 2; left 0, 3 */
+        }
+        snd.t0 = a_ticks();
+        snd.state = 1;
+        for (b = 0;; b ^= 1) {
+            if (going[b]) {             /* the older buffer's end */
+                if (!sdone(io + b * 2, port))
+                    break;
+                going[b] = 0;
+                if (B(io[b * 2], 31))   /* another program took the channels */
+                    break;
+            }
+            if (snd.quit)
+                break;
+            n = sfill(buf + b * 2 * SBUF, buf + (b * 2 + 1) * SBUF);
+            if (!n)
+                break;
+            for (i = 0; i < 2; i++) {
+                void *r = io[b * 2 + i];
+                B(r, 8) = 5;            /* NT_MESSAGE: CheckIO's "not answered yet" */
+                W(r, 28) = 3;           /* CMD_WRITE */
+                B(r, 30) = 16;          /* ADIOF_PERVOL */
+                L(r, 34) = P(buf) + (b * 2 + (snd.s.chans == 2 ? i : 0)) * SBUF;
+                L(r, 38) = n;
+                W(r, 42) = clock / snd.rate, W(r, 44) = snd.vol, W(r, 46) = 1;
+                BeginIO(r);
+            }
+            going[b] = 1;
+        }
+        /* what still plays: to its end, or stopped */
+        for (b = 0; b < 2; b++)
+            if (going[b] && !sdone(io + b * 2, port))
+                for (i = 0; i < 2; i++) {
+                    if (!CheckIO(io[b * 2 + i]))
+                        AbortIO(io[b * 2 + i]);
+                    WaitIO(io[b * 2 + i]);
+                }
+        CloseDevice(open);
+    } else
+        snd.state = -1;
+    for (i = 0; i < 4; i++)
+        if (io[i])
+            DeleteIORequest(io[i]);
+    if (port)
+        DeleteMsgPort(port);
+    if (buf)
+        FreeMem(buf, SBUF * 4);
+    Forbid();                           /* until we are gone */
+    if (!snd.quit && snd.state > 0)
+        snd.ended = 1;
+    snd.busy = 0;
+    call(Exec, -324, 1UL << B(tport, 15), 0, 0, 0, 0, P(self), 0);      /* Signal: a_wait's */
+}
+static void sstop(void)
+{
+    if (snd.busy) {
+        snd.quit = 1;
+        call(Exec, -324, 1UL << 12, 0, 0, 0, 0, P(snd.task), 0);
+        while (snd.busy)
+            Delay(1);
+    }
+    snd.ended = 0;
+}
+static long a_sound(long op, const SYSSOUND *s, long arg)
+{
+    U32 t[10], k = 0;
+    switch (op) {
+    case SO_CAPS:
+        return 1;
+    case SO_PLAY:
+        sstop();
+        if (s->frames <= 0 || s->rate < 1000 || s->rate > 100000L)
+            return 1;
+        snd.s = *s;
+        snd.heard = 0;
+        snd.quit = snd.state = snd.at = 0, snd.loops = s->loops;
+        for (snd.k = 1; s->rate / snd.k > 28000; snd.k++)       /* what Paula's DMA can fetch */
+            ;
+        snd.rate = s->rate / snd.k;
+        t[k++] = 0x800003EBUL, t[k++] = P(player);      /* NP_Entry */
+        t[k++] = 0x800003F3UL, t[k++] = 6000;           /* NP_StackSize */
+        t[k++] = 0x800003F5UL, t[k++] = 5;              /* NP_Priority */
+        t[k++] = 0x800003F4UL, t[k++] = P("Windows sound");
+        t[k] = 0;
+        snd.busy = 1;
+        snd.task = (void *)CreateNewProc(t);
+        if (!snd.task) {
+            snd.busy = 0;
+            return 1;
+        }
+        while (!snd.state)
+            Delay(1);
+        if (snd.state < 0)
+            a_log("sound: no channels\n");
+        else
+            lognum("sound: frames ", s->frames);
+        return snd.state < 0;
+    case SO_STOP:
+        sstop();
+        return 0;
+    case SO_POS:
+        {
+            long ms = a_ticks() - snd.t0, n;
+            if (!snd.busy)
+                return snd.s.frames;
+            /* (32 bits: seconds and the rest apart) */
+            n = ms / 1000 * snd.s.rate + ms % 1000 * snd.s.rate / 1000;
+            return snd.s.loops == 1 && n > snd.s.frames ? snd.s.frames : n;
+        }
+    case SO_BUSY:
+        return snd.busy;
+    case SO_VOLUME:
+        snd.vol = arg < 0 ? 0 : arg > 64 ? 64 : arg;
+        return 0;
+    }
+    return 0;
+}
+
 /* ---- time ---- */
 static U32 a_ticks(void)
 {
@@ -1014,6 +1233,8 @@ static void a_wait(long ms)
     W(treq, 28) = 9;                    /* TR_ADDREQUEST */
     L(treq, 32) = ms / 1000, L(treq, 36) = (ms % 1000) * 1000;
     SetSignal(0, ts);
+    if (snd.ended)
+        return;
     SendIO(treq);
     Wait(ws | ts);
     if (!CheckIO(treq))
@@ -1205,6 +1426,16 @@ static long a_input(SYSEVENT *e)
     if (a_ticks() - looked > 700) {
         looked = a_ticks();
         volumes_poll();
+    }
+    if (snd.busy && snd.heard < 3) {    /* DEBUG: is Paula fetching? */
+        snd.heard++;
+        lognum("sound: audio DMA ", *(volatile U16 *)0xDFF002UL & 15);
+    }
+    if (snd.ended) {
+        snd.ended = 0;
+        lognum("sound: over, ms ", a_ticks() - snd.t0);
+        e->type = SE_SOUND, e->a = e->b = e->c = 0;
+        return 1;
     }
     if (changed) {
         e->type = SE_DISK, e->a = changed, e->b = e->c = 0;
@@ -1572,7 +1803,7 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
-    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr };
+    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound };
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { kernel_main(&S, 0); }
 
@@ -1612,6 +1843,8 @@ U32 ami_init(void)
 void ami_close(void)
 {
     int i;
+    if (Dos)
+        sstop();
     dclose();
     if (prefsset)
         call(Int, -324, 232, 0, 0, 0, P(prefs0), 0, 0);

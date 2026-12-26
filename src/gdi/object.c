@@ -543,6 +543,9 @@ static void driver_stock_fonts(void)
         mem_set(&lf, 0, sizeof lf);
         if (p) {
             mem_copy(&lf, p, 18);
+            /* (the port: the resource's numbers have their low byte first) */
+            for (k = 0; k < 5; k++)
+                ((int *)&lf)[k] = (int)((WORD)((WORD *)&lf)[k] << 8 | ((WORD *)&lf)[k] >> 8);
             p += 18;
             for (k = 0; *p && k < LF_FACESIZE - 1; k++)
                 lf.lfFaceName[k] = *p++;

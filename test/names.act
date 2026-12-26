@@ -45,6 +45,6 @@ sleep 9
 cap "Dos documentos a la vez"
 aim 400 203; c; sleep .5; xdotool keydown ctrl; aim 400 221; c; xdotool keyup ctrl; sleep .5
 drag 0 19; k Return; sleep 4; snap; sleep 9
-cap "Tambien sobre un icono de Program Manager"
+cap "Dos cartas a la papelera, y Visor sobre su icono de Program Manager"
 k ctrl+Escape; sleep 3; k Tab Tab Tab Tab Tab; sleep .5; k space; sleep 5; k ctrl+Escape; sleep 2; k p; k Return; sleep 3; k shift+F4; sleep 3; k F10; k Right Right; k Return; sleep .5; k a; sleep 3
-aim 372 224; drag 86 128; k Return; sleep 4; snap; sleep 5
+aim 372 224; drag 86 128; k Return; sleep 3; snap; aim 372 208; drag 86 211; k Return; sleep 4; snap; sleep 5

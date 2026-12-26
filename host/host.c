@@ -143,9 +143,11 @@ static void h_wait(long ms)
     step();
     if (qh == qt) skipped += ms;
 }
+static long hs_on, h_sound(long op, const SYSSOUND *s, long a);
 static long h_input(SYSEVENT *e)
 {
     step();
+    if (hs_on && !h_sound(SO_BUSY, 0, 0)) { hs_on = 0, e->type = SE_SOUND, h_log("(sound over)\n"); return 1; }
     if (qh == qt) return 0;
     *e = q[qh];
     qh = (qh + 1) & 63;
@@ -362,9 +364,22 @@ static long h_icon(long set, const char *p, SYSICON *i)
 static long h_setting(long w, long a, long b) { return 0; }
 static long h_likeness(const char *a, const char *b) { h_log("likeness "), h_log(a), h_log(" > "), h_log(b), h_log("\n"); return 0; }
 static long h_setattr(const char *p, long a) { return 0; }
+/* a sound: only its time passes */
+static SYSSOUND hs;
+static unsigned long hs0;
+static long h_soundpos(void) { return (long)((h_ticks() - hs0) / 10 * hs.rate / 100); }
+static long h_sound(long op, const SYSSOUND *s, long a)
+{
+    if (op == SO_CAPS) return 1;
+    if (op == SO_PLAY) { hs = *s, hs0 = h_ticks(), hs_on = 1; k_logx("(sound: rate ", s->rate); k_logx(" frames ", s->frames); k_logx(" bits ", s->bits); k_logx(" chans ", s->chans); return 0; }
+    if (op == SO_STOP) { if (hs_on) h_log("(sound stopped)\n"); hs_on = 0; }
+    if (op == SO_POS) return hs_on ? h_soundpos() : hs.frames;
+    if (op == SO_BUSY) return hs_on && (!hs.loops || h_soundpos() < hs.frames * hs.loops);
+    return 0;
+}
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

@@ -11,6 +11,7 @@
 #define SE_QUIT   3
 #define SE_REDRAW 4
 #define SE_DISK   5     /* a: the drives that changed, 1 << drive */
+#define SE_SOUND  6     /* the sound has ended by itself */
 
 typedef struct { long type, a, b, c; } SYSEVENT;
 
@@ -71,6 +72,19 @@ typedef struct {
 #define ST_MOUSE 1      /* a: 1 fast 2 slower 4 slowest, b: accelerated */
 #define ST_TIME  2      /* a: seconds since 1978, b: 0 */
 
+/* sound(): one sound at a time, from memory that stays until it ends */
+#define SO_CAPS   0     /* 1: there is sound */
+#define SO_PLAY   1     /* 0 done; the channels may be another program's: 1 */
+#define SO_STOP   2
+#define SO_POS    3     /* the frames played */
+#define SO_BUSY   4     /* 1: still playing */
+#define SO_VOLUME 5     /* arg 0-64 */
+typedef struct {
+    const unsigned char *data;          /* PCM as in a WAV file: 8 bits unsigned, 16 signed, low byte first */
+    long frames, rate, chans, bits;
+    long loops;                         /* times played, 0: until stopped */
+} SYSSOUND;
+
 struct sysif {
     void *(*mem_pool)(unsigned long *size);         /* the one big pool */
     void *(*mem_alloc)(unsigned long size);         /* small, permanent or freed */
@@ -114,6 +128,7 @@ struct sysif {
     /* a copy gets its original's date, comment and protection; 0 done */
     long (*likeness)(const char *from, const char *to);
     long (*setattr)(const char *path, long attr);   /* DOS's bits 1 and 20h; 0 done */
+    long (*sound)(long op, const SYSSOUND *s, long arg);
 };
 extern struct sysif *sys;
 #endif

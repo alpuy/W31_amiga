@@ -9,6 +9,7 @@
  * time and attributes when copied.
  */
 #include "winfile.h"
+#include "trash.h"
 #include "sysif.h"
 extern struct sysif *k_sys(void);
 
@@ -305,6 +306,8 @@ static int confirm_replace(LPCSTR to, LPCSTR from)
    its texts UNVERIFIED): "Delete File:", the path with "?" */
 static LPCSTR del_path;
 static BOOL del_dir;
+static BOOL del_trash;                  /* it goes to the Trashcan */
+static BOOL op_forever;                 /* Shift+Del: it does not */
 
 BOOL CALLBACK _export DelConfDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -319,6 +322,12 @@ BOOL CALLBACK _export DelConfDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             /* the longer label pushes the path right (obs WF10) */
             MoveWindow(GetDlgItem(h, 103), 44, 29, 96, 16, FALSE);
             MoveWindow(GetDlgItem(h, 102), 140, 29, 280, 16, FALSE);
+        }
+        if (del_trash) {
+            SetWindowText(h, "Move to Trash Can");
+            SetDlgItemText(h, 104, "It can be restored from the Trash Can, in the File menu.");
+        } else {
+            SetDlgItemText(h, 104, "It will be deleted for good.");
         }
         s_cpy(t, del_path, sizeof t);
         s_cat(t, "?", sizeof t);
@@ -752,6 +761,27 @@ static LPCSTR base_name(LPCSTR path)
    always goes into it as its own name, the destination made if need be
    (obs WF22, WF23: C:\WFTEST copied to D:\WF is D:\WF\WFTEST, BETA to
    a new C:\NEWB is C:\NEWB\BETA); never into itself (WF23) */
+/* Program Manager is told where a file or directory has gone, so that its
+   items go on working: the old path, as it is and in DOS names, and the new
+   one in DOS names (its message "W31AmigaMoved", group.c) */
+static char mv_real[PATHLEN], mv_dos[PATHLEN];
+static void moving(LPCSTR from)
+{
+    s_cpy(mv_real, from, sizeof mv_real);
+    alias_path(from, mv_dos);
+}
+static void moved(LPCSTR to)
+{
+    char now[PATHLEN];
+    LPCSTR p[3];
+    HWND w = FindWindow("Progman", NULL);
+    if (!w)
+        return;
+    alias_path(to, now);
+    p[0] = mv_real, p[1] = mv_dos, p[2] = now;
+    SendMessage(w, RegisterWindowMessage("W31AmigaMoved"), 0, (LPARAM)(LPVOID)p);
+}
+
 /* An Amiga file's or drawer's icon ("Visor.info" is "Visor"'s), which the
    lists hide, goes where it goes, as on Workbench: renamed, copied, moved
    (to: its new path) or deleted. Not one that is itself in the list */
@@ -771,16 +801,24 @@ static void with_icon(LPDIRWIN d, LPCSTR list, LPCSTR path, LPCSTR to, int kind)
         if (!lstrcmpi(a, b))
             return;
     }
-    if (kind == IDM_DELETE) {
+    if (kind == IDM_DELETE && !to) {
         fs_unlink(a);
         return;
     }
     s_cpy(b, to, sizeof b);
     s_cat(b, ".info", sizeof b);
-    if (kind == IDM_RENAME)
+    if (kind == IDM_DELETE) {
         fs_rename(a, b);
-    else if (lstrcmpi(a, b) && copy_file(a, b) && kind == IDM_MOVE)
+        return;
+    }
+    moving(a);
+    if (kind == IDM_RENAME) {
+        if (fs_rename(a, b) == 0)
+            moved(b);
+    } else if (lstrcmpi(a, b) && copy_file(a, b) && kind == IDM_MOVE) {
         fs_unlink(a);
+        moved(b);
+    }
 }
 
 static void do_copy(LPDIRWIN d, LPCSTR fromlist, LPCSTR dest, int kind)
@@ -801,7 +839,9 @@ static void do_copy(LPDIRWIN d, LPCSTR fromlist, LPCSTR dest, int kind)
         if (kind == IDM_RENAME) {
             if (is_dir(src) && net_notify(src, 3) != 0)
                 continue;
+            moving(src);
             if (fs_rename(src, target) == 0) {
+                moved(target);
                 with_icon(d, fromlist, src, target, kind);
                 /* the new name takes the old one's place in the selection
                    (when the old one was in this window's directory) */
@@ -847,8 +887,12 @@ static void do_copy(LPDIRWIN d, LPCSTR fromlist, LPCSTR dest, int kind)
         }
         s_cpy(name, cp_to, sizeof name);
         cp_kept = FALSE;
-        if (copy_one(kind == IDM_MOVE) && !cp_kept)
+        moving(src);
+        if (copy_one(kind == IDM_MOVE) && !cp_kept) {
+            if (kind == IDM_MOVE && fs_getattr(src) < 0)
+                moved(name);
             with_icon(d, fromlist, src, name, kind);
+        }
     }
     SetCursor(oc);
     if (kind == IDM_MOVE)
@@ -863,16 +907,19 @@ static void do_delete(LPDIRWIN d, LPCSTR list)
 {
     char name[PATHLEN], path[PATHLEN];
     LPCSTR p = list;
+    char gone[PATHLEN];
     int count = 0, caret = (int)SendMessage(d->dirlb, LB_GETCARETINDEX, 0, 0);
+    BOOL trash;
     while (next_name(&p, name, sizeof name))
         count++;
     rep_all = FALSE;
     rep_many = count > 1;
     p = list;
     while (next_name(&p, name, sizeof name)) {
-        /* a directory has more inside: Yes to All (obs WF10) */
+        /* a directory has more inside: Yes to All (obs WF10). To the
+           Trashcan it goes as one */
         full_path(d, name, path);
-        if (is_dir(path))
+        if (is_dir(path) && (op_forever || !trash_for(path, gone)))
             rep_many = TRUE;
     }
     p = list;
@@ -882,11 +929,33 @@ static void do_delete(LPDIRWIN d, LPCSTR list)
         full_path(d, name, path);
         dir = is_dir(path);
         progress(path);
+        trash = del_trash = !op_forever && trash_for(path, gone);
         r = confirm_delete(path, dir);
+        del_trash = FALSE;
         if (r == IDCANCEL)
             break;
         if (r != IDYES)
             continue;
+        if (trash && fs_getattr(path) >= 0 && (dir || !(fs_getattr(path) & ATTR_READONLY))) {
+            if (dir) {
+                r = net_notify(path, 2);
+                if (r < 0)
+                    break;
+                if (r)
+                    continue;
+            }
+            if (trash_put(path, gone) == 0) {
+                with_icon(d, list, path, gone, IDM_DELETE);
+            } else {
+                char t[PATHLEN + 80];
+                HWND o = box_owner();
+                wsprintf(t, "%s cannot be moved to the Trash Can. The disk may be full or write-protected.", (LPSTR)path);
+                MessageBox(o, t, "Error Deleting File", MB_OK | MB_ICONSTOP);
+                box_done(o);
+                break;
+            }
+            continue;
+        }
         if (dir) {
             r = net_notify(path, 2);
             if (r != 0) {
@@ -1576,6 +1645,7 @@ void file_command(LPDIRWIN d, WPARAM id)
         run_dialog("DLG_MOVE", (FARPROC)SuperDlgProc);
         break;
     case IDM_DELETE:
+        op_forever = GetKeyState(VK_SHIFT) < 0;
         run_dialog("DLG_DELETE", (FARPROC)SuperDlgProc);
         break;
     case IDM_PRINT:

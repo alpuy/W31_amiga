@@ -27,11 +27,14 @@ UINT g_helpmsg;
 
 /* the applets that do something on the Amiga: Fonts, Ports, Printers and
    Network have nothing behind them */
-#define NAPPLETS 6
-static const int which[NAPPLETS] = { AP_COLOR, AP_MOUSE, AP_DESKTOP, AP_KEYBOARD, AP_INTL, AP_DATETIME };
+#define NAPPLETS 7
+#define AP_SOUND 10                     /* cplsound.c */
+void sound_applet(HWND parent);
+void sound_inquire(LPNEWCPLINFO p);
+static const int which[NAPPLETS] = { AP_COLOR, AP_MOUSE, AP_DESKTOP, AP_KEYBOARD, AP_INTL, AP_DATETIME, AP_SOUND };
 static int applets = NAPPLETS;
 static const int name_ids[NAPPLETS] = {
-    IDS_NAME_COLOR, IDS_NAME_MOUSE, IDS_NAME_DESKTOP, IDS_NAME_KEYBOARD, IDS_NAME_INTL, IDS_NAME_DATETIME
+    IDS_NAME_COLOR, IDS_NAME_MOUSE, IDS_NAME_DESKTOP, IDS_NAME_KEYBOARD, IDS_NAME_INTL, IDS_NAME_DATETIME, 3201
 };
 
 int cpl_dialog(HWND parent, int id, DLGPROC proc)
@@ -66,6 +69,9 @@ static void run(HWND parent, int applet)
     case AP_INTL:
         intl_applet(parent);
         break;
+    case AP_SOUND:
+        sound_applet(parent);
+        break;
     case AP_DATETIME:
         datetime_applet(parent);
         break;
@@ -86,6 +92,10 @@ LONG FAR PASCAL __loadds CPlApplet(HWND hwnd, UINT msg, LPARAM l1, LPARAM l2)
         LPCPLINFO p = (LPCPLINFO)l2;
         if (i < 0 || i >= applets)
             return 1;
+        if (which[i] == AP_SOUND) {
+            p->idIcon = 100, p->idName = 3201, p->idInfo = 3202, p->lData = 0;
+            return 0;
+        }
         p->idIcon = IDI_APPLET + which[i];
         p->idName = name_ids[i];
         p->idInfo = IDS_INFO_COLOR + name_ids[i] - IDS_NAME_COLOR;
@@ -98,7 +108,10 @@ LONG FAR PASCAL __loadds CPlApplet(HWND hwnd, UINT msg, LPARAM l1, LPARAM l2)
         if (i < 0 || i >= applets)
             return 1;
         k = name_ids[i] - IDS_NAME_COLOR;
-        if (which[i] != AP_MOUSE || !mouse_inquire(hwnd, p)) {
+        if (which[i] == AP_SOUND) {
+            k = 5121 - HC_COLOR;
+            sound_inquire(p);
+        } else if (which[i] != AP_MOUSE || !mouse_inquire(hwnd, p)) {
             p->hIcon = LoadIcon(g_hinst, MAKEINTRESOURCE(IDI_APPLET + which[i]));
             LoadString(g_hinst, name_ids[i], p->szName, sizeof p->szName);
             LoadString(g_hinst, IDS_INFO_COLOR + k, p->szInfo, sizeof p->szInfo);

@@ -643,6 +643,11 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     if (msg == WM_CLOSE)
         dbg("FrameWndProc WM_CLOSE", 0);
 #endif
+    if (msg >= 0xC000 && lp && msg == RegisterWindowMessage("W31AmigaMoved")) {
+        LPCSTR FAR *p = (LPCSTR FAR *)lp;       /* File Manager's (fileops.c) */
+        group_path_moved(p[0], p[1], p[2]);
+        return 0;
+    }
 #ifndef W16_WIN2
     if (msg >= 0xC000 && msg == wm_created) {
         group_new_window((HWND)wp);

@@ -73,6 +73,25 @@ PROGRAMAS Y JUEGOS DE AMIGA
   Un juego que necesite toda la memoria Chip, o que no funcione en un
   A1200, tampoco funcionara desde aqui.
 
+PAPELERA
+  Lo que borras de un disco duro va a su cajon "Trashcan", el mismo del
+  Workbench. File > Trash Can (Undelete) en File Manager, o el icono
+  Trash Can del grupo Amiga: Restore lo devuelve a su sitio, Delete borra
+  lo elegido y Empty vacia la papelera. Puedes arrastrar archivos a ese
+  icono.
+  Se borra DEFINITIVAMENTE, y el aviso lo dice, lo de los disquetes, lo de
+  RAM:, lo que ya esta en la papelera y todo con Mayusculas + Supr.
+  Si actualizas una version anterior, el icono Trash Can aparece al usar
+  File > Find Amiga Programs.
+
+SONIDO
+  Windows suena al arrancar, al salir y en los avisos. Se cambia o se
+  apaga en Control Panel > Sound. Sound Recorder abre, mezcla, modifica y
+  guarda archivos .WAV (no graba). Volumen, de 0 a 64, en SYSTEM.INI:
+      [Amiga]
+      SoundVolume=40
+  Windows solo ocupa los canales de audio mientras suena algo.
+
 DISCOS E ICONOS DE AMIGA (File Manager)
   Al meter o cambiar un disquete, su ventana se actualiza sola.
   Disk > Format Disk       formatea un disquete de 880 KB: FFS u OFS.
@@ -83,26 +102,30 @@ DISCOS E ICONOS DE AMIGA (File Manager)
   Disk > Label Disk        cambia el nombre.
   El icono (.info) de un archivo va con el al copiarlo, moverlo,
   renombrarlo o borrarlo.
+  Si mueves o renombras un programa en File Manager, su icono de Program
+  Manager lo sigue. Si lo moviste de otra forma, al abrirlo se busca en
+  los discos.
   File > Amiga Icon Information (tambien en Program Manager): tooltypes,
   pila, herramienta y comentario de un icono.
   Formatear y copiar BORRAN el disco de destino.
 
 PANEL DE CONTROL (grupo Main)
-  Color, Mouse, Desktop, Keyboard, International y Date/Time (cambia el
-  reloj del Amiga). El teclado y el raton del Amiga vuelven a como
+  Color, Mouse, Desktop, Keyboard, International, Sound y Date/Time
+  (cambia el reloj del Amiga). El teclado y el raton del Amiga vuelven a como
   estaban al salir de Windows.
 
 PROGRAMAS INCLUIDOS (compilados para 68020)
   Program Manager, File Manager, Notepad, Write, Paintbrush, Calculator,
   Clock, Calendar, Cardfile, Character Map, Task Manager, System Editor,
-  Klondike (solitario), Reversi, Control Panel y About.
+  Klondike (solitario), Reversi, Sound Recorder, Control Panel y
+  About.
   Notepad abre los textos de Amiga y los guarda como estaban.
   Los archivos .TXT .BMP .WRI .CRD y .CAL usan el formato del PC.
 
 LIMITES
   - NO ejecuta programas .EXE de Windows: son codigo x86. Solo los
     recompilados para este port y los programas nativos de Amiga.
-  - Faltan: ayuda (WinHelp), impresion, sonido, fuentes
+  - Faltan: ayuda (WinHelp), impresion, grabar sonido, MIDI, fuentes
     TrueType, objetos OLE, red y ventana de MS-DOS.
   - Los textos estan en ingles.
   - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.

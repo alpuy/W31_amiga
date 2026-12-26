@@ -49,33 +49,75 @@ static HWND new_group_of(char kind, int n)
     return create_group_named(t, f);
 }
 
-void amiga_programs(HWND frame)
+/* the list of programs, read. mem_free it */
+static LPSTR read_list(void)
 {
     OFSTRUCT of;
-    HFILE f;
     LONG size, n = 0;
-    LPSTR text = NULL, p;
+    LPSTR text = NULL;
+    HFILE f = OpenFile("C:\\TEMP\\AMIGA$", &of, OF_READ);
+    if (f == HFILE_ERROR)
+        return NULL;
+    size = _llseek(f, 0, 2);
+    _llseek(f, 0, 0);
+    text = mem_alloc(size + 1);
+    while (text && n < size) {
+        int r = _lread(f, text + n, size - n > 16384 ? 16384 : (WORD)(size - n));
+        if (r <= 0)
+            break;
+        n += r;
+    }
+    _lclose(f);
+    if (text)
+        text[n] = 0;
+    return text;
+}
+
+static LPCSTR last_name(LPCSTR p)
+{
+    LPCSTR b = p;
+    for (; *p; p++)
+        if (*p == '\\' || *p == ':')
+            b = p + 1;
+    return b;
+}
+
+/* an Amiga program that is no longer at path: one of the same name
+   elsewhere on the disks. @return whether there is, now its path */
+BOOL amiga_find(LPCSTR path, LPSTR now, int size)
+{
+    HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
+    LPSTR text = read_list(), p = text;
+    BOOL ok = FALSE;
+    while (p && *p && !ok) {
+        LPSTR s = NULL, e = p;
+        for (; *e && *e != '\r' && *e != '\n'; e++)
+            if (*e == '\t')
+                s = e + 1;
+        while (*e == '\r' || *e == '\n')
+            *e++ = 0;
+        if (s && !lstrcmpi(last_name(s), last_name(path))) {
+            s_cpy(now, s, size);
+            ok = TRUE;
+        }
+        p = e;
+    }
+    mem_free(text);
+    SetCursor(old);
+    return ok;
+}
+
+void amiga_programs(HWND frame)
+{
+    LPSTR text, p;
     LPSTR FAR *line = NULL;
     int lines = 0, i, j, k;
     HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
     HWND g;
     char t[32];
     (void)frame;
-    f = OpenFile("C:\\TEMP\\AMIGA$", &of, OF_READ);
-    if (f != HFILE_ERROR) {
-        size = _llseek(f, 0, 2);
-        _llseek(f, 0, 0);
-        text = mem_alloc(size + 1);
-        while (text && n < size) {
-            int r = _lread(f, text + n, size - n > 16384 ? 16384 : (WORD)(size - n));
-            if (r <= 0)
-                break;
-            n += r;
-        }
-        _lclose(f);
-    }
+    text = read_list();
     if (text) {
-        text[n] = 0;
         for (p = text; *p; p++)
             lines += *p == '\n';
         line = (LPSTR FAR *)mem_alloc((lines + 1UL) * sizeof(LPSTR));
@@ -119,7 +161,8 @@ void amiga_programs(HWND frame)
             add(g, "Amiga Shell", "AMISHELL.EXE", "PROGMAN.EXE", 1);
             add(g, "Boot Setup", "C:\\ARRANQUE", "PROGMAN.EXE", 10);
             add(g, "Restart Amiga", "RESTART.EXE", "PROGMAN.EXE", 38);
-            in = 3;
+            add(g, "Trash Can", "TRASH.EXE", "C:\\WINDOWS\\TRASHCAN.INF", 0);
+            in = 4;
         }
         for (i = 0; line && i < lines; i++) {
             LPSTR path = line[i] + 2;

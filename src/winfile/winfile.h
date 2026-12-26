@@ -55,6 +55,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_EXIT            115
 #define IDM_SELECT          116
 #define IDM_AMIGAICON       118         /* Amiga Icon Information (crt/iconinfo.c) */
+#define IDM_TRASH           119         /* the Trash Can (crt/trash.c) */
 #define IDM_UNDELETE        117         /* WfW: with an undelete library */
 #define IDM_DISKCOPY        201
 #define IDM_LABEL           202

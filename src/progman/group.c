@@ -58,6 +58,7 @@
 #include "progman.h"
 #include "sysif.h"
 #include "openwith.h"
+#include "trash.h"
 extern struct sysif *k_sys(void);
 
 #define CX_SPACING      75              /* observed item grid */
@@ -2824,6 +2825,48 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
     return TRUE;
 }
 
+static BOOL is_trash(item FAR *t);
+static void fm_refresh(void);
+/* files dropped on the Trash Can: there, with their icons */
+static void drop_in_trash(HDROP h, UINT n)
+{
+    char p[260], to[260], t[340];
+    UINT i;
+    if (n == 1) {
+        DragQueryFile(h, 0, p, sizeof p);
+        wsprintf(t, "Move %s to the Trash Can?", (LPSTR)p);
+    } else {
+        wsprintf(t, "Move %d files to the Trash Can?", n);
+    }
+    if (MessageBox(g_frame, t, "Trash Can", MB_YESNO | MB_ICONQUESTION) != IDYES)
+        return;
+    for (i = 0; i < n; i++) {
+        SYSFIND f;
+        DragQueryFile(h, i, p, sizeof p);
+        if (!k_sys()->stat(p, &f))      /* (it went with its file) */
+            continue;
+        if ((f.attr & 1) || !trash_for(p, to) || trash_put(p, to)) {
+            wsprintf(t, "%s cannot go to the Trash Can: it is protected, or its disk has none.", (LPSTR)p);
+            MessageBox(g_frame, t, "Trash Can", MB_OK | MB_ICONEXCLAMATION);
+            break;
+        }
+        /* its icon: beside it, by the disk's name */
+        {
+            int k = s_len(p);
+            while (k > 0 && p[k - 1] != '\\')
+                k--;
+            if (k + s_len(f.real) + 6 < (int)sizeof p && s_len(to) + 6 < (int)sizeof to) {
+                lstrcpy(p + k, f.real);
+                lstrcat(p, ".info");
+                lstrcat(to, ".info");
+                if (k_sys()->stat(p, &f))
+                    k_sys()->rename(p, to);
+            }
+        }
+    }
+    fm_refresh();
+}
+
 /* Documents dropped on the icon of a program are opened with it (an Amiga
    program or one of Windows'); a program dropped there becomes an item, as
    anywhere else. FALSE: not such a drop */
@@ -2834,6 +2877,10 @@ static BOOL drop_on_item(HWND hwnd, group FAR *g, HDROP h, UINT n, POINT pt)
     LPSTR list, o;
     UINT i, k = 1;
     int kind = OW_NO;
+    if (t && is_trash(t)) {
+        drop_in_trash(h, n);
+        return TRUE;
+    }
     if (!t || !item_props(t, &ip))
         return FALSE;
     if (ip.cmd[0]) {                    /* its command's first word */
@@ -3190,6 +3237,127 @@ static BOOL item_there(item FAR *t)
  * @param t the item (it may be gone afterwards)
  * @return FALSE: not started
  */
+/* ---- programs that have gone elsewhere ---- */
+
+/* a path at a string's start (after a quote), itself or a directory of it,
+   becomes now. TRUE: it did */
+static BOOL swap_path(LPSTR FAR *s, LPCSTR old, LPCSTR now)
+{
+    LPSTR p = *s, n;
+    int q, k = s_len(old);
+    char c;
+    if (!p || !k)
+        return FALSE;
+    q = p[0] == '"';
+    if (s_len(p) < q + k)
+        return FALSE;
+    c = p[q + k];
+    if (c && c != '\\' && c != ' ' && c != '"')
+        return FALSE;
+    p[q + k] = 0;
+    k = lstrcmpi(p + q, old);
+    p[q + s_len(old)] = c;
+    if (k || !(n = mem_alloc(s_len(p) + s_len(now) + 1)))
+        return FALSE;
+    lstrcpy(n, q ? "\"" : "");
+    lstrcat(n, now);
+    lstrcat(n, p + q + s_len(old));
+    mem_free(p);
+    *s = n;
+    return TRUE;
+}
+
+static BOOL item_moved(item FAR *t, LPCSTR old, LPCSTR now)
+{
+    WORD n;
+    BOOL did = FALSE;
+    if (find_tag(t, TAG_PATH, &n)) {    /* with a working directory */
+        itemprops ip;
+        if (item_props(t, &ip)) {
+            did = swap_path(&ip.cmd, old, now);
+            if (did) {                  /* started in its own directory: there too */
+                int k = s_len(old), m = s_len(now);
+                while (k > 0 && old[k - 1] != '\\')
+                    k--;
+                while (m > 0 && now[m - 1] != '\\')
+                    m--;
+                if (k > 3 && m && s_len(ip.dir) == k - 1) {
+                    LPSTR a = mem_alloc(k), b = mem_alloc(m + 1);
+                    if (a && b) {
+                        s_cpy(a, old, k);
+                        s_cpy(b, now, m > 3 ? m : m + 1);
+                        swap_path(&ip.dir, a, b);
+                    }
+                    mem_free(a);
+                    mem_free(b);
+                }
+            }
+            if (swap_path(&ip.dir, old, now))
+                did = TRUE;
+            if (did)
+                did = set_fields(t, ip.desc, ip.cmd, ip.dir, ip.hotkey, ip.minimized);
+            itemprops_free(&ip);
+        }
+    } else {
+        did = swap_path(&t->cmd, old, now);
+    }
+    if (swap_path(&t->iconpath, old, now))
+        did = TRUE;
+    return did;
+}
+
+/** @brief A file or directory was renamed or moved (File Manager says so).
+ *  @param real its old path @param dos the same in DOS names
+ *  @param now the new one, in DOS names */
+void group_path_moved(LPCSTR real, LPCSTR dos, LPCSTR now)
+{
+    group FAR *g;
+    WORD i;
+    for (g = first; g; g = g->next) {
+        BOOL did = FALSE;
+        for (i = 0; i < g->nz; i++)
+            if (item_moved(g->z[i], dos, now) || item_moved(g->z[i], real, now))
+                did = TRUE;
+        if (did)
+            write_group(g);
+    }
+}
+
+/* an Amiga program that is not where the item says: looked for on the
+   disks. FALSE: the item is not to be started */
+static BOOL find_again(item FAR *t)
+{
+    LPSTR file = first_word(t->cmd);
+    char now[144];
+    LPSTR q;
+    SYSFIND f;
+    group FAR *g;
+    int n = file ? s_len(file) : 0;
+    BOOL go = TRUE;
+    if (n > 4 && file[1] == ':' && !lstrcmpi(file + n - 4, ".INF") && !k_sys()->stat(file, &f) &&
+        amiga_find(file, now, sizeof now) && (q = mem_alloc(s_len(t->name) + 340)) != NULL) {
+        wsprintf(q, "\"%s\" is no longer in its place.\n\nThere is a program with that name here:\n%s\n\n"
+                    "Do you want to start it and correct the icon?", t->name, (LPSTR)now);
+        go = MessageBox(g_frame, q, "Program Manager", MB_YESNO | MB_ICONQUESTION) == IDYES;
+        mem_free(q);
+        if (go && item_there(t) && item_moved(t, file, now))
+            for (g = first; g; g = g->next)
+                if (zindex(g, t) >= 0)
+                    write_group(g);
+    }
+    mem_free(file);
+    return go;
+}
+
+/* the Trash Can's item */
+static BOOL is_trash(item FAR *t) { return !lstrcmpi(t->cmd, "TRASH.EXE"); }
+static void fm_refresh(void)
+{
+    HWND w = FindWindow("WFS_Frame", NULL);
+    if (w)
+        PostMessage(w, WM_COMMAND, 1003, 0);    /* its Window Refresh */
+}
+
 static item FAR *starting;               /* start_item's, in ShellExecute */
 
 static BOOL start_item(item FAR *t)
@@ -3197,7 +3365,12 @@ static BOOL start_item(item FAR *t)
     item FAR *before = starting;
     itemprops ip;
     BOOL ok;
-    if (!item_props(t, &ip))
+    if (is_trash(t)) {
+        if (trash_box(g_frame, g_hinst))
+            fm_refresh();
+        return TRUE;
+    }
+    if (!find_again(t) || !item_there(t) || !item_props(t, &ip))
         return FALSE;
     starting = t;
     ok = pm_exec(g_frame, ip.cmd, ip.dir, ip.minimized, FALSE);

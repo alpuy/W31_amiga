@@ -15,6 +15,7 @@
  * directory's file count and bytes.
  */
 #include "winfile.h"
+#include "trash.h"
 
 HINSTANCE g_hinst;
 HWND g_frame, g_mdi;
@@ -393,6 +394,8 @@ static void init_menu(HMENU m, int pos)
         }
         if (GetMenuState(m, IDM_AMIGAICON, MF_BYCOMMAND) == (UINT)-1)
             InsertMenu(m, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_AMIGAICON, "Amiga &Icon Information...");
+        if (GetMenuState(m, IDM_TRASH, MF_BYCOMMAND) == (UINT)-1)
+            InsertMenu(m, IDM_RUN, MF_BYCOMMAND | MF_STRING, IDM_TRASH, "Trash Can (&Undelete)...");
         EnableMenuItem(m, IDM_AMIGAICON, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_ATTRIBS, MF_BYCOMMAND | (prop ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_PRINT, MF_BYCOMMAND | (print ? MF_ENABLED : MF_GRAYED));
@@ -574,6 +577,13 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
         if (!g_wfw)
             break;
         net_share(d, id);
+        return 0;
+    case IDM_TRASH:
+        if (trash_box(w, g_hinst)) {
+            refresh_all();
+            if (d)
+                tree_refresh(d);
+        }
         return 0;
     case IDM_UNDELETE:
         undelete_command(d);
@@ -984,6 +994,11 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
             continue;
         if (bars_key(&m) || drive_key(&m))
             continue;
+        if (m.message == WM_KEYDOWN && m.wParam == VK_DELETE && GetKeyState(VK_SHIFT) < 0 &&
+            GetActiveWindow() == g_frame && accel) {    /* for good (do_delete) */
+            PostMessage(g_frame, WM_COMMAND, IDM_DELETE, 0);
+            continue;
+        }
         if (accel && TranslateAccelerator(g_frame, accel, &m))
             continue;
         TranslateMessage(&m);

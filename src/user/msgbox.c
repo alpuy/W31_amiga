@@ -175,6 +175,8 @@ int WINAPI MessageBox(HWND owner, LPCSTR text, LPCSTR caption, UINT type)
     case MB_ICONEXCLAMATION: iconid = IDI_EXCLAMATION; break;
     case MB_ICONASTERISK: iconid = IDI_ASTERISK; break;
     }
+    if (iconid)                         /* its [sounds] */
+        MessageBeep(type & MB_ICONMASK);
     /* MB_TASKMODAL without an owner: the task's top-level windows that
        are enabled disabled while the box is up (3.1 SDK; w16 ignored it:
        USER audit, H18) */

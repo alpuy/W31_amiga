@@ -8,3 +8,4 @@ item Clock | CLOCK.EXE | CLOCK.EXE
 item Calendar | CALENDAR.EXE | CALENDAR.EXE
 item Cardfile | CARDFILE.EXE | CARDFILE.EXE
 item Character Map | CHARMAP.EXE | CHARMAP.EXE
+item Sound Recorder | SOUNDREC.EXE | SOUNDREC.EXE

@@ -1,24 +1,38 @@
 #!/usr/bin/env python3
-"""mkres NEFILE OUT - the resources of a Windows program, library or font
+"""mkres NEFILE OUT [NEFILE2] - the resources of a Windows program, library or font
 file (NE) as a "W68R" block with their numbers big-endian (68000 order)."""
 import struct,sys
-d=open(sys.argv[1],'rb').read()
-ne,=struct.unpack_from('<I',d,0x3C)
-assert d[ne:ne+2]==b'NE'
-rt=ne+struct.unpack_from('<H',d,ne+0x24)[0]
-sh,=struct.unpack_from('<H',d,rt)
-res=[]; p=rt+2
-def nm(v):
-    if v&0x8000: return v&0x7FFF,None
-    o=rt+v; return 0,d[o+1:o+1+d[o]]
-if struct.unpack_from('<H',d,ne+0x24)[0]!=struct.unpack_from('<H',d,ne+0x26)[0]:
-  while True:
-    t,n=struct.unpack_from('<HH',d,p)
-    if not t: break
-    p+=8
-    for i in range(n):
-        off,ln,fl,rid=struct.unpack_from('<4H',d,p); p+=12
-        res.append((nm(t),nm(rid),d[off<<sh:(off<<sh)+(ln<<sh)]))
+res=[]
+def read(name,extra):
+  global res
+  d=open(name,'rb').read()
+  ne,=struct.unpack_from('<I',d,0x3C)
+  assert d[ne:ne+2]==b'NE'
+  rt=ne+struct.unpack_from('<H',d,ne+0x24)[0]
+  sh,=struct.unpack_from('<H',d,rt)
+  p=rt+2
+  def nm(v):
+      if v&0x8000: return v&0x7FFF,None
+      o=rt+v; return 0,d[o+1:o+1+d[o]]
+  if struct.unpack_from('<H',d,ne+0x24)[0]!=struct.unpack_from('<H',d,ne+0x26)[0]:
+    while True:
+      t,n=struct.unpack_from('<HH',d,p)
+      if not t: break
+      p+=8
+      for i in range(n):
+          off,ln,fl,rid=struct.unpack_from('<4H',d,p); p+=12
+          res.append(more(nm(t),nm(rid),d[off<<sh:(off<<sh)+(ln<<sh)]) if extra else (nm(t),nm(rid),d[off<<sh:(off<<sh)+(ln<<sh)]))
+# a second file's: strings + 3200, dialogs + 1000, an icon's images + 500
+def more(t,i,b):
+    k=t[0]
+    if k==14:
+        b=bytearray(b)
+        for n in range(struct.unpack_from('<H',b,4)[0]):
+            o=6+14*n+12; struct.pack_into('<H',b,o,struct.unpack_from('<H',b,o)[0]+500)
+        b=bytes(b)
+    return t,(i[0]+{6:200,5:1000,3:500}.get(k,0),i[1]),b
+read(sys.argv[1],False)
+if len(sys.argv)>3: read(sys.argv[3],True)
 class B:
     def __init__(s,b): s.b=bytearray(b); s.p=0
     def w(s): s.b[s.p:s.p+2]=s.b[s.p:s.p+2][::-1]; s.p+=2; return struct.unpack_from('>H',s.b,s.p-2)[0]

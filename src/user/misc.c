@@ -398,6 +398,10 @@ BOOL WINAPI ExitWindows(DWORD rc, UINT reserved)
             send_message(list[i], WM_ENDSESSION, TRUE, 0);
     if (list)
         LocalFree((HLOCAL)list);
+    if (beep_flag()) {                  /* MMSYSTEM's SystemExit */
+        extern void snd_exit(void);
+        snd_exit();
+    }
     drivers_exit_session();             /* DRV_EXITSESSION ... (driver.c) */
     net_close();                        /* the network driver (net.c) */
     /* then, as 3.1's USER does (US1 trace of ExitWindows, Microsoft's

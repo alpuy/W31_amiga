@@ -94,7 +94,7 @@ DWORD gp_strlen(LPCSTR s, WORD max) { WORD n = 0; if (!s) return 0x10000L; while
 /* ---- modules ---- */
 MOD *mods;
 static const char *const syslibs[] = { "KERNEL", "USER", "GDI", "DISPLAY", "SYSTEM", "KEYBOARD",
-                                       "MOUSE", "SOUND", "COMM", "SHELL", "COMMDLG", 0 };
+                                       "MOUSE", "SOUND", "COMM", "SHELL", "COMMDLG", "MMSYSTEM", 0 };
 extern const APIENT api_names[];                /* generated: every export */
 extern const WORD api_count;
 extern const VPROC api_table[];
@@ -533,6 +533,8 @@ static WORD kbd_on, mouse_on;
 static long scr_w = 640, scr_h = 480;
 void k_screen_size(long w, long h) { scr_w = w, scr_h = h; }
 
+extern void wave_event(void), snd_event(void), wave_task_gone(HTASK), snd_boot(void), snd_exit(void);
+
 /* the machine's events and timer ticks to USER: what interrupts did */
 void kernel_poll(void)
 {
@@ -570,6 +572,9 @@ void kernel_poll(void)
             HWND h = FindWindow("WFS_Frame", NULL);
             if (h)
                 PostMessage(h, 0x0034, 1, e.a);         /* WM_FILESYSCHANGE */
+        } else if (e.type == SE_SOUND) {
+            wave_event();
+            snd_event();
         } else if (e.type == SE_QUIT) {
             HWND h = FindWindow("Progman", NULL);
             if (h)
@@ -708,6 +713,7 @@ void task_exit(int code)
         mod_gone(m);
     }
     k_files_close(h);
+    wave_task_gone(h);
     g_task_gone(h);
     if (t->image) {
         g_ent(GlobalHandlePtr(t->image))->owner = 0;
@@ -1007,7 +1013,8 @@ int WINAPI GetKeyNameText(LONG lp, LPSTR b, int n) { if (n) *b = 0; return 0; }
 WORD WINAPI MS_INQUIRE(void *p) { BYTE *b = p; bzero_(b, 14); b[0] = 1; b[3] = 2; return 14; }
 void WINAPI MS_ENABLE(FARPROC f) { mouse_on = 1; }
 void WINAPI MS_DISABLE(void) { mouse_on = 0; }
-void WINAPI SND_DOBEEP(UINT t) { sys->beep(); }
+extern BOOL snd_beep(UINT);
+void WINAPI SND_DOBEEP(UINT t) { if (!snd_beep(t)) sys->beep(); }
 
 /* ---- paths and files ---- */
 static char *cwd_(void) { return cur->cwd; }
@@ -1693,6 +1700,7 @@ void kernel_main(struct sysif *s, const char *shell)
         k_fatal("USER");
     shell_init(lib_inst("SHELL"));
     cd_libmain(lib_inst("COMMDLG"));
+    snd_boot();
     if (shell)
         lstrcpyn(sh, shell, sizeof sh);
     else

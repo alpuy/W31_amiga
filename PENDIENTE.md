@@ -21,6 +21,12 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       de proteccion; un archivo protegido no se borra
 - [x] Los cuadros Abrir, Guardar y Browse, y los titulos de los programas, con
       los nombres largos; lo que se guarda lleva el nombre tal como se escribe
+- [x] Papelera: lo borrado de un disco duro va a su cajón `Trashcan`, el mismo
+      del Workbench, y se puede restaurar
+- [x] Los iconos de Program Manager siguen a su programa si File Manager lo
+      mueve o renombra; si se movió por otro lado, se busca al abrirlo
+- [x] Sonido: `MMSYSTEM` (waveOut, sndPlaySound, mmio) por `audio.device`, los
+      sonidos del sistema, Panel de control > Sound y Sound Recorder
 
 ## Discos y Panel de control
 
@@ -30,23 +36,21 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Disquetes de alta densidad (1,76 MB) y de PC (CrossDOS)
 - [ ] Propiedades en File Manager: solo "Read Only" tiene efecto (los otros
       atributos no existen en el Amiga)
-- [ ] Panel de control: Fonts, Ports, Printers y Sound; salvapantallas y fondos
+- [ ] Panel de control: Fonts, Ports y Printers; salvapantallas y fondos
 
 ## Workbench
 
-- [ ] Un icono de Program Manager deja de funcionar si se mueve o renombra su
-      programa (hay que usar `File > Find Amiga Programs`)
 - [ ] Sysedit y los argumentos de los programas de Windows siguen usando los
       nombres acortados, como `CARTA~F3.TXT`; tambien las rutas de mas de 125
       letras
-- [ ] Papelera (hoy borrar es definitivo)
 - [ ] Preferencias que no cubra el Panel de control (impresora, pantalla...)
 - [ ] Probar `Format` y `Prefs` del Workbench lanzados desde Windows
 
 ## Windows
 
 - [ ] Impresión
-- [ ] Sonido
+- [ ] Sonido: escucharlo (solo se ha medido su duración y que Paula lee los
+      datos), grabar, MIDI, MCI y Media Player
 - [ ] Ayuda (WinHelp)
 - [ ] Fuentes TrueType
 - [ ] Textos en español

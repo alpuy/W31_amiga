@@ -248,6 +248,8 @@ BOOL CALLBACK __export GroupPropsDlgProc(HWND, UINT, WPARAM, LPARAM);
 BOOL CALLBACK __export ItemPropsDlgProc(HWND, UINT, WPARAM, LPARAM);
 void cmd_new(HWND frame);
 void amiga_programs(HWND frame);
+BOOL amiga_find(LPCSTR path, LPSTR now, int size);
+void group_path_moved(LPCSTR real, LPCSTR dos, LPCSTR now);
 void cmd_delete(HWND frame);
 void cmd_properties(HWND frame);
 void cmd_movecopy(HWND frame, BOOL copy_only);
