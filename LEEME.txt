@@ -6,7 +6,7 @@ de w16 (https://github.com/segin/w16), una reimplementacion libre de
 Windows 3.1. No contiene codigo de Microsoft Windows ni la ROM del Amiga.
 
 NECESITAS
-  - Amiga 1200 (AGA, 68020 o superior) con Kickstart 3.0 o 3.1
+  - Amiga 1200 (AGA, 68020 o superior) con Kickstart 3.0, 3.1 o 3.2
   - Memoria Fast: recomendado 8 MB
   - Unos 3 MB libres en el disco duro
 
@@ -43,8 +43,9 @@ PROGRAMAS Y JUEGOS DE AMIGA
   La primera vez, Program Manager busca en los discos los programas con
   icono y crea los grupos "Amiga" y "Amiga Games" (juegos de WHDLoad).
   Si instalas algo nuevo: File > Find Amiga Programs (rehace los grupos).
-  Doble clic: el programa se abre en su pantalla y, al cerrarlo, vuelves
-  a Windows. Se lanza como en el Workbench: con los tooltypes, la pila y
+  Doble clic: el programa se abre en una ventana dentro de Windows. Los
+  que tienen pantalla propia, como los juegos, la ocupan entera y al
+  cerrarlos vuelves a Windows. Se lanza como en el Workbench: con los tooltypes, la pila y
   la herramienta de su icono. WHDLoad tiene que estar instalado en C:.
   Tambien desde File Manager, o con File > Run (los que no tienen icono):
       A:  DF0:          B:  DF1:
@@ -64,7 +65,7 @@ PROGRAMAS Y JUEGOS DE AMIGA
   disco en DF0: y pulsa Return.
   Amiga Shell: un Shell de AmigaDOS. EndCLI vuelve a Windows.
 
-  Memoria: Windows usa como mucho 3 MB de Fast y 190 KB de Chip; el resto
+  Memoria: Windows usa como mucho 3 MB de Fast y 340 KB de Chip; el resto
   es para tus programas. Para darle menos o mas (en KB), en SYSTEM.INI:
       [Amiga]
       Memory=2000
@@ -72,6 +73,19 @@ PROGRAMAS Y JUEGOS DE AMIGA
   apagarlo con Blitter=0 en esa misma seccion [Amiga].
   Un juego que necesite toda la memoria Chip, o que no funcione en un
   A1200, tampoco funcionara desde aqui.
+
+VENTANAS E ICONOS DE AMIGA
+  Las ventanas de Amiga se mezclan con las de Windows: pulsa en una para
+  ponerla delante. Salen tambien en Task List (Ctrl+Esc), y End Task las
+  cierra. Mientras una esta activa, el teclado es suyo.
+  Antes de salir de Windows hay que cerrarlas.
+  View > Icons, en File Manager: los iconos de Amiga con su dibujo y en su
+  sitio. Arrastralos para moverlos; Save Icon Positions lo guarda en el
+  disco y Arrange Icons los ordena.
+  Los programas que ponen un icono en el Workbench (AppIcon) lo ponen en
+  el escritorio de Windows: doble clic, o suelta archivos encima. Lo que
+  anaden al menu Tools del Workbench sale en el menu Tools de Program
+  Manager y de File Manager.
 
 PAPELERA
   Lo que borras de un disco duro va a su cajon "Trashcan", el mismo del
@@ -130,7 +144,7 @@ LIMITES
   - Los textos estan en ingles.
   - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.
   - WHDLoad no se ha probado: solo un programa que imita como se lanza.
-  - Probado en un A1200 emulado (FS-UAE, Kickstart 3.1, 8 MB Fast), no en
+  - Probado en un A1200 emulado (FS-UAE, 3.1 y 3.2, 8 MB Fast), no en
     una maquina real.
 
 SI ALGO FALLA

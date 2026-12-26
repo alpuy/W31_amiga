@@ -100,6 +100,28 @@ typedef struct {
     char text[64];
 } SYSAPP;
 
+/* windows of the machine's programs on Windows' screen */
+#define SE_EXPOSE 8     /* a: x | y << 16, b: right | bottom << 16: to paint again */
+#define SE_WINS   9     /* AP_WINS: something has changed */
+#define AP_WINS   4     /* p: SYSWIN[n]; how many. From the front to the back */
+#define AP_WCLOSE 5     /* window n (its serial) asked to close; 0 done */
+#define WS_EX_AMIGA 0x40000000UL        /* a window of ours in such a one's place: its
+                                           serial in its first extra bytes */
+typedef struct {
+    long serial;
+    short x, y, cx, cy;
+    short active;
+    short z;            /* 1 it has come to the front, 2 gone to the back */
+    long drop;          /* AP_SEND's serial for files dropped on it; 0 none */
+    char text[64];
+} SYSWIN;
+/* the top-level windows from the first down to the last WS_EX_AMIGA one */
+typedef struct {
+    long serial;        /* 0: Windows' */
+    unsigned short key;
+    short x, y, cx, cy;
+} SYSCOVER;
+
 struct sysif {
     void *(*mem_pool)(unsigned long *size);         /* the one big pool */
     void *(*mem_alloc)(unsigned long size);         /* small, permanent or freed */
@@ -145,6 +167,7 @@ struct sysif {
     long (*setattr)(const char *path, long attr);   /* DOS's bits 1 and 20h; 0 done */
     long (*sound)(long op, const SYSSOUND *s, long arg);
     long (*apps)(long op, long n, void *p, long n2);
+    void (*cover)(const SYSCOVER *c, long n);
 };
 extern struct sysif *sys;
 #endif

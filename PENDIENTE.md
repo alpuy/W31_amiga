@@ -28,6 +28,41 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Sonido: `MMSYSTEM` (waveOut, sndPlaySound, mmio) por `audio.device`, los
       sonidos del sistema, Panel de control > Sound y Sound Recorder
 
+- [x] Los programas de Amiga abren sus ventanas dentro de Windows, entre las
+      suyas: se tapan, se mueven y se activan unas a otras, y salen en Task List
+- [x] Vista de iconos en File Manager (`View > Icons`): los dibujos y los sitios
+      de los `.info`, también los de color del 3.5/3.2; moverlos, ordenarlos y
+      guardar su sitio (el Snapshot y el Clean Up del Workbench)
+- [x] AppIcon, AppMenu y AppWindow: iconos en el escritorio, menú `Tools` y
+      ventanas de Amiga que aceptan archivos
+- [x] Herramientas del Workbench 3.2 lanzadas desde Windows: Clock, MultiView,
+      IconEdit, TextEdit, Calculator, Format (solo abrirlo) y Prefs
+
+## Ventanas de Amiga dentro de Windows
+
+- [ ] Las que abren pantalla propia (juegos, Prefs/Pointer) salen aparte
+- [ ] El marco es el de Amiga, no el de Windows
+- [ ] Con una ventana de Amiga activa, el teclado es suyo: Alt+Tab y Ctrl+Esc no
+      llegan a Windows hasta pulsar en una de sus ventanas
+- [ ] Una ventana que crece mientras Windows dibuja puede quedar manchada
+- [ ] Más de 16 a la vez
+
+## Respecto al Workbench 3.1
+
+- [ ] Iconos de los discos en el escritorio y dejar archivos fuera (Leave Out)
+- [ ] Crear el icono de un cajón nuevo o cambiar su dibujo desde Windows
+- [ ] Formatear discos duros y tarjetas; International y Directory Cache
+- [ ] Panel propio para impresora, puerto serie, modo de pantalla, overscan,
+      fuentes, puntero y teclado (los Prefs del Workbench se abren)
+- [ ] Todos los bits de protección (ahora solo Read Only)
+
+## Respecto al Workbench 3.2.3
+
+- [ ] Iconos con más de 16 colores, de más de 32x32 o en PNG y NewIcons
+- [ ] Montar imágenes ADF
+- [ ] Sacar ventanas fuera de la pantalla
+- [ ] Ayuda y textos en el idioma del sistema
+
 ## Discos y Panel de control
 
 - [ ] Probar un volumen montado con Windows ya abierto (un disco duro o una
@@ -44,7 +79,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       nombres acortados, como `CARTA~F3.TXT`; tambien las rutas de mas de 125
       letras
 - [ ] Preferencias que no cubra el Panel de control (impresora, pantalla...)
-- [ ] Probar `Format` y `Prefs` del Workbench lanzados desde Windows
+- [ ] Formatear de verdad con el `Format` del Workbench desde Windows
 
 ## Windows
 
@@ -54,6 +89,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Ayuda (WinHelp)
 - [ ] Fuentes TrueType
 - [ ] Textos en español
+- [ ] Objetos OLE, red y ventana de MS-DOS
 - [ ] Reversi: letras del tablero cortadas y ventana más alta que la pantalla
 
 ## Velocidad y pruebas
@@ -63,3 +99,5 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] WHDLoad de verdad (solo probado con un programa que lo imita)
 - [ ] Un A1200 real
 - [ ] Pantalla gris al arrancar: 2 de unas 250 veces, solo vista en el emulador
+- [ ] Bloqueo al arrancar mientras busca programas: 1 vez en el emulador, sin
+      causa conocida; 12 arranques seguidos después fueron bien

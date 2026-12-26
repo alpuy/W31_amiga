@@ -24,7 +24,10 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
 - Dibuja con el blitter (`display/ablit.c`): rellenos, tramas, copias, scroll,
   mapas de bits y texto, mientras la CPU sigue trabajando.
 - Busca los programas y juegos de Amiga del disco, los pone en grupos con su
-  icono y los lanza como el Workbench. Al cerrarlos vuelve a Windows.
+  icono y los lanza como el Workbench. Sus ventanas salen dentro de Windows,
+  entre las demás; los que abren pantalla propia, a pantalla completa.
+- File Manager tiene vista de iconos, con los `.info` del Amiga. Los AppIcon,
+  AppMenu y AppWindow de los programas funcionan.
 - File Manager muestra los nombres largos de Amiga, y los documentos se abren
   arrastrandolos sobre un programa (tambien en Program Manager).
 - Los cuadros Abrir y Guardar usan los mismos nombres. Las copias conservan la
@@ -32,7 +35,7 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
 - File Manager ve los disquetes de Amiga, los formatea, copia y renombra, y
   edita los iconos (tooltypes, pila, herramienta). Hay Panel de control.
 - No ejecuta los `.EXE` x86 de Windows.
-- Probado en FS-UAE con Kickstart 3.1, no en una máquina real.
+- Probado en FS-UAE con Kickstart 3.1 y con AmigaOS 3.2, no en una máquina real.
 
 ## Compilar
 

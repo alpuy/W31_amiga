@@ -91,6 +91,7 @@ static BOOL pending(HWND s, const RECT *rc)
    (Program Manager's error box over the place its Run dialog had just
    left: the Run dialog came back over the box's stale image, and its
    own image, put back when it closed, showed the old dialog) */
+BOOL amiga_under(const RECT *rc);        /* dc.c */
 void savebits_show(HWND h)
 {
     PWND w = valid_wnd(h);
@@ -105,7 +106,7 @@ void savebits_show(HWND h)
     SetRect(&scr, 0, 0, sysmet[SM_CXSCREEN], sysmet[SM_CYSCREEN]);
     if (!IntersectRect(&rc, &w->rcWindow, &scr))
         return;
-    if (pending(w->hwndNext, &rc))
+    if (pending(w->hwndNext, &rc) || amiga_under(&rc))
         return;
     cx = rc.right - rc.left;
     cy = rc.bottom - rc.top;

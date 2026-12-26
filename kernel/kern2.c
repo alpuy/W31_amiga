@@ -582,6 +582,14 @@ void kernel_poll(void)
             h = FindWindow("WFS_Frame", NULL);
             if (h)
                 PostMessage(h, RegisterWindowMessage("W31AmigaApps"), 0, 0);
+        } else if (e.type == SE_WINS) { /* Amiga programs' windows: appicons.c */
+            HWND h = FindWindow("Progman", NULL);
+            if (h)
+                PostMessage(h, RegisterWindowMessage("W31AmigaApps"), 1, 0);
+        } else if (e.type == SE_EXPOSE) {
+            RECT r;
+            SetRect(&r, (short)e.a, (short)(e.a >> 16), (short)e.b, (short)(e.b >> 16));
+            RedrawWindow(GetDesktopWindow(), &r, 0, RDW_INVALIDATE | RDW_ERASE | RDW_FRAME | RDW_ALLCHILDREN);
         } else if (e.type == SE_QUIT) {
             HWND h = FindWindow("Progman", NULL);
             if (h)

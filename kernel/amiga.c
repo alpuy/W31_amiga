@@ -48,6 +48,16 @@ __asm__(
 "	.globl apphook\napphook:	movem.l %d0-%d7/%a0-%a6,-(%sp)\n"
 "	move.l %sp,-(%sp)\n	move.l 64(%sp),-(%sp)\n	jsr app_hook\n	addq.l #8,%sp\n"
 "	move.l %d0,(%sp)\n	movem.l (%sp)+,%d0-%d7/%a0-%a6\n	addq.l #4,%sp\n	rts\n");
+__asm__(
+"	.text\n	.globl expose\nexpose:	movem.l %d0-%d7/%a0-%a6,-(%sp)\n"
+"	move.l %a1,-(%sp)\n	move.l %a2,-(%sp)\n	jsr exposed\n	addq.l #8,%sp\n"
+"	movem.l (%sp)+,%d0-%d7/%a0-%a6\n	rts\n");
+extern void expose(void);
+__asm__(
+"	.text\n	.globl openhook\nopenhook:	movem.l %d0-%d7/%a0-%a6,-(%sp)\n"
+"	move.l %sp,-(%sp)\n	move.l 64(%sp),-(%sp)\n	jsr open_hook\n	addq.l #8,%sp\n"
+"	move.l %d0,(%sp)\n	movem.l (%sp)+,%d0-%d7/%a0-%a6\n	addq.l #4,%sp\n	rts\n");
+extern void openhook(void);
 extern long orig(U32 fn, U32 *r);
 extern void apphook(void);
 extern long lvo(void *base, long off, U32 *r);
@@ -771,13 +781,12 @@ static void run_cli(JOB *j)
 static void launcher(void)
 {
     JOB *j;
-    L(FindTask(0), 184) = 0;            /* requesters: on Workbench's screen */
+    L(FindTask(0), 184) = 0;            /* requesters: on the public screen, ours */
     Forbid();
     for (j = jobs; j < jobs + NJOB - 1 && j->state != 1; j++)
         ;
     j->state = 2;
     Permit();
-    call(Int, -342, 0, 0, 0, 0, 0, 0, 0);       /* WBenchToFront */
     if (j->wb == 2)
         run_script(j);
     else if (j->wb)
@@ -1264,13 +1273,61 @@ static void a_wait(long ms)
     if (snd.ended)
         return;
     SendIO(treq);
-    Wait(ws | ts);
+    Wait(ws | ts | 0x8000);             /* (exposed()'s) */
     if (!CheckIO(treq))
         AbortIO(treq);
     WaitIO(treq);
 }
 
-/* ---- the screen ---- */
+/* ---- the screen ----
+   It is the public screen that other programs' windows open on, so that
+   they are among Windows' own. A fifth plane says whose colours a pixel
+   has: Windows draws in the first four and never touches it; it is set all
+   over (colours 16-31, Windows') except where an Amiga window is, as that
+   draws with pens 0-15 (Workbench's grey, black, white and blue first).
+   Intuition's layers keep an Amiga window under Windows' windows: over it
+   each of those has a "cover", an empty window of ours in its place
+   (a_cover). Where a layer goes, expose() sets the plane again and
+   Windows paints. */
+#define NCOV 40
+static struct { U32 w; U16 key; short x, y, cx, cy; } cov[NCOV];
+static long ncov, covering;             /* covering: our own changes */
+static U32 bfhook[5];
+static struct { short x, y, x2, y2; } expq[12];
+static long nexp;
+static U8 *plane5;
+void exposed(U32 rp, U32 msg)           /* a backfill hook: any process, layers locked */
+{
+    long x = (long)L(msg, 4) >> 16, y = (short)L(msg, 4), x2 = (long)L(msg, 8) >> 16, y2 = (short)L(msg, 8), i;
+    U32 r[15];
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x2 >= SCRW) x2 = SCRW - 1;
+    if (y2 >= SCRH) y2 = SCRH - 1;
+    if (x2 < x || y2 < y)
+        return;
+    r[0] = x, r[1] = y, r[2] = x, r[3] = y, r[4] = x2 - x + 1, r[5] = y2 - y + 1, r[6] = 0xFF, r[7] = 0x10;
+    r[8] = r[9] = L(rp, 4), r[10] = r[11] = r[12] = r[13] = 0, r[14] = P(Gfx);
+    orig(P(Gfx) - 30, r);               /* BltBitMap */
+    if (covering && P(FindTask(0)) == P(self))
+        return;
+    Forbid();
+    for (i = 0; i < nexp && !(x <= expq[i].x2 && x2 >= expq[i].x - 1 && y <= expq[i].y2 && y2 >= expq[i].y - 1); i++)
+        ;
+    if (i == nexp && nexp < 12) {
+        expq[i].x = x, expq[i].y = y, expq[i].x2 = x2 + 1, expq[i].y2 = y2 + 1;
+        nexp++;
+    } else {
+        if (i == nexp)
+            i = 0;
+        if (x < expq[i].x) expq[i].x = x;
+        if (y < expq[i].y) expq[i].y = y;
+        if (x2 >= expq[i].x2) expq[i].x2 = x2 + 1;
+        if (y2 >= expq[i].y2) expq[i].y2 = y2 + 1;
+    }
+    call(Exec, -324, 0x8000, 0, 0, 0, 0, P(self), 0);       /* Signal */
+    Permit();
+}
 static U32 rgb32[2 + 48];
 #define BLTCHIP 32768L
 static void *bltchip;
@@ -1280,7 +1337,7 @@ static void a_palette(const U8 *p, long n)
     long i;
     if (!scr || n > 16)
         return;
-    rgb32[0] = (U32)n << 16;
+    rgb32[0] = (U32)n << 16 | 16;
     for (i = 0; i < n * 3; i++)
         rgb32[1 + i] = p[i] * 0x01010101UL;
     rgb32[1 + n * 3] = 0;
@@ -1288,8 +1345,14 @@ static void a_palette(const U8 *p, long n)
 }
 static long a_screen(SYSSCREEN *s)
 {
-    static U32 st[32], wt[32];
-    static const U32 sprite[] = { 3UL << 16 | 17, 0, 0, 0, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0, 0, 0, 0 };
+    static U32 st[48], wt[32];
+    static const U16 pens[] = { 0, 1, 1, 2, 1, 3, 2, 0, 2, 1, 2, 1, 0xFFFF };
+    static const U32 sprbase[] = { 0x8000002CUL, 0, 0x8000002DUL, 0, 0x80000005UL, 1, 0 }; /* VTAG_SPEVEN/SPODD_BASE_SET, BORDERBLANK_SET */
+#define C3(r, g, b) r * 0x01010101UL, g * 0x01010101UL, b * 0x01010101UL
+    static const U32 amicol[] = { 16UL << 16, C3(0xC0, 0xC0, 0xC0), C3(0, 0, 0), C3(0xFF, 0xFF, 0xFF), C3(0, 0, 0x80),
+        C3(0x80, 0x80, 0x80), C3(0xE0, 0xE0, 0xE0), C3(0xBB, 0xAA, 0x99), C3(0xFF, 0xBB, 0xAA),
+        C3(0xFF, 0, 0), C3(0, 0x80, 0), C3(0, 0, 0xFF), C3(0xFF, 0xFF, 0), C3(0, 0x80, 0x80), C3(0x80, 0, 0x80),
+        C3(0x80, 0x40, 0), C3(0x66, 0x88, 0xBB), 0 };
     U32 id = setting("DisplayID=", 16), port, m;
     int k = 0, i;
     /* AGA's 64-bit bitplane fetches (SetPatch's work, but it may not have
@@ -1303,17 +1366,24 @@ static long a_screen(SYSSCREEN *s)
     if (!chip || !ptrchip)
         return 0;
     s->planes = (U8 *)((P(chip) + 7) & ~7UL);
+    /* (all planes have the same distance between lines) */
+    plane5 = AllocMem(SCRW / 8 * 4 * SCRH + 8, 0x10002UL);
+    if (!plane5)
+        return 0;
     s->width = SCRW, s->height = SCRH, s->rowbytes = SCRW / 8;
-    W(bitmap, 0) = SCRW / 8 * 4, W(bitmap, 2) = SCRH, B(bitmap, 5) = 4;
+    W(bitmap, 0) = SCRW / 8 * 4, W(bitmap, 2) = SCRH, B(bitmap, 5) = 5;
     for (i = 0; i < 4; i++)
         L(bitmap, 8 + 4 * i) = P(s->planes) + i * (SCRW / 8);
+    L(bitmap, 24) = (P(plane5) + 7) & ~7UL;
 again:
     k = 0;
     st[k++] = 0x80000023UL, st[k++] = SCRW;         /* SA_Width */
     st[k++] = 0x80000024UL, st[k++] = SCRH;         /* SA_Height */
-    st[k++] = 0x80000025UL, st[k++] = 4;            /* SA_Depth */
+    st[k++] = 0x80000025UL, st[k++] = 5;            /* SA_Depth */
     st[k++] = 0x80000028UL, st[k++] = P("Windows"); /* SA_Title */
-    st[k++] = 0x8000002DUL, st[k++] = 15;           /* SA_Type: CUSTOMSCREEN */
+    st[k++] = 0x8000002FUL, st[k++] = P("WINDOWS"); /* SA_PubName */
+    st[k++] = 0x8000003AUL, st[k++] = P(pens);
+    st[k++] = 0x80000044UL, st[k++] = P(sprbase);   /* SA_VideoControl */
     st[k++] = 0x8000002EUL, st[k++] = P(bitmap);    /* SA_BitMap */
     st[k++] = 0x80000032UL, st[k++] = id ? id : 0x8004UL;   /* SA_DisplayID: HIRESLACE */
     st[k++] = 0x80000034UL, st[k++] = 3;            /* SA_Overscan: OSCAN_MAX */
@@ -1328,7 +1398,13 @@ again:
     }
     if (!scr)
         return 0;
-    call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(sprite), 0);
+    call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(amicol), 0);
+    for (i = 16; i < 32; i++) {         /* ObtainPen: Windows' are not to be had */
+        U32 r[10];
+        r[0] = i, r[1] = r[2] = r[3] = 0, r[4] = 3, r[5] = 0, r[6] = L(P(scr) + 44, 4), r[7] = r[8] = r[9] = 0;
+        lvo(Gfx, -954, r);
+    }
+    bfhook[2] = P(expose);
     k = 0;
     wt[k++] = 0x80000064UL, wt[k++] = 0;            /* WA_Left */
     wt[k++] = 0x80000065UL, wt[k++] = 0;
@@ -1337,16 +1413,22 @@ again:
     wt[k++] = 0x8000006AUL, wt[k++] = 8 | 0x10 | 0x400; /* WA_IDCMP: buttons, moves, raw keys */
     /* WA_Flags: BACKDROP, REPORTMOUSE, BORDERLESS, ACTIVATE, RMBTRAP, NOCAREREFRESH, SIMPLE_REFRESH */
     wt[k++] = 0x8000006BUL, wt[k++] = 0x100 | 0x200 | 0x800 | 0x1000 | 0x10000UL | 0x20000UL | 0x40;
+    wt[k++] = 0x8000007FUL, wt[k++] = P(bfhook);    /* WA_BackFill */
     wt[k++] = 0x80000070UL, wt[k++] = P(scr);       /* WA_CustomScreen */
     wt[k++] = 0x80000093UL + 0, wt[k++] = 0;
     wt[k - 2] = 0, wt[k] = 0;
     win = (void *)call(Int, -606, 0, 0, 0, 0, 0, P(wt), 0);
     port = win ? L(win, 86) : 0;
     m = port;
+    if (m) {
+        call(Int, -552, 0, 0, 0, 0, P(scr), 0, 0);          /* PubScreenStatus: open to all */
+        call(Int, -540, 0, 0, 0, 0, P("WINDOWS"), 0, 0);    /* SetDefaultPubScreen */
+        call(Int, -546, 1, 0, 0, 0, 0, 0, 0);               /* SetPubScreenModes: SHANGHAI */
+    }
     return m != 0;
 }
 
-/* ---- the pointer: 17 black, 18 white, 19 black for what a PC inverts ---- */
+/* ---- the pointer: colours 1 black, 2 white (the Amiga pens'); black for what a PC inverts ---- */
 static void a_cursor(const U8 *am, const U8 *xm, long hx, long hy)
 {
     static U32 t[16];
@@ -1360,8 +1442,8 @@ static void a_cursor(const U8 *am, const U8 *xm, long hx, long hy)
             U8 a = am ? am[y * 4 + x] : 0xFF, o = am ? xm[y * 4 + x] : 0;
             d[y * 4 + x] = ~(a ^ o) & 0xFF;     /* black, or both 1: inverted */
             if (!am) d[y * 4 + x] = 0;
-            d[128 + y * 4 + x] = o;
-            /* a=1 o=0 transparent; a=0 o=0 black (1); a=0 o=1 white (2); a=1 o=1 black (3) */
+            d[128 + y * 4 + x] = o & ~a;
+            /* a=1 o=0 transparent; a=0 o=0 black (1); a=0 o=1 white (2); a=1 o=1 black (1) */
         }
     W(pbm, 0) = 4, W(pbm, 2) = 32, B(pbm, 5) = 2;
     L(pbm, 8) = P(d), L(pbm, 12) = P(d) + 128;
@@ -1381,10 +1463,226 @@ static void a_cursor(const U8 *am, const U8 *xm, long hx, long hy)
     t[k++] = 0x80000097UL, t[k++] = P(ptrobj);  /* WA_Pointer */
     t[k] = 0;
     call(Int, -816, 0, 0, 0, 0, P(win), P(t), 0);       /* SetWindowPointerA */
+    for (y = 0; y < ncov; y++)
+        call(Int, -816, 0, 0, 0, 0, cov[y].w, P(t), 0);
     if (old)
         call(Int, -642, 0, 0, 0, 0, P(old), 0, 0);      /* DisposeObject */
 }
 static void a_movecursor(long x, long y) {}
+/* ---- the Amiga's windows among Windows' ---- */
+static long ours(U32 w)
+{
+    long i;
+    if (w == P(win))
+        return 1;
+    for (i = 0; i < ncov; i++)
+        if (cov[i].w == w)
+            return 2;
+    return 0;
+}
+/* the screen's windows from the front, but ours at the back */
+static long order(U32 *o, long max)
+{
+    U32 l, w, lk = call(Int, -414, 0, 0, 0, 0, 0, 0, 0);    /* LockIBase */
+    long n = 0, i;
+    for (l = L(P(scr) + 224, 0); l && n < max; l = L(l, 4)) {
+        w = L(l, 40);
+        if (!w || w == P(win))
+            continue;
+        for (i = 0; i < n && o[i] != w; i++)    /* (GIMMEZEROZERO: two layers) */
+            ;
+        if (i == n)
+            o[n++] = w;
+    }
+    call(Int, -420, 0, 0, 0, 0, lk, 0, 0);
+    return n;
+}
+#define NWIN 16
+static SYSWIN wins[NWIN];
+static long nwins, wins_changed;
+static volatile struct { U32 w, at, size; } covered[NWIN];       /* the last a_cover's */
+static volatile long hurry;
+static U32 zfirst, zlast;
+static long wins_drop(U32 w);
+static void wins_poll(void)
+{
+    static SYSWIN now[NWIN];
+    U32 o[60], first = 0, last = 0, lk;
+    long n = order(o, 60), i, k = 0, j;
+    lk = call(Int, -414, 0, 0, 0, 0, 0, 0, 0);
+    for (i = 0; i < n && k < NWIN; i++) {
+        SYSWIN *s = &now[k];
+        const char *t;
+        U32 w;
+        long a = ours(o[i]);
+        if (!first)
+            first = o[i];
+        last = o[i];
+        if (a)
+            continue;
+        for (w = L(scr, 4); w && w != o[i]; w = L(w, 0))    /* still there? */
+            ;
+        if (!w)
+            continue;
+        for (j = 0; j < (long)sizeof *s; j++)
+            ((char *)s)[j] = 0;
+        s->serial = w;
+        s->x = W(w, 4), s->y = W(w, 6), s->cx = W(w, 8), s->cy = W(w, 10);
+        s->active = L(Int, 52) == w;
+        t = (const char *)L(w, 32);
+        for (j = 0; t && t[j] && j < 63; j++)
+            s->text[j] = t[j];
+        s->drop = wins_drop(w);
+        k++;
+    }
+    call(Int, -420, 0, 0, 0, 0, lk, 0, 0);
+    for (i = 0; i < k; i++) {
+        for (j = 0; j < nwins && wins[j].serial != now[i].serial; j++)
+            ;
+        now[i].z = j < nwins ? wins[j].z : 1;
+        if (now[i].serial == first && zfirst != first)
+            now[i].z = 1;
+        else if (now[i].serial == last && zlast != last && first != last && j < nwins)
+            now[i].z = 2;
+    }
+    zfirst = first, zlast = last;
+    for (i = 0; i < (long)(k * sizeof *now) && ((char *)now)[i] == ((char *)wins)[i]; i++)
+        ;
+    if (k == nwins && i == (long)(k * sizeof *now))
+        return;
+    for (i = 0; i < k; i++)
+        wins[i] = now[i];
+    nwins = k;
+    wins_changed = 1;
+}
+static void cov_close(long i)
+{
+    U32 w = cov[i].w, m, nx;
+    Forbid();                           /* its messages, and the port is win's */
+    for (m = L(L(win, 86), 20); (nx = L(m, 0)) != 0; m = nx)
+        if (L(m, 44) == w) {
+            call(Exec, -252, 0, 0, 0, 0, 0, m, 0);          /* Remove */
+            ReplyMsg(m);
+        }
+    L(w, 86) = 0;
+    call(Int, -150, 0, 0, 0, 0, w, 0, 0);                   /* ModifyIDCMP(w, 0) */
+    Permit();
+    if (L(Int, 52) == w)
+        call(Int, -450, 0, 0, 0, 0, P(win), 0, 0);
+    call(Int, -72, 0, 0, 0, 0, w, 0, 0);
+    cov[i] = cov[--ncov];
+}
+static void cov_open(const SYSCOVER *c)
+{
+    U32 t[24];
+    long k = 0, x = c->x, y = c->y, x2 = x + c->cx, y2 = y + c->cy;
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x2 > SCRW) x2 = SCRW;
+    if (y2 > SCRH) y2 = SCRH;
+    if (x2 <= x || y2 <= y || ncov == NCOV)
+        return;
+    t[k++] = 0x80000064UL, t[k++] = x;
+    t[k++] = 0x80000065UL, t[k++] = y;
+    t[k++] = 0x80000066UL, t[k++] = x2 - x;
+    t[k++] = 0x80000067UL, t[k++] = y2 - y;
+    t[k++] = 0x8000006AUL, t[k++] = 0;
+    /* REPORTMOUSE, BORDERLESS, RMBTRAP, NOCAREREFRESH, SIMPLE_REFRESH */
+    t[k++] = 0x8000006BUL, t[k++] = 0x200 | 0x800 | 0x10000UL | 0x20000UL | 0x40;
+    t[k++] = 0x80000070UL, t[k++] = P(scr);
+    t[k++] = 0x8000007FUL, t[k++] = P(bfhook);
+    if (ptrobj)
+        t[k++] = 0x80000097UL, t[k++] = P(ptrobj);
+    t[k] = 0;
+    k = call(Int, -606, 0, 0, 0, 0, 0, P(t), 0);
+    if (!k)
+        return;
+    L(k, 86) = L(win, 86);
+    call(Int, -150, 8 | 0x10 | 0x400, 0, 0, 0, k, 0, 0);    /* ModifyIDCMP */
+    cov[ncov].w = k, cov[ncov].key = c->key;
+    cov[ncov].x = c->x, cov[ncov].y = c->y, cov[ncov].cx = c->cx, cov[ncov].cy = c->cy;
+    ncov++;
+}
+static long cov_find(const SYSCOVER *c)
+{
+    long i;
+    for (i = 0; i < ncov; i++)
+        if (cov[i].key == c->key && cov[i].x == c->x && cov[i].y == c->y && cov[i].cx == c->cx && cov[i].cy == c->cy)
+            return i;
+    return -1;
+}
+/* c: Windows' order, from the front. Intuition's made the same */
+static void a_cover(const SYSCOVER *c, long n)
+{
+    U32 act[60], o[60], w;
+    long i, j, k, m, na;
+    if (!win)
+        return;
+    a_blit_wait();
+    covering = 1;
+    for (i = ncov - 1; i >= 0; i--) {
+        for (k = 0; k < n && (c[k].serial || cov_find(&c[k]) != i); k++)
+            ;
+        if (k == n)
+            cov_close(i);
+    }
+    m = order(o, 60);
+    for (i = na = 0; i < m; i++) {      /* those in the list */
+        for (k = 0; k < n && c[k].serial != (long)o[i]; k++)
+            ;
+        if (k < n || ours(o[i]))
+            act[na++] = o[i];
+    }
+    for (k = n - 1, j = na - 1; k >= 0; k--) {      /* right already, from the back */
+        if (c[k].serial) {
+            for (i = 0; i < na && act[i] != (U32)c[k].serial; i++)
+                ;
+            if (i == na)
+                continue;               /* gone meanwhile */
+            w = c[k].serial;
+        } else
+            w = (i = cov_find(&c[k])) >= 0 ? cov[i].w : 0;
+        if (j < 0 || act[j] != w)
+            break;
+        j--;
+    }
+    if (k >= 0) {
+        for (; j >= 0; j--)
+            for (i = 0; i < ncov; i++)
+                if (cov[i].w == act[j]) {
+                    cov_close(i);
+                    break;
+                }
+        for (; k >= 0; k--) {
+            if (!c[k].serial) {
+                cov_open(&c[k]);
+                continue;
+            }
+            w = c[k].serial;
+            for (i = 0; i < 12; i++) {
+                m = order(o, 60);
+                for (j = 0; j < m && o[j] != w; j++)
+                    ;
+                if (j == m || !j)
+                    break;
+                if (!i)
+                    call(Int, -312, 0, 0, 0, 0, w, 0, 0);   /* WindowToFront: soon */
+                Delay(1);
+            }
+        }
+    }
+    covering = 0;
+    for (i = k = 0; i < n; i++)
+        if (c[i].serial && k < NWIN)
+            covered[k].w = c[i].serial, covered[k].at = (long)c[i].x << 16 | (U16)c[i].y,
+            covered[k++].size = (long)c[i].cx << 16 | (U16)c[i].cy;
+    for (; k < NWIN; k++)
+        covered[k].w = 0;
+    m = order(o, 60);                   /* our doing, not the user's */
+    zfirst = m ? o[0] : 0, zlast = m ? o[m - 1] : 0;
+    for (i = 0; i < nwins; i++)
+        wins[i].z = 0;
+}
 static void a_beep(void) { call(Int, -96, 0, 0, 0, 0, P(scr), 0, 0); }
 
 /* ---- input ---- */
@@ -1453,7 +1751,7 @@ static long a_input(SYSEVENT *e)
 {
     void *m;
     static long px = -1, py = -1;
-    static U32 looked;
+    static U32 looked, wlook;
     if (a_ticks() - looked > 700) {
         looked = a_ticks();
         volumes_poll();
@@ -1470,6 +1768,25 @@ static long a_input(SYSEVENT *e)
         return 1;
     }
     apps_replies();
+    if (nexp) {
+        Forbid();
+        nexp--;
+        e->type = SE_EXPOSE, e->c = 0;
+        e->a = (long)expq[nexp].y << 16 | (U16)expq[nexp].x;
+        e->b = (long)expq[nexp].y2 << 16 | (U16)expq[nexp].x2;
+        Permit();
+        return 1;
+    }
+    if (win && (hurry || a_ticks() - wlook > 40)) {
+        hurry = 0;
+        wlook = a_ticks();
+        wins_poll();
+    }
+    if (wins_changed) {
+        wins_changed = 0;
+        e->type = SE_WINS, e->a = e->b = e->c = 0;
+        return 1;
+    }
     if (apps_changed) {
         apps_changed = 0;
         e->type = SE_APPS, e->a = e->b = e->c = 0;
@@ -1482,7 +1799,7 @@ static long a_input(SYSEVENT *e)
     }
     /* our screen in front again (Left Amiga+M) with no window active: the
        keyboard is Windows' again */
-    if (win && L(Int, 60) == P(scr) && L(Int, 52) != P(win)) {
+    if (win && L(Int, 60) == P(scr) && (!L(Int, 52) || L(L(Int, 52), 46) != P(scr))) {
         static U32 last;
         U32 now = a_ticks();
         if (now - last > 250) {
@@ -1493,6 +1810,8 @@ static long a_input(SYSEVENT *e)
     while (win && (m = GetMsg(L(win, 86))) != 0) {
         U32 c = L(m, 20);
         long code = W(m, 24), q = W(m, 26), x = (short)W(m, 32), y = (short)W(m, 34);
+        if (L(m, 44) != P(win) && L(m, 44))     /* a cover's */
+            x += (short)W(L(m, 44), 4), y += (short)W(L(m, 44), 6);
         ReplyMsg(m);
         if (x < 0) x = 0;
         if (y < 0) y = 0;
@@ -1937,6 +2256,118 @@ long app_hook(long which, U32 *r)
     Permit();
     return res;
 }
+/* OpenWindow and OpenWindowTagList, while Windows runs: the program that
+   opens a window on our screen goes on when Windows has left the place to
+   it. What Windows had painted there meanwhile goes: nothing is in the
+   window yet but its frame and gadgets */
+/* and LockPubScreen, UnlockPubScreen: the screen "Workbench" is ours */
+static const short ofs[4] = { -204, -606, -510, -516 };
+#define OSTUBS ((1 + 4 * 8) * 4)
+static U32 *ostubs, oorig[4];
+static long wblocks;
+static long iswbname(const char *s)
+{
+    static const char x[] = "WORKBENCH";
+    long i;
+    for (i = 0; s && i < 10 && up(s[i]) == x[i]; i++)
+        ;
+    return i == 10;
+}
+static long iscovered(U32 w)
+{
+    long i;
+    for (i = 0; i < NWIN; i++)
+        if (covered[i].w == w && covered[i].at == L(w, 4) && covered[i].size == L(w, 8))
+            return 1;
+    return 0;
+}
+long open_hook(long which, U32 *r)
+{
+    U32 keep[15], w, rp;
+    long i, x, y, x2, y2;
+    Forbid();
+    apps_in++;
+    Permit();
+    for (i = 0; i < 15; i++)
+        keep[i] = r[i];
+    if (which >= 2) {
+        Forbid();
+        if (iswbname((const char *)r[8]) && scr && (which == 2 || wblocks > 0)) {
+            keep[8] = P("WINDOWS");
+            wblocks += which == 2 ? 1 : -1;
+        }
+        Permit();
+    }
+    w = orig(oorig[which], keep);
+    if (which >= 2)
+        goto out;
+    /* (a process: Delay needs one) */
+    if (w && P(FindTask(0)) != P(self) && B(FindTask(0), 8) == 13 && scr && L(w, 46) == P(scr) && !iscovered(w)) {
+        hurry = 1;
+        call(Exec, -324, 0x8000, 0, 0, 0, 0, P(self), 0);
+        for (i = 0; i < 200 && ostubs[0] && !iscovered(w); i++)
+            Delay(1);
+        rp = L(w, 50);
+        if (L(w, 24) & 0x400)           /* GIMMEZEROZERO */
+            x = y = 0, x2 = (short)W(w, 112) - 1, y2 = (short)W(w, 114) - 1;
+        else
+            x = B(w, 54), y = B(w, 55), x2 = (short)W(w, 8) - B(w, 56) - 1, y2 = (short)W(w, 10) - B(w, 57) - 1;
+        if (rp && x2 >= x && y2 >= y)
+            call(Gfx, -810, x, y, x2, y2, 0, rp, 0);            /* EraseRect */
+        if (L(w, 62)) {
+            keep[0] = -1, keep[8] = L(w, 62), keep[9] = w, keep[10] = 0, keep[14] = P(Int);
+            orig(P(Int) - 432, keep);                           /* RefreshGList */
+        }
+        call(Int, -456, 0, 0, 0, 0, w, 0, 0);                   /* RefreshWindowFrame */
+    }
+out:
+    Forbid();
+    apps_in--;
+    Permit();
+    return w;
+}
+static void open_patch(void)
+{
+    long i;
+    ostubs = AllocMem(OSTUBS, 0x10001);
+    if (!ostubs)
+        return;
+    Forbid();
+    for (i = 0; i < 4; i++) {           /* as apps_patch's */
+        U16 *w = (U16 *)(ostubs + 1 + i * 8);
+        oorig[i] = L(Int, ofs[i] + 2);
+        *w++ = 0x4AB9, *w++ = P(ostubs) >> 16, *w++ = P(ostubs);
+        *w++ = 0x670A;
+        *w++ = 0x4878, *w++ = i;
+        *w++ = 0x4EF9, *w++ = P(openhook) >> 16, *w++ = P(openhook);
+        *w++ = 0x4EF9, *w++ = oorig[i] >> 16, *w++ = oorig[i];
+    }
+    a_flush(ostubs, OSTUBS);
+    for (i = 0; i < 4; i++)
+        call(Exec, -420, P(ostubs + 1 + i * 8), 0, 0, 0, (U32)(long)ofs[i], P(Int), 0);
+    ostubs[0] = 1;
+    Permit();
+}
+static void open_unpatch(void)
+{
+    long i, mine = 1;
+    if (!ostubs)
+        return;
+    Forbid();
+    ostubs[0] = 0;
+    for (i = 0; i < 4; i++)
+        if (L(Int, ofs[i] + 2) != P(ostubs + 1 + i * 8))
+            mine = 0;
+    for (i = 0; mine && i < 4; i++)
+        call(Exec, -420, oorig[i], 0, 0, 0, (U32)(long)ofs[i], P(Int), 0);
+    Permit();
+    do
+        Delay(5);
+    while (apps_in);
+    if (mine)
+        FreeMem(ostubs, OSTUBS);
+    ostubs = 0;
+}
 static void apps_patch(void)
 {
     long i;
@@ -1970,6 +2401,10 @@ static void apps_patch(void)
 static void apps_free(U32 m)
 {
     long i;
+    if (W(m, 18) == 52) {               /* AP_WCLOSE's */
+        FreeMem(m, 100);
+        return;
+    }
     U32 *arg = (U32 *)(m + 86);
     for (i = 0; i < (long)L(m, 30); i++)
         if (arg[i * 2])
@@ -2053,7 +2488,7 @@ static APP *apps_of(long serial)
             return &apps[i];
     return 0;
 }
-static long apps_send(long serial, const char *p)
+static long apps_send(long serial, const char *p, long at)
 {
     long n = 0, size, i, k;
     const char *s;
@@ -2102,7 +2537,7 @@ static long apps_send(long serial, const char *p)
     if (a) {
         W(m, 20) = a->kind, L(m, 22) = a->user, L(m, 26) = a->id;
         if (a->win)
-            W(m, 42) = W(a->win, 8) / 2, W(m, 44) = W(a->win, 10) / 2;
+            W(m, 42) = at ? at >> 16 : W(a->win, 8) / 2, W(m, 44) = at ? (U16)at : W(a->win, 10) / 2;
         apps_out++;
         PutMsg(a->port, m);
     }
@@ -2111,16 +2546,59 @@ static long apps_send(long serial, const char *p)
         apps_free(m);
     return !a;
 }
+static long wins_drop(U32 w)
+{
+    long i;
+    for (i = 0; i < NAPP; i++)
+        if (apps[i].kind && apps[i].win == w)
+            return apps[i].serial;
+    return 0;
+}
+static long wins_close(U32 w)           /* as its close gadget does */
+{
+    U32 m = P(AllocMem(100, 0x10001)), s;
+    long done = 0;
+    if (!m || !aport)
+        return 1;
+    B(m, 8) = 5, L(m, 14) = aport, W(m, 18) = 52;
+    L(m, 20) = 0x200, L(m, 28) = L(m, 44) = w;
+    Forbid();
+    for (s = L(scr, 4); s && s != w; s = L(s, 0))
+        ;
+    if (s && L(w, 86) && (L(w, 82) & 0x200)) {
+        apps_out++;
+        PutMsg(L(w, 86), m);
+        done = 1;
+    }
+    Permit();
+    if (!done)
+        FreeMem(m, 100);
+    return !done;
+}
 static long a_apps(long op, long n, void *p, long n2)
 {
     long i, r = 0;
     APP *a;
     if (op == AP_SEND)
-        return apps_send(n, p);
+        return apps_send(n, p, n2);
+    if (op == AP_WINS) {
+        for (i = 0; i < nwins && i < n; i++)
+            ((SYSWIN *)p)[i] = wins[i], wins[i].z = 0;
+        return i;
+    }
+    if (op == AP_WCLOSE)
+        return wins_close(n);
+    if (op == AP_FRONT && !apps_of(n)) {
+        for (i = 0; i < nwins && wins[i].serial != n; i++)
+            ;
+        if (i < nwins && L(Int, 52) != (U32)n)
+            call(Int, -450, 0, 0, 0, 0, n, 0, 0);           /* ActivateWindow */
+        return i < nwins;
+    }
     Forbid();
     if (op == AP_GET) {
         for (i = 0; i < NAPP; i++)
-            if (apps[i].kind && !n--) {
+            if (apps[i].kind && !(apps[i].win && L(apps[i].win, 46) == P(scr)) && !n--) {
                 SYSAPP *q = p;
                 q->kind = apps[i].kind, q->serial = apps[i].serial;
                 cpy(q->text, apps[i].text);
@@ -2180,9 +2658,9 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
-    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps };
+    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps, a_cover };
 extern void kernel_main(struct sysif *s, const char *shell);
-void ami_run(void) { apps_patch(); kernel_main(&S, 0); }
+void ami_run(void) { apps_patch(); open_patch(); kernel_main(&S, 0); }
 
 U32 ami_init(void)
 {
@@ -2222,6 +2700,7 @@ void ami_close(void)
     int i;
     if (Dos) {
         sstop();
+        open_unpatch();
         apps_unpatch();
     }
     dclose();
@@ -2233,6 +2712,15 @@ void ami_close(void)
     if (bltchip) {
         a_blit_wait();
         FreeMem(bltchip, BLTCHIP);
+    }
+    if (win) {                          /* other programs' windows first */
+        covering = 1;
+        while (ncov)
+            cov_close(0);
+        call(Int, -540, 0, 0, 0, 0, 0, 0, 0);
+        call(Int, -546, 0, 0, 0, 0, 0, 0, 0);
+        while (!(call(Int, -552, 1, 0, 0, 0, P(scr), 0, 0) & 1))    /* PSNF_PRIVATE */
+            Delay(10);
     }
     if (win) {
         call(Int, -60, 0, 0, 0, 0, P(win), 0, 0);       /* ClearPointer */
@@ -2249,6 +2737,8 @@ void ami_close(void)
     }
     if (chip)
         FreeMem(chip, SCRW / 8 * SCRH * 4 + 16);
+    if (plane5)
+        FreeMem(plane5, SCRW / 8 * 4 * SCRH + 8);
     if (ptrchip)
         FreeMem(ptrchip, 256);
     if (pool)

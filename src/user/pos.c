@@ -12,6 +12,7 @@
 #include "user.h"
 
 void refresh_dcs(void);
+BOOL amiga_under(const RECT *rc);
 void caret_hidden_with(HWND h);
 HWND icon_title_of(HWND h);
 void byte_align(PWND w, BOOL made);
@@ -372,7 +373,8 @@ static BOOL swp_paint(HWND h, HRGN oldvis, const RECT *oldwin, const RECT *oldcl
     newvis = nowvis ? visible_rgn(w, FALSE, FALSE) : CreateRectRgn(0, 0, 0, 0);
     valid = CreateRectRgn(0, 0, 0, 0);
     r = CreateRectRgn(0, 0, 0, 0);
-    if (wasvis && nowvis && oldvis && !(flags & SWP_NOCOPYBITS) && !wasmin && !nowmin) {
+    if (wasvis && nowvis && oldvis && !(flags & SWP_NOCOPYBITS) && !wasmin && !nowmin &&
+        !amiga_under(oldwin) && !amiga_under(&w->rcWindow)) {
         UINT cs = ((PCLS)NP0(w->cls))->style;
         BOOL wch = oldcli->right - oldcli->left != w->rcClient.right - w->rcClient.left;
         BOOL hch = oldcli->bottom - oldcli->top != w->rcClient.bottom - w->rcClient.top;

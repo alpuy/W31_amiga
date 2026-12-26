@@ -404,6 +404,12 @@ static long h_apps(long op, long n, void *p, long n2)
         for (k = 0; k < (long)sizeof(SYSAPP); k++) ((char *)p)[k] = ((char *)&a[n])[k];
         return 1;
     }
+    if (op == AP_WINS) {
+        SYSWIN *w = p;
+        w->serial = 99, w->x = 300, w->y = 200, w->cx = 250, w->cy = 150, w->active = 0, w->z = 0, w->drop = 12;
+        w->text[0] = 'V', w->text[1] = 'e', w->text[2] = 'r', w->text[3] = 0;
+        return 1;
+    }
     if (op == AP_IMAGE) {
         if (n != 11 || (f = h_open("D:\\Tools\\Calculator.info", 0)) < 0) return 0;
         k = h_read(f, p, n2);
@@ -414,9 +420,15 @@ static long h_apps(long op, long n, void *p, long n2)
     if (op == AP_SEND) h_log("apps files: "), h_log(p), h_log("\n");
     return 0;
 }
+static void h_cover(const SYSCOVER *c, long n)
+{
+    for (; n > 0; n--, c++)
+        k_logx(c->serial ? "cover amiga" : "cover win", (long)c->x << 16 | (unsigned short)c->y);
+    h_log("cover end\n");
+}
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound, h_apps };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound, h_apps, h_cover };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

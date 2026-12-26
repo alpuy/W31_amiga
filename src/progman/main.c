@@ -11,6 +11,8 @@
 #include "progman.h"
 #include "apps.h"
 void appicons_update(void);             /* appicons.c */
+void appwins_update(void);
+int appwins_count(void);
 #include <dde.h>
 
 HINSTANCE g_hinst;
@@ -646,6 +648,10 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         dbg("FrameWndProc WM_CLOSE", 0);
 #endif
     if (msg >= 0xC000 && msg == apps_msg()) {   /* Amiga programs' icons and menu items */
+        if (wp == 1) {
+            appwins_update();
+            return 0;
+        }
         appicons_update();
         apps_menu(hwnd);
         return 0;
@@ -751,6 +757,11 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     case WM_CLOSE:
         if (g_noclose)                  /* observed: nothing happens */
             return 0;
+        if (appwins_count()) {          /* they are on our screen */
+            MessageBox(hwnd, "Amiga programs are still open. Close them before you leave Windows.",
+                       "Exit Windows", MB_OK | MB_ICONEXCLAMATION);
+            return 0;
+        }
         /* Observed: as the shell, Program Manager asks first, in a
            system-modal box "Exit Windows" / "This will end your Windows
            session." (OK, Cancel, information icon), then ends the
@@ -926,6 +937,7 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
     UpdateWindow(g_frame);
     load_groups();
     PostMessage(g_frame, apps_msg(), 0, 0);
+    PostMessage(g_frame, apps_msg(), 1, 0);
     if (!GetPrivateProfileInt(s_settings, "AmigaPrograms", 0, g_ini))
         PostMessage(g_frame, WM_COMMAND, IDM_AMIGA, 0);
 #ifndef W16_WIN2

@@ -13,6 +13,7 @@
  * for a CS_OWNDC window: US15), reached through DC_() by handle.
  */
 #include "user.h"
+#include "sysif.h"
 
 typedef struct DCE {
     WORD   next;
@@ -450,6 +451,57 @@ BOOL palette_device(void)
     return pd > 0;
 }
 
+/* the Amiga's windows on our screen, each with one of ours in its place
+   (Program Manager's appicons.c): the machine is told which windows are
+   over them, and keeps what those hide */
+static BOOL amiga_were;
+BOOL amiga_under(const RECT *rc)        /* one of them shows in rc */
+{
+    HWND s;
+    RECT t;
+    if (!amiga_were)
+        return FALSE;
+    for (s = PW(hwndDesktop)->hwndChild; s; s = PW(s)->hwndNext)
+        if ((PW(s)->exstyle & WS_EX_AMIGA) && (PW(s)->style & WS_VISIBLE) && IntersectRect(&t, &PW(s)->rcWindow, rc))
+            return TRUE;
+    return FALSE;
+}
+static void amiga_covers(void)
+{
+    static SYSCOVER c[40], was[40];
+    static int nwas;
+    int n = 0, last = 0, i;
+    HWND s;
+    if (!hwndDesktop)
+        return;
+    for (s = PW(hwndDesktop)->hwndChild; s && n < 40; s = PW(s)->hwndNext) {
+        PWND w = PW(s);
+        if (!(w->style & WS_VISIBLE))
+            continue;
+        c[n].serial = (w->exstyle & WS_EX_AMIGA) ? *(long __far *)WND_EXTRA(w) : 0;
+        c[n].key = (WORD)s;
+        c[n].x = w->rcWindow.left, c[n].y = w->rcWindow.top;
+        c[n].cx = w->rcWindow.right - w->rcWindow.left, c[n].cy = w->rcWindow.bottom - w->rcWindow.top;
+        n++;
+        if (w->exstyle & WS_EX_AMIGA)
+            last = n;
+    }
+    n = last;
+    amiga_were = n != 0;
+    if (n == nwas) {
+        for (i = 0; i < n; i++)
+            if (c[i].serial != was[i].serial || c[i].key != was[i].key || c[i].x != was[i].x ||
+                c[i].y != was[i].y || c[i].cx != was[i].cx || c[i].cy != was[i].cy)
+                break;
+        if (i == n)
+            return;
+    }
+    for (i = 0; i < n; i++)
+        was[i] = c[i];
+    nwas = n;
+    sys->cover(c, (long)n);
+}
+
 /* windows moved: DCs out for them see the new place */
 void refresh_dcs(void)
 {
@@ -461,6 +513,7 @@ void refresh_dcs(void)
         if (d->hwnd && valid_wnd(d->hwnd) && (d->flags & (DCE_INUSE | DCE_OWN)))
             setup_dc(d, PW(d->hwnd));
     }
+    amiga_covers();
 }
 
 HDC WINAPI GetDC(HWND h)
