@@ -58,7 +58,7 @@ PCLS find_class(LPCSTR name, HINSTANCE hinst)
     PCLS c, sys = 0;
     if (!a)
         return 0;
-    for (c = (PCLS)classes; c; c = (PCLS)c->next) {
+    for (c = (PCLS)NP0(classes); c; c = (PCLS)NP0(c->next)) {
         if (c->atom != a)
             continue;
         if (c->hModule == m && m && !IS_SYSTEM(c))
@@ -86,7 +86,7 @@ static PCLS register_class(const WNDCLASS __far *wc, BOOL system)
     ATOM a = name_atom(wc->lpszClassName);
     WORD menu = 0;
     if (a)
-        for (c = (PCLS)classes; c; c = (PCLS)c->next)
+        for (c = (PCLS)NP0(classes); c; c = (PCLS)NP0(c->next))
             if (c->atom == a && c->hModule == m)
                 return 0;               /* already registered by this module */
     a = int_name(wc->lpszClassName);
@@ -98,7 +98,7 @@ static PCLS register_class(const WNDCLASS __far *wc, BOOL system)
     if (wc->lpszMenuName && !ISATOM(wc->lpszMenuName) && *wc->lpszMenuName)
         menu = uh_strdup(wc->lpszMenuName);
     c = menu || !wc->lpszMenuName || ISATOM(wc->lpszMenuName) || !*wc->lpszMenuName ?
-        (PCLS)LocalAlloc(LPTR, sizeof(CLS) + (wc->cbClsExtra > 0 ? wc->cbClsExtra : 0)) : (PCLS)0;
+        (PCLS)NP0(LocalAlloc(LPTR, sizeof(CLS) + (wc->cbClsExtra > 0 ? wc->cbClsExtra : 0))) : (PCLS)0;
     if (!c) {
         uh_free(&uhStr, menu);
         if (a >= 0xC000u)
@@ -147,7 +147,7 @@ ATOM WINAPI RegisterClass(const WNDCLASS __far *wc)
 static void free_class(PCLS c)
 {
     WORD *link;
-    for (link = &classes; *link; link = &((PCLS)*link)->next)
+    for (link = &classes; *link; link = &((PCLS)NP0(*link))->next)
         if (*link == (WORD)c) {
             *link = c->next;
             break;
@@ -187,7 +187,7 @@ void purge_classes(HMODULE m)
     PCLS c;
     if (!m || m == hModUser)
         return;
-    for (c = (PCLS)classes; c; c = (PCLS)n) {
+    for (c = (PCLS)NP0(classes); c; c = (PCLS)NP0(n)) {
         n = c->next;
         if (c->hModule == m && !c->cwnd)
             free_class(c);
@@ -198,7 +198,7 @@ void purge_classes(HMODULE m)
 BOOL class_uses(HANDLE h)
 {
     PCLS c;
-    for (c = (PCLS)classes; c; c = (PCLS)c->next)
+    for (c = (PCLS)NP0(classes); c; c = (PCLS)NP0(c->next))
         if ((HANDLE)c->hIcon == h || (HANDLE)c->hCursor == h)
             return TRUE;
     return FALSE;
@@ -234,7 +234,7 @@ int WINAPI GetClassName(HWND h, LPSTR buf, int n)
     PCLS c;
     if (!w || n <= 0 || GP_BADP(buf))
         return 0;
-    c = (PCLS)w->cls;
+    c = (PCLS)NP0(w->cls);
     if (c->atom < 0xC000u) {
         /* an integer atom: "#nnnnn" */
         char t[8];
@@ -265,7 +265,7 @@ WORD WINAPI GetClassWord(HWND h, int i)
     WORD __far *p;
     if (!w)
         return 0;
-    c = (PCLS)w->cls;
+    c = (PCLS)NP0(w->cls);
     switch (i) {
     case GCW_HBRBACKGROUND: return (WORD)c->hbrBackground;
     case GCW_HCURSOR: return (WORD)c->hCursor;
@@ -287,7 +287,7 @@ WORD WINAPI SetClassWord(HWND h, int i, WORD v)
     WORD old, __far *p;
     if (!w)
         return 0;
-    c = (PCLS)w->cls;
+    c = (PCLS)NP0(w->cls);
     switch (i) {
     case GCW_HBRBACKGROUND: old = (WORD)c->hbrBackground; c->hbrBackground = (HBRUSH)v; return old;
     case GCW_HCURSOR: old = (WORD)c->hCursor; c->hCursor = (HCURSOR)v; return old;
@@ -310,7 +310,7 @@ LONG WINAPI GetClassLong(HWND h, int i)
     LONG __far *p;
     if (!w)
         return 0;
-    c = (PCLS)w->cls;
+    c = (PCLS)NP0(w->cls);
     if (i == GCL_WNDPROC)
         return (LONG)c->lpfnWndProc;
     if (i == GCL_MENUNAME)
@@ -326,7 +326,7 @@ LONG WINAPI SetClassLong(HWND h, int i, LONG v)
     LONG old, __far *p;
     if (!w)
         return 0;
-    c = (PCLS)w->cls;
+    c = (PCLS)NP0(w->cls);
     if (i == GCL_WNDPROC) {
         old = (LONG)c->lpfnWndProc;
         c->lpfnWndProc = (WNDPROC)v;

@@ -204,7 +204,7 @@ static BOOL at_top(PWND w)
         /* (a child icon's own title just above it does not count: US46
            on 3.1, an MDI child made minimised stayed under its title) */
         if (w->hwndParent != hwndDesktop && PW(s)->hwndOwner == h &&
-            ((PCLS)PW(s)->cls)->atom == 32772)
+            ((PCLS)NP0(PW(s)->cls))->atom == 32772)
             continue;
         else if (!(PW(s)->exstyle & WS_EX_TOPMOST) || (w->exstyle & WS_EX_TOPMOST) ||
             w->hwndParent != hwndDesktop)
@@ -233,7 +233,7 @@ static int pos_group(PWND w, HWND after, HWND *grp, int *k)
         if (after == HWND_TOP)
             grp[n++] = me;
         for (s = d->hwndChild; s && n < NGRP - 2; s = PW(s)->hwndNext)
-            if (s != me && s != owner && PW(s)->hwndOwner == owner && ((PCLS)PW(s)->cls)->atom != 32772)
+            if (s != me && s != owner && PW(s)->hwndOwner == owner && ((PCLS)NP0(PW(s)->cls))->atom != 32772)
                 grp[n++] = s;
         if (after == HWND_BOTTOM) {
             *k = n;
@@ -243,7 +243,7 @@ static int pos_group(PWND w, HWND after, HWND *grp, int *k)
     } else if (after == HWND_TOP) {
         /* up: the windows it owns, then it */
         for (s = d->hwndChild; s && n < NGRP - 1; s = PW(s)->hwndNext)
-            if (s != me && PW(s)->hwndOwner == me && ((PCLS)PW(s)->cls)->atom != 32772)
+            if (s != me && PW(s)->hwndOwner == me && ((PCLS)NP0(PW(s)->cls))->atom != 32772)
                 grp[n++] = s;
         *k = n;
         grp[n++] = me;
@@ -373,7 +373,7 @@ static BOOL swp_paint(HWND h, HRGN oldvis, const RECT *oldwin, const RECT *oldcl
     valid = CreateRectRgn(0, 0, 0, 0);
     r = CreateRectRgn(0, 0, 0, 0);
     if (wasvis && nowvis && oldvis && !(flags & SWP_NOCOPYBITS) && !wasmin && !nowmin) {
-        UINT cs = ((PCLS)w->cls)->style;
+        UINT cs = ((PCLS)NP0(w->cls))->style;
         BOOL wch = oldcli->right - oldcli->left != w->rcClient.right - w->rcClient.left;
         BOOL hch = oldcli->bottom - oldcli->top != w->rcClient.bottom - w->rcClient.top;
         if (!sizechg && !(flags & SWP_FRAMECHANGED)) {
@@ -683,7 +683,7 @@ BOOL set_window_pos(HWND h, HWND after, int x, int y, int cx, int cy, UINT flags
     }
     if (flags & SWP_SHOWWINDOW) {
         /* CS_SAVEBITS: the screen under it kept (savebits.c) */
-        if (!(w->style & WS_CHILD) && (((PCLS)w->cls)->style & CS_SAVEBITS))
+        if (!(w->style & WS_CHILD) && (((PCLS)NP0(w->cls))->style & CS_SAVEBITS))
             savebits_show(h);
         w->style |= WS_VISIBLE;
     }

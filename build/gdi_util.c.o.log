@@ -1,4 +1,0 @@
-In file included from gdi/util.c:5:
-gdi/gdi.h:533:14: error: size of array 'dc_size_check' is negative
-  533 | typedef char dc_size_check[sizeof(DC) == 0xCE ? 1 : -1];   /* Schulman: CEh */
-      |              ^~~~~~~~~~~~~

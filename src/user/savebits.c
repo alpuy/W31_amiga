@@ -112,8 +112,8 @@ void savebits_show(HWND h)
     if (nsaved == capsaved) {
         WORD cap = capsaved ? capsaved * 2 : 4;
         SAVED __near *n = saved
-            ? (SAVED __near *)LocalReAlloc((HLOCAL)saved, cap * sizeof(SAVED), LMEM_MOVEABLE)
-            : (SAVED __near *)LocalAlloc(LMEM_FIXED, cap * sizeof(SAVED));
+            ? (SAVED __near *)NP0(LocalReAlloc((HLOCAL)saved, cap * sizeof(SAVED), LMEM_MOVEABLE))
+            : (SAVED __near *)NP0(LocalAlloc(LMEM_FIXED, cap * sizeof(SAVED)));
         if (!n)
             return;
         saved = n;

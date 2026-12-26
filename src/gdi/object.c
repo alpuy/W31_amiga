@@ -82,7 +82,7 @@ static OBJSTUB NEAR *stub_of(HANDLE h, XP *body)
     sz = LocalSize(h);
     if (sz < sizeof(OBJSTUB))
         return 0;
-    o = (OBJSTUB NEAR *)h;
+    o = (OBJSTUB NEAR *)NP0(h);
     if (o->idx >= bt_n || !(s = bt_slot(o->idx)) || !HIWORD(*s))
         return 0;
     /* the body names its stub (in wMetaList, unused by w16) */
@@ -116,8 +116,8 @@ HANDLE obj_alloc(WORD magic, WORD size)
             xfree(body);
             return 0;
         }
-        ((OBJSTUB NEAR *)h)->idx = idx;
-        ((OBJSTUB NEAR *)h)->wMagic = magic;
+        ((OBJSTUB NEAR *)NP0(h))->idx = idx;
+        ((OBJSTUB NEAR *)NP0(h))->wMagic = magic;
         o = xptr(body);
         o->wMetaList = h;
     } else {
@@ -236,7 +236,7 @@ void obj_set_magic(HANDLE h, WORD m)
         return;
     o->wMagic = m;
     if (gdi_extended)
-        ((OBJSTUB NEAR *)h)->wMagic = m;
+        ((OBJSTUB NEAR *)NP0(h))->wMagic = m;
 }
 
 /**

@@ -75,7 +75,7 @@ typedef LB __near *PLB;
 
 static PLB lb_of(HWND h)
 {
-    return (PLB)GetWindowWord(h, 0);
+    return (PLB)NP0(GetWindowWord(h, 0));
 }
 
 static BOOL lb_shown(HWND h);
@@ -1215,7 +1215,7 @@ LRESULT WINAPI __loadds ListBoxWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return DefWindowProc(h, msg, wp, lp);
     }
     if (msg == WM_CREATE) {
-        lb = (PLB)LocalAlloc(LPTR, sizeof(LB));
+        lb = (PLB)NP0(LocalAlloc(LPTR, sizeof(LB)));
         if (!lb)
             return -1;
         SetWindowWord(h, 0, (WORD)lb);

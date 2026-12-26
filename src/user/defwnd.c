@@ -951,9 +951,9 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_PAINT: {
         PAINTSTRUCT ps;
         BeginPaint(h, &ps);
-        if ((w->style & WS_MINIMIZE) && ((PCLS)w->cls)->hIcon) {
+        if ((w->style & WS_MINIMIZE) && ((PCLS)NP0(w->cls))->hIcon) {
             send_message(h, WM_ICONERASEBKGND, (WPARAM)ps.hdc, 0);
-            DrawIcon(ps.hdc, 2, 2, ((PCLS)w->cls)->hIcon);
+            DrawIcon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
         }
         EndPaint(h, &ps);
         return 0;
@@ -961,15 +961,15 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_PAINTICON: {
         PAINTSTRUCT ps;
         BeginPaint(h, &ps);
-        if (((PCLS)w->cls)->hIcon)
-            DrawIcon(ps.hdc, 2, 2, ((PCLS)w->cls)->hIcon);
+        if (((PCLS)NP0(w->cls))->hIcon)
+            DrawIcon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
         EndPaint(h, &ps);
         return 0;
     }
     case WM_ICONERASEBKGND: {
         /* the parent's background behind the icon */
         PWND p = PW(w->hwndParent);
-        HBRUSH b = p && p->hwndParent ? ((PCLS)p->cls)->hbrBackground :
+        HBRUSH b = p && p->hwndParent ? ((PCLS)NP0(p->cls))->hbrBackground :
                    (HBRUSH)(COLOR_BACKGROUND + 1);
         RECT r;
         GetClientRect(h, &r);
@@ -981,7 +981,7 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 1;
     }
     case WM_ERASEBKGND: {
-        HBRUSH b = ((PCLS)w->cls)->hbrBackground;
+        HBRUSH b = ((PCLS)NP0(w->cls))->hbrBackground;
         RECT r;
         DWORD org;
         if (!b)
@@ -1131,8 +1131,8 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             send_message(w->hwndParent, WM_SETCURSOR, wp, lp))
             return 1;
         if (LOWORD(lp) == HTCLIENT) {
-            if (((PCLS)w->cls)->hCursor)
-                SetCursor(((PCLS)w->cls)->hCursor);
+            if (((PCLS)NP0(w->cls))->hCursor)
+                SetCursor(((PCLS)NP0(w->cls))->hCursor);
             return 0;
         }
         if (LOWORD(lp) == HTERROR && (HIWORD(lp) == WM_LBUTTONDOWN))
@@ -1220,7 +1220,7 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 HWND c;
                 for (c = h; c && valid_wnd(c); c = PW(c)->hwndParent)
                     if (PW(c)->hwndParent && valid_wnd(PW(c)->hwndParent) &&
-                        ((PCLS)PW(PW(c)->hwndParent)->cls)->lpfnWndProc ==
+                        ((PCLS)NP0(PW(PW(c)->hwndParent)->cls))->lpfnWndProc ==
                         (WNDPROC)MDIClientWndProc) {
                         /* maximised, its system menu is in the frame's
                            bar and opens there (mdi.c) */

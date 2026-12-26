@@ -112,7 +112,7 @@ static void new_rect(RECT *r, const RECT *r0, UINT hit, int dx, int dy, POINT mn
    window. */
 static HCURSOR drag_icon_cursor(HWND h, PWND w)
 {
-    HICON i = ((PCLS)w->cls)->hIcon;
+    HICON i = ((PCLS)NP0(w->cls))->hIcon;
     if (!i) {
         i = (HICON)(WORD)send_message(h, WM_QUERYDRAGICON, 0, 0);
         if (!valid_wnd(h))
@@ -198,7 +198,7 @@ BOOL track_window(HWND h, UINT hit, BOOL keyboard)
                 if ((w = valid_wnd(h)) == 0)
                     return FALSE;
                 if (icur) {
-                    made = icur != ((PCLS)w->cls)->hIcon ? icur : 0;
+                    made = icur != ((PCLS)NP0(w->cls))->hIcon ? icur : 0;
                     icon_drag_hide(h, TRUE);
                     hidden = TRUE;
                     menu_mode++;        /* the pointer is the drag's */

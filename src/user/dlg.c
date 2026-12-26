@@ -1024,7 +1024,7 @@ static BOOL edit_wants_return(HWND h)
     if (!w || (w->style & (ES_MULTILINE | ES_WANTRETURN)) != ES_MULTILINE)
         return TRUE;
     GetClassName(h, cls, sizeof cls);
-    return lstr_cmpi(cls, "Edit") && ((PCLS)w->cls)->lpfnWndProc != (WNDPROC)EditWndProc;
+    return lstr_cmpi(cls, "Edit") && ((PCLS)NP0(w->cls))->lpfnWndProc != (WNDPROC)EditWndProc;
 }
 
 BOOL WINAPI IsDialogMessage(HWND dlg, MSG __far *m)

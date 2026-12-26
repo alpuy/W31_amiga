@@ -50,7 +50,7 @@ static NPDEVICE dev_load(LPCSTR name, LPCSTR device, LPCSTR output, LPVOID init,
     h = BAIT_LoadLibrary(file);
     if (h < 32)
         return 0;
-    d = (NPDEVICE)LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(DEVICE));
+    d = (NPDEVICE)NP0(LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(DEVICE)));
     if (!d) {
         BAIT_FreeLibrary(h);
         return 0;

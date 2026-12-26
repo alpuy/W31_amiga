@@ -201,7 +201,7 @@ HDC get_dc(HWND h, BOOL window, HRGN clip, WORD flags)
         h = hwndDesktop;
         window = TRUE;          /* the screen (setup_dc) */
     }
-    c = (PCLS)w->cls;
+    c = (PCLS)NP0(w->cls);
     if ((c->style & CS_CLASSDC) && !(c->style & CS_OWNDC) && !window) {
         /* CS_CLASSDC: one DC for all the class's windows, set up for the
            one asking, its state kept between them (US29 dc on 3.1: two
@@ -214,7 +214,7 @@ HDC get_dc(HWND h, BOOL window, HRGN clip, WORD flags)
             dh = new_dce();
             if (!dh)
                 return 0;
-            c = (PCLS)w->cls;
+            c = (PCLS)NP0(w->cls);
             c->hdce = dh;
             DC_(dh)->flags = DCE_OWN | DCE_CLASS | DCE_DIRTY;
         }
@@ -488,7 +488,7 @@ HDC WINAPI U_GETDCEX(HWND h, HRGN clip, DWORD flags)
     /* neither DCX_CACHE (2) nor DCX_USESTYLE (10000h): only a window's
        own or its class's DC (3.1, US54: NULL for a plain window) */
     w = h ? valid_wnd(h) : PW(hwndDesktop);
-    if (!(flags & 0x00010002L) && w && !(((PCLS)w->cls)->style & (CS_OWNDC | CS_CLASSDC)))
+    if (!(flags & 0x00010002L) && w && !(((PCLS)NP0(w->cls))->style & (CS_OWNDC | CS_CLASSDC)))
         return 0;
     /* DCX_LOCKWINDOWUPDATE (400h): through LockWindowUpdate's lock (3.1,
        US54: SIMPLEREGION where GetDC's is NULLREGION) */

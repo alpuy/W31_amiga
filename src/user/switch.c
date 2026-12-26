@@ -116,7 +116,7 @@ HWND group_head(HWND h)
     if (!w || (w->hwndOwner && valid_wnd(w->hwndOwner)))
         return h;
     for (s = PW(hwndDesktop)->hwndChild; s; s = PW(s)->hwndNext)
-        if (PW(s)->hwndOwner == h && ((PCLS)PW(s)->cls)->atom != 32772)
+        if (PW(s)->hwndOwner == h && ((PCLS)NP0(PW(s)->cls))->atom != 32772)
             return s;
     return h;
 }
@@ -126,7 +126,7 @@ static BOOL in_ring(HWND t)
     PWND w = valid_wnd(t);
     PWND p;
     if (!w || t == hwndSwitch || w->hwndParent != hwndDesktop || w->hwndOwner ||
-        !(w->style & WS_VISIBLE) || ((PCLS)w->cls)->atom == 32772)
+        !(w->style & WS_VISIBLE) || ((PCLS)NP0(w->cls))->atom == 32772)
         return FALSE;
     p = valid_wnd(GetLastActivePopup(t));
     if (!p)
@@ -266,7 +266,7 @@ static void box_paint(HDC hdc)
         return;                         /* gone: the box stays as it was */
     if (cool) {
         RECT r;
-        HICON icon = ((PCLS)v->cls)->hIcon;
+        HICON icon = ((PCLS)NP0(v->cls))->hIcon;
         char text[80];
         int n, x;
         HFONT of;
@@ -321,7 +321,7 @@ static void box_paint(HDC hdc)
         SetViewportOrg(hdc, org.x, org.y);
         cr = p->rcClient;
         OffsetRect(&cr, -p->rcWindow.left, -p->rcWindow.top);
-        br = ((PCLS)p->cls)->hbrBackground;
+        br = ((PCLS)NP0(p->cls))->hbrBackground;
         if ((WORD)br && (WORD)br <= COLOR_BTNHIGHLIGHT + 1)
             br = sysbrush[(WORD)br - 1];
         if (br) {

@@ -138,7 +138,8 @@ typedef char FAR        *LPSTR;
 typedef const char FAR  *LPCSTR;
 
 /* Pointer manipulation macros */
-#define MAKELP( sel, off )  ((void FAR*)MAKELONG( (off), (sel) ))
+#define MAKELP( sel, off )  mk_fp( (sel), (off) )
+extern void *mk_fp( unsigned short sel, unsigned short off );
 #define SELECTOROF( lp )    HIWORD( lp )
 #define OFFSETOF( lp )      LOWORD( lp )
 
@@ -254,7 +255,7 @@ typedef SIZE FAR    *LPSIZE;
 #endif
 
 /* Macro to make an instance of the POINT structure for a numeric value */
-#define MAKEPOINT( l )  (*((POINT FAR*)&(l)))
+#define MAKEPOINT( l )  (w68_makepoint((DWORD)(l)))
 
 /* This message should be defined even if NOKERNEL, NOGDI, and NOUSER and all defined. */
 #define WM_SPOOLERSTATUS    0x002A
@@ -537,7 +538,7 @@ typedef SIZE FAR    *LPSIZE;
 #define WN_CONNECTION_CLOSED    0x0036
 
 /* Macro to define a resource identifier */
-#define MAKEINTRESOURCE( i )    ((LPCSTR)MAKELP( 0, (i) ))
+#define MAKEINTRESOURCE( i )    ((LPCSTR)(DWORD)(WORD)(i))
 
 /* Resource types */
 #ifndef NORESOURCE
@@ -644,7 +645,7 @@ typedef SIZE FAR    *LPSIZE;
 #endif
 
 /* Macro to define an atom identifier */
-#define MAKEINTATOM( i )    ((LPCSTR)MAKELP( 0, (i) ))
+#define MAKEINTATOM( i )        ((LPCSTR)(DWORD)(WORD)(i))
 
 /* Kernel-related window messages */
 #ifndef NOMEMMGR
@@ -776,7 +777,7 @@ void WINAPI         Yield( void );
 #ifdef STRICT
 void FAR * WINAPI   LockResource( HGLOBAL );
 #else
-char FAR * WINAPI   LockResource( HGLOBAL );
+void FAR * WINAPI   LockResource( HGLOBAL );
 #endif
 #ifndef NOMEMMGR
 UINT WINAPI         AllocDStoCSAlias( UINT );
@@ -824,7 +825,7 @@ void FAR * WINAPI   GlobalLock( HGLOBAL );
 void FAR * WINAPI   GlobalWire( HGLOBAL );
 void NEAR * WINAPI  LocalLock( HLOCAL );
 #else
-char FAR * WINAPI   GlobalLock( HGLOBAL );
+void FAR * WINAPI   GlobalLock( HGLOBAL );
 char FAR * WINAPI   GlobalWire( HGLOBAL );
 char NEAR * WINAPI  LocalLock( HLOCAL );
 #endif /* STRICT */
@@ -887,9 +888,9 @@ BOOL WINAPI         IsDBCSLeadByte( BYTE );
 #endif /* (WINVER >= 0x030A) */
 
 /* Functions in KEYBOARD.DRV */
-void WINAPI     AnsiToOem( const char __huge *, char __huge * );
+int WINAPI     AnsiToOem( const char __huge *, char __huge * );
 void WINAPI     AnsiToOemBuff( LPCSTR, LPSTR, UINT );
-void WINAPI     OemToAnsi( const char __huge *, char __huge * );
+int WINAPI     OemToAnsi( const char __huge *, char __huge * );
 void WINAPI     OemToAnsiBuff( LPCSTR, LPSTR, UINT );
 #ifndef NOKEYBOARDINFO
 int WINAPI      GetKBCodePage( void );
@@ -1984,6 +1985,7 @@ typedef struct tagPOINTFX {
     FIXED   y;
 } POINTFX;
 typedef POINTFX FAR *LPPOINTFX;
+#include <w68pt.h>
 #endif
 #endif
 

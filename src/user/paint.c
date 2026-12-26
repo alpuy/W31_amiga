@@ -488,7 +488,7 @@ BOOL paint_message(HQUEUE hq, HWND hf, MSG __far *m)
     /* a minimised window of a class with an icon gets WM_PAINTICON, which
        DefWindowProc answers by drawing the icon (3.1 SDK), wParam 1 (3.1,
        US43) */
-    m->message = ((PW(h)->style & WS_MINIMIZE) && ((PCLS)PW(h)->cls)->hIcon) ? WM_PAINTICON : WM_PAINT;
+    m->message = ((PW(h)->style & WS_MINIMIZE) && ((PCLS)NP0(PW(h)->cls))->hIcon) ? WM_PAINTICON : WM_PAINT;
     m->wParam = m->message == WM_PAINTICON;
     m->lParam = 0;
     m->time = GetTickCount();
@@ -535,7 +535,7 @@ HDC WINAPI BeginPaint(HWND h, PAINTSTRUCT __far *ps)
     validate_all(w);
     /* USER's own controls paint in their own area, as they did before
        GetDC gave them their parent's (CS_PARENTDC, dc.c) */
-    ps->hdc = get_dc(h, FALSE, upd, ((PCLS)w->cls)->hModule == hModUser ? DCX_OWNCLIENT : 0);
+    ps->hdc = get_dc(h, FALSE, upd, ((PCLS)NP0(w->cls))->hModule == hModUser ? DCX_OWNCLIENT : 0);
     DeleteObject(upd);
     /* rcPaint is the DC's clip box, and the background is erased only
        when it is not empty; fErase is 4 when WM_ERASEBKGND answered 0
@@ -545,7 +545,7 @@ HDC WINAPI BeginPaint(HWND h, PAINTSTRUCT __far *ps)
     ps->fErase = 0;
     if (GetClipBox(ps->hdc, &ps->rcPaint) == NULLREGION)
         SetRectEmpty(&ps->rcPaint);
-    else if (erase && !send_message(h, ((w->style & WS_MINIMIZE) && ((PCLS)w->cls)->hIcon) ?
+    else if (erase && !send_message(h, ((w->style & WS_MINIMIZE) && ((PCLS)NP0(w->cls))->hIcon) ?
                                     WM_ICONERASEBKGND : WM_ERASEBKGND, (WPARAM)ps->hdc, 0))
         ps->fErase = 4;
     ps->fRestore = 0;
@@ -579,7 +579,7 @@ void update_window(HWND h, BOOL children)
         if (w->hq == cur_hq() || !booted) {
             /* (an icon's: WM_PAINTICON, as GetMessage's below; 3.1,
                US43: UpdateWindow of a window shown minimised) */
-            BOOL icon = (w->style & WS_MINIMIZE) && ((PCLS)w->cls)->hIcon;
+            BOOL icon = (w->style & WS_MINIMIZE) && ((PCLS)NP0(w->cls))->hIcon;
             validate_parents(w);
             w->flags |= WF_PAINTPENDING;
             send_message(h, icon ? WM_PAINTICON : WM_PAINT, icon, 0);
@@ -639,10 +639,10 @@ static void sync_self(HWND h)
     if ((w->flags & (WF_ERASEBKGND | WF_ERASEFAILED)) == WF_ERASEBKGND && w->hrgnUpdate) {
         HRGN upd = CreateRectRgnIndirect(&w->rcClient);
         HDC hdc;
-        BOOL icon = (w->style & WS_MINIMIZE) && ((PCLS)w->cls)->hIcon;
+        BOOL icon = (w->style & WS_MINIMIZE) && ((PCLS)NP0(w->cls))->hIcon;
         LRESULT r;
         CombineRgn(upd, upd, w->hrgnUpdate, RGN_AND);
-        hdc = get_dc(h, FALSE, upd, ((PCLS)w->cls)->hModule == hModUser ? DCX_OWNCLIENT : 0);
+        hdc = get_dc(h, FALSE, upd, ((PCLS)NP0(w->cls))->hModule == hModUser ? DCX_OWNCLIENT : 0);
         r = send_message(h, icon ? WM_ICONERASEBKGND : WM_ERASEBKGND, (WPARAM)hdc, 0);
         release_dc(h, hdc);
         DeleteObject(upd);

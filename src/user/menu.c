@@ -813,7 +813,7 @@ extern LRESULT WINAPI __loadds MDIClientWndProc(HWND, UINT, WPARAM, LPARAM);
 static BOOL is_mdi_child(PWND w)
 {
     PWND p = (w->style & WS_CHILD) ? valid_wnd(w->hwndParent) : (PWND)0;
-    return p && ((PCLS)p->cls)->lpfnWndProc == (WNDPROC)MDIClientWndProc;
+    return p && ((PCLS)NP0(p->cls))->lpfnWndProc == (WNDPROC)MDIClientWndProc;
 }
 
 /* the shared system menu for a window */
@@ -1141,7 +1141,7 @@ int menu_bar_height(PWND w, int width)
     if (!m)
         return 0;
     od_owner = HW(w);
-    return layout_bar(m, width, (((PCLS)w->cls)->style & CS_BYTEALIGNCLIENT) != 0) +
+    return layout_bar(m, width, (((PCLS)NP0(w->cls))->style & CS_BYTEALIGNCLIENT) != 0) +
            sysmet[SM_CYBORDER];
 }
 
@@ -1315,7 +1315,7 @@ void menu_draw_bar(HDC hdc, PWND w, int x, int y, int width)
     if (!m)
         return;
     od_owner = HW(w);
-    layout_bar(m, width, (((PCLS)w->cls)->style & CS_BYTEALIGNCLIENT) != 0);
+    layout_bar(m, width, (((PCLS)NP0(w->cls))->style & CS_BYTEALIGNCLIENT) != 0);
     m->hwnd = HW(w);
     old = SelectObject(hdc, GetStockObject(SYSTEM_FONT));
     SetRect(&r, x, y, x + width, y + m->cy);

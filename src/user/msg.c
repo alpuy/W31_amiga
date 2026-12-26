@@ -257,7 +257,7 @@ static WNDPROC wnd_proc_of(PWND w)
     WNDPROC f = w->lpfnWndProc;
     if (!hqAppExit || w->hq != hqAppExit || user_proc((FARPROC)f))
         return f;
-    f = w->cls ? ((PCLS)w->cls)->lpfnWndProc : 0;
+    f = w->cls ? ((PCLS)NP0(w->cls))->lpfnWndProc : 0;
     return user_proc((FARPROC)f) ? f : 0;
 }
 
@@ -366,7 +366,7 @@ static WORD smsgs;
 static void smsg_free(PSMSG s)
 {
     WORD *l;
-    for (l = &smsgs; *l; l = &((PSMSG)*l)->all)
+    for (l = &smsgs; *l; l = &((PSMSG)NP0(*l))->all)
         if (*l == (WORD)s) {
             *l = s->all;
             break;
@@ -382,7 +382,7 @@ static BOOL smsg_unqueue(PSMSG s)
     if (!s->to)
         return FALSE;
     tq = q_of(s->to);
-    for (l = &tq->sent; *l; l = &((PSMSG)*l)->next)
+    for (l = &tq->sent; *l; l = &((PSMSG)NP0(*l))->next)
         if (*l == (WORD)s) {
             *l = s->next;
             s->next = 0;
@@ -409,13 +409,13 @@ void smsg_queue_gone(HQUEUE hq, HQUEUE nhq)
 {
     PSMSG s;
     WORD n;
-    for (s = (PSMSG)smsgs; s; s = (PSMSG)n) {
+    for (s = (PSMSG)NP0(smsgs); s; s = (PSMSG)NP0(n)) {
         n = s->all;
         if (nhq) {
             if (s->to == hq && smsg_unqueue(s)) {
                 QUEUE __far *q = q_of(nhq);
                 WORD __far *l;
-                for (l = &q->sent; *l; l = &((PSMSG)*l)->next)
+                for (l = &q->sent; *l; l = &((PSMSG)NP0(*l))->next)
                     ;
                 *l = (WORD)s;
                 s->to = nhq;
@@ -461,7 +461,7 @@ static void receive_sent(HQUEUE hq)
         PWND w;
         LONG r;
         HQUEUE from;
-        s = (PSMSG)q->sent;
+        s = (PSMSG)NP0(q->sent);
         q->sent = s->next;
         s->next = 0;
         if (!q->sent)
@@ -510,7 +510,7 @@ LONG send_message(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     if (!to || to == me || !me || !booted)
         return call_sent(w, h, msg, wp, lp, FALSE);
     /* another task's window */
-    s = (PSMSG)LocalAlloc(LPTR, sizeof(SMSG));
+    s = (PSMSG)NP0(LocalAlloc(LPTR, sizeof(SMSG)));
     if (!s)
         return 0;
     s->from = me;
@@ -524,7 +524,7 @@ LONG send_message(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     {
         QUEUE __far *tq = q_of(to);
         WORD __far *l;
-        for (l = &tq->sent; *l; l = &((PSMSG)*l)->next)
+        for (l = &tq->sent; *l; l = &((PSMSG)NP0(*l))->next)
             ;
         *l = (WORD)s;
     }
@@ -565,7 +565,7 @@ void WINAPI ReplyMessage(LRESULT r)
     PSMSG s;
     if (!hq || !q_of(hq)->insend)
         return;
-    s = (PSMSG)q_of(hq)->insend;        /* held: not freed under us */
+    s = (PSMSG)NP0(q_of(hq)->insend);        /* held: not freed under us */
     if (!s->done && !s->orphan && s->from) {
         HQUEUE from = s->from;
         smsg_reply(s, r);

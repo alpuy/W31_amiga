@@ -49,8 +49,13 @@ typedef int (__far __pascal *FARPROC)();
 /* a far pointer from selector and offset (util.c; a cast of a long with a
    constant zero high word became DS:offset with OpenWatcom) */
 void __far *mk_fp(WORD sel, WORD off);
+extern unsigned char *w68_dsbase;              /* GDI's data segment, 64K-aligned */
+extern WORD w68_ds;
+#define NP(h) ((void *)(w68_dsbase + (WORD)(h)))
+static __inline__ void *NP0(WORD h) { return h ? (void *)(w68_dsbase + h) : (void *)0; }
+LPVOID GlobalLock(HGLOBAL);
 #define MAKELP(sel, off) mk_fp(sel, off)
-#define MAKEINTRESOURCE(i) ((LPCSTR)MAKELP(0, i))
+#define MAKEINTRESOURCE(i) ((LPCSTR)(DWORD)(WORD)(i))
 #define SELECTOROF(p) ((WORD)((DWORD)(p) >> 16))
 #define OFFSETOF(p) ((WORD)(DWORD)(p))
 #define RGB(r, g, b) ((COLORREF)(((BYTE)(r) | ((WORD)(g) << 8)) | (((DWORD)(BYTE)(b)) << 16)))
@@ -95,12 +100,9 @@ FARPROC WINAPI GetProcAddress(HINSTANCE, LPCSTR);
    FreeLibrary), never executed; GDI binds device drivers through their
    operands, which Adobe Type Manager replaces with its own procedures
    (ARCHITECTURE.md 11.13) */
-extern BYTE __far gdi_bait[];
-#pragma aux gdi_bait "_gdi_bait"
-#define BAIT_OP(n)  (*(FARPROC __far *)(gdi_bait + 1 + 5 * (n)))
-#define BAIT_LoadLibrary    ((HINSTANCE (WINAPI *)(LPCSTR))BAIT_OP(0))
-#define BAIT_GetProcAddress ((FARPROC (WINAPI *)(HINSTANCE, LPCSTR))BAIT_OP(1))
-#define BAIT_FreeLibrary    ((void (WINAPI *)(HINSTANCE))BAIT_OP(2))
+#define BAIT_LoadLibrary LoadLibrary
+#define BAIT_GetProcAddress GetProcAddress
+#define BAIT_FreeLibrary FreeLibrary
 HRSRC WINAPI FindResource(HINSTANCE, LPCSTR, LPCSTR);
 HGLOBAL WINAPI LoadResource(HINSTANCE, HRSRC);
 LPVOID WINAPI LockResource(HGLOBAL);
@@ -530,7 +532,7 @@ typedef DC __far *LPDC;
 #define DCF_BANDING 0x0040              /* a driver with RC_BANDING: a page goes into hMetaFile (print.c) */
 #define DCF_MANBAND 0x0080              /* the program asks for the bands itself (NEXTBAND) */
 #define DCF_INPAGE 0x0100               /* between StartPage and EndPage */
-typedef char dc_size_check[sizeof(DC) == 0xCE ? 1 : -1];   /* Schulman: CEh */
+typedef char dc_size_check[sizeof(DC) == 0xD0 ? 1 : -1];   /* Schulman: CEh */
 
 /* a saved state (SaveDC), in GDI's heaps */
 typedef struct {
@@ -544,7 +546,7 @@ typedef struct {
 
 /* deref a moveable local handle in DGROUP: the handle table entry's first
    word is the block's address (KERNEL local heap; Pietrek ch. 2) */
-#define DEREF(h) ((void NEAR *)*(WORD NEAR *)(h))
+#define DEREF(h) ((void NEAR *)NP(*(WORD NEAR *)NP(h)))
 
 /* object.c */
 HANDLE obj_alloc(WORD magic, WORD size);

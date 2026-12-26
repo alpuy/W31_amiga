@@ -1118,7 +1118,7 @@ BOOL input_message(HQUEUE hq, HWND hf, UINT lo, UINT hi, BOOL remove, MSG __far 
                     iabs(pt.x - lastclick_pt.x) <= sysmet[SM_CXDOUBLECLK] / 2 &&
                     iabs(pt.y - lastclick_pt.y) <= sysmet[SM_CYDOUBLECLK] / 2 &&
                     valid_wnd(target) &&        /* (gone after WM_SETCURSOR: USER audit, H6) */
-                    ((((PCLS)PW(target)->cls)->style & CS_DBLCLKS) || hit != HTCLIENT)) {
+                    ((((PCLS)NP0(PW(target)->cls))->style & CS_DBLCLKS) || hit != HTCLIENT)) {
                     m->message = e.msg + 2;     /* ...DBLCLK */
                     lastclick_msg = 0;
                 } else {

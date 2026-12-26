@@ -148,8 +148,8 @@ static CLIPFMT *add_fmt(UINT fmt)
     if (clip_n == clip_cap) {
         WORD cap = clip_cap ? clip_cap * 2 : 8;
         CLIPFMT __near *n = clip_fmts
-            ? (CLIPFMT __near *)LocalReAlloc((HLOCAL)clip_fmts, cap * sizeof(CLIPFMT), LMEM_MOVEABLE)
-            : (CLIPFMT __near *)LocalAlloc(LMEM_FIXED, cap * sizeof(CLIPFMT));
+            ? (CLIPFMT __near *)NP0(LocalReAlloc((HLOCAL)clip_fmts, cap * sizeof(CLIPFMT), LMEM_MOVEABLE))
+            : (CLIPFMT __near *)NP0(LocalAlloc(LMEM_FIXED, cap * sizeof(CLIPFMT)));
         if (!n)
             return NULL;
         clip_fmts = n;

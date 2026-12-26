@@ -372,7 +372,7 @@ BOOL WINAPI ExitWindows(DWORD rc, UINT reserved)
     for (h = PW(hwndDesktop)->hwndChild; h; h = PW(h)->hwndNext)
         if (PW(h)->hq != me)
             n++;
-    list = n ? (HWND __near *)LocalAlloc(LPTR, n * sizeof(HWND)) : (HWND __near *)0;
+    list = n ? (HWND __near *)NP0(LocalAlloc(LPTR, n * sizeof(HWND))) : (HWND __near *)0;
     if (n && !list)
         return FALSE;
     k = 0;

@@ -21,6 +21,14 @@
 #define NEAR_P  __near
 
 typedef WORD HQUEUE;
+extern BYTE *w68_dsbase;                /* USER's data segment, 64K-aligned */
+extern WORD w68_ds;
+#define NP(h) ((void *)(w68_dsbase + (WORD)(h)))
+static __inline__ void *NP0(WORD h) { return h ? (void *)(w68_dsbase + h) : (void *)0; }
+#define MK_FP(s, o) mk_fp((s), (o))
+#define FP_SEG(p) ((WORD)((DWORD)(p) >> 16))
+#define FP_OFF(p) ((WORD)(DWORD)(p))
+#include "dosapi.h"
 
 /* ---- imports that windows.h does not declare (user/user.lnk binds them
    by ordinal; sources: the NE import tables of Windows 3.1's USER
@@ -99,18 +107,14 @@ ATOM __far __cdecl at_add(WORD sel, LPCSTR s);                    /* on the */
 ATOM __far __cdecl at_find(WORD sel, LPCSTR s);                   /* atom table */
 ATOM __far __cdecl at_delete(WORD sel, ATOM a);                   /* of the heap */
 UINT __far __cdecl at_name(WORD sel, ATOM a, LPSTR buf, int n);   /* in sel */
-WORD get_ds(void);
-#pragma aux get_ds = "mov ax, ds" value [ax];
-WORD get_ss(void);
-#pragma aux get_ss = "mov ax, ss" value [ax];
-WORD irq_off(void);
-#pragma aux irq_off = "pushf" "pop ax" "cli" value [ax];
+#define get_ds() w68_ds
+#define get_ss() w68_ds
+#define irq_off() 0
 /* the flags back, interrupts enabled explicitly when they were: in 386
  * Enhanced mode Windows' code runs below IOPL, where POPF leaves IF alone,
  * and interrupts stayed off after every message call (ARCHITECTURE.md
  * 12.14: QuickTime's movie at half speed, timer ticks held off) */
-void irq_restore(WORD);
-#pragma aux irq_restore = "push ax" "test ah, 2" "jz L1" "sti" "L1:" "popf" parm [ax];
+#define irq_restore(f) ((void)(f))
 
 /* ---- windows (win.c) ---- */
 typedef struct WND {            /* layout: Pietrek, Windows Internals, table 4-2 */

@@ -66,7 +66,7 @@ WORD local_strdup(LPCSTR s)
     if (!s)
         return 0;
     n = lstr_len(s);
-    p = (char __near *)LocalAlloc(LMEM_FIXED, n + 1);
+    p = (char __near *)NP0(LocalAlloc(LMEM_FIXED, n + 1));
     if (p)
         fmemcpy((char __far *)p, s, n + 1);
     return (WORD)p;

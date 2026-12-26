@@ -59,7 +59,7 @@ static HBITMAP bmCombo;
 
 static PCB cb_of(HWND h)
 {
-    return (PCB)GetWindowWord(h, 0);
+    return (PCB)NP0(GetWindowWord(h, 0));
 }
 
 static UINT kind(HWND h)
@@ -363,7 +363,7 @@ LRESULT WINAPI __loadds ComboBoxWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         CREATESTRUCT __far *cs = (CREATESTRUCT __far *)lp;
         DWORD s = cs->style, ls;
         HINSTANCE hi = cs->hInstance;
-        c = (PCB)LocalAlloc(LPTR, sizeof(CB));
+        c = (PCB)NP0(LocalAlloc(LPTR, sizeof(CB)));
         if (!c)
             return -1;
         SetWindowWord(h, 0, (WORD)c);

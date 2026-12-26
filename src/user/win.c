@@ -19,7 +19,7 @@ BOOL no_byte_align;             /* set around Tile/Cascade's moves (mdi.c) */
 void byte_align(PWND w, BOOL made)
 {
     int dx;
-    WORD cs = ((PCLS)w->cls)->style;
+    WORD cs = ((PCLS)NP0(w->cls))->style;
     if (no_byte_align)
         return;
     /* CS_BYTEALIGNWINDOW only when the window is made, not when it is
@@ -121,7 +121,7 @@ PWND wnd_of(WORD h)
         return 0;
     if (!ext_user_heap)
         return (PWND)MK_FP(get_ds(), h);
-    st = (STUB __near *)h;
+    st = (STUB __near *)NP0(h);
     if ((st->sig & 0xFF00) != STUB_SIG || (st->sig & 0xFF) >= nwndheaps)
         return (PWND)(WND __near *)&dummy_wnd;
     return (PWND)MK_FP(uhWnd[st->sig & 0xFF].sel, st->off + 2);
@@ -141,7 +141,7 @@ static HWND alloc_wnd(WORD size)
     WORD i, off = 0;
     if (!ext_user_heap)
         return (HWND)LocalAlloc(LPTR, size);
-    st = (STUB __near *)LocalAlloc(LPTR, sizeof(STUB));
+    st = (STUB __near *)NP0(LocalAlloc(LPTR, sizeof(STUB)));
     if (!st)
         return 0;
     for (i = 0; !off; i++) {
@@ -162,7 +162,7 @@ static HWND alloc_wnd(WORD size)
 
 static void free_wnd(HWND h)
 {
-    STUB __near *st = (STUB __near *)(WORD)h;
+    STUB __near *st = (STUB __near *)NP0((WORD)h);
     if (ext_user_heap)
         uh_free(&uhWnd[st->sig & 0xFF], st->off);
     LocalFree((HLOCAL)h);
@@ -182,10 +182,10 @@ static WORD local_fixed_size(WORD p)
     if (!last_off) {
         if (info && !(info & 3) && info >= 0x10) {
             WORD ia = info - 4;
-            WORD isz = *(WORD __near *)(ia + 2) - ia;
-            if (isz >= 0x2E && *(WORD __near *)(info + 0x28) == 0x484C)
+            WORD isz = *(WORD __near *)NP0((ia + 2)) - ia;
+            if (isz >= 0x2E && *(WORD __near *)NP0((info + 0x28)) == 0x484C)
                 last_off = 0x0A;        /* KRNL386: LI_LAST = 0x0A, LI_MAGIC = 0x28 */
-            else if (isz >= 0x28 && *(WORD __near *)(info + 0x22) == 0x484C)
+            else if (isz >= 0x28 && *(WORD __near *)NP0((info + 0x22)) == 0x484C)
                 last_off = 0x08;        /* KRNL286: LI_LAST = 0x08, LI_MAGIC = 0x22 */
             else
                 last_off = 0xFF;
@@ -195,19 +195,19 @@ static WORD local_fixed_size(WORD p)
     }
     if (last_off == 0xFF || !info)
         return LocalSize((HLOCAL)p);
-    first = *(WORD __near *)(info + 0x06);
-    last = *(WORD __near *)(info + last_off);
+    first = *(WORD __near *)NP0((info + 0x06));
+    last = *(WORD __near *)NP0((info + last_off));
     a = p - 4;
     if (a <= first || a >= last)
         return 0;
-    pv = *(WORD __near *)a;
+    pv = *(WORD __near *)NP0(a);
     if ((pv & 3) != 1)                  /* LA_BUSY | !LA_MOVEABLE */
         return 0;
     pv &= ~3;
-    nx = *(WORD __near *)(a + 2);
+    nx = *(WORD __near *)NP0((a + 2));
     if (nx <= a || nx > last || pv >= a || pv < first)
         return 0;
-    if (*(WORD __near *)(pv + 2) != a || (*(WORD __near *)nx & ~3) != a)
+    if (*(WORD __near *)NP0((pv + 2)) != a || (*(WORD __near *)NP0(nx) & ~3) != a)
         return 0;
     return nx - a - 4;
 }
@@ -223,7 +223,7 @@ PWND valid_wnd(HWND h)
     if (sz < (ext_user_heap ? sizeof(STUB) : sizeof(WND)))
         return 0;
     if (ext_user_heap) {
-        STUB __near *st = (STUB __near *)(WORD)h;
+        STUB __near *st = (STUB __near *)NP0((WORD)h);
         UHEAP *hp;
         if ((st->sig & 0xFF00) != STUB_SIG || (st->sig & 0xFF) >= nwndheaps || (st->off & 1))
             return 0;
@@ -238,7 +238,7 @@ PWND valid_wnd(HWND h)
        (any block of WND's size with a word at 1Ch passed before: USER audit,
        item 9). A class with windows is never freed (UnregisterClass and
        the module's end leave it), so a window's class is a live one. */
-    if (local_fixed_size(w->cls) < sizeof(CLS) || ((PCLS)w->cls)->sig != CLS_SIG)
+    if (local_fixed_size(w->cls) < sizeof(CLS) || ((PCLS)NP0(w->cls))->sig != CLS_SIG)
         return 0;
     return w;
 }
@@ -368,7 +368,7 @@ static BOOL told_of(HWND h)
     if (!w || (w->style & WS_CHILD) || w->hwndOwner || h == hwndDesktop ||
         w->lpfnWndProc == (WNDPROC)ComboLBoxWndProc)
         return FALSE;
-    a = ((PCLS)w->cls)->atom;           /* USER's own but dialogs (32770) */
+    a = ((PCLS)NP0(w->cls))->atom;           /* USER's own but dialogs (32770) */
     return a < 32768 || a > 32772 || a == 32770;
 }
 
@@ -692,7 +692,7 @@ static void free_window(PWND w)
        good, and a CS_OWNDC window's DC went to the next window given the
        same handle (USER audit, item 14) */
     free_window_dcs(h);
-    ((PCLS)w->cls)->cwnd--;
+    ((PCLS)NP0(w->cls))->cwnd--;
     w->cls = 0;
     w->flags |= 0x8000;
     free_wnd(h);
@@ -850,7 +850,7 @@ static HWND next_after_destroy(HWND h, HQUEUE hq)
     for (t = PW(hwndDesktop)->hwndChild; t; t = PW(t)->hwndNext) {
         PWND tw = PW(t);
         if (t == h || (h && tw->hwndOwner == h) || !(tw->style & WS_VISIBLE) ||
-            (tw->style & WS_DISABLED) || ((PCLS)tw->cls)->atom == 32772)
+            (tw->style & WS_DISABLED) || ((PCLS)NP0(tw->cls))->atom == 32772)
             continue;
         /* the same program's first, an icon too (US30 show); then another
            program's open window before an icon above it (3.1: Clock
@@ -1207,7 +1207,7 @@ BOOL def_settext(PWND w, LPCSTR s)
 /* ---- window words and longs ---- */
 static void __far *extra_field(PWND w, int i, WORD size)
 {
-    if (i >= 0 && i + size <= (WORD)((PCLS)w->cls)->cbWndExtra)
+    if (i >= 0 && i + size <= (WORD)((PCLS)NP0(w->cls))->cbWndExtra)
         return WND_EXTRA(w) + i;
     return 0;
 }
@@ -1430,7 +1430,7 @@ HWND WINAPI FindWindow(LPCSTR cls, LPCSTR title)
     }
     for (h = PW(hwndDesktop)->hwndChild; h; h = PW(h)->hwndNext) {
         PWND w = PW(h);
-        if (cls && ((PCLS)w->cls)->atom != a)
+        if (cls && ((PCLS)NP0(w->cls))->atom != a)
             continue;
         if (title) {
             def_gettext(w, sizeof buf, buf);

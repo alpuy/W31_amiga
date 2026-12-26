@@ -405,7 +405,7 @@ HICON load_icon_cursor(HINSTANCE hinst, LPCSTR name, BOOL cursor)
     /* (a string name's atom is added once, for a new entry: an AddAtom
        on every call raised its count for good) */
     key = ISATOM(name) ? LOWORD((DWORD)name) : FindAtom(name);
-    for (c = (PCACHE)cache; key && c; c = (PCACHE)c->next)
+    for (c = (PCACHE)NP0(cache); key && c; c = (PCACHE)NP0(c->next))
         if (c->mod == mod && c->id == key && c->cursor == (WORD)cursor)
             return (HICON)c->h;
     r = FindResource(mod ? mod : hinst, name, cursor ? RT_GROUP_CURSOR : RT_GROUP_ICON);
@@ -430,7 +430,7 @@ HICON load_icon_cursor(HINSTANCE hinst, LPCSTR name, BOOL cursor)
         return 0;
     if (!ISATOM(name))
         key = AddAtom(name);
-    c = (PCACHE)LocalAlloc(LPTR, sizeof(CACHE));
+    c = (PCACHE)NP0(LocalAlloc(LPTR, sizeof(CACHE)));
     if (c) {
         c->mod = mod;
         c->id = key;
@@ -457,7 +457,7 @@ void icons_module_gone(HMODULE m)
     if (!m || m == hModUser || m == hModDisplay)
         return;
     while (*link) {
-        c = (PCACHE)*link;
+        c = (PCACHE)NP0(*link);
         if (c->mod != m) {
             link = &c->next;
             continue;
@@ -541,7 +541,7 @@ HCURSOR WINAPI CreateCursor(HINSTANCE hinst, int hx, int hy, int cx, int cy,
 static BOOL is_cached(HGLOBAL h)
 {
     PCACHE c;
-    for (c = (PCACHE)cache; c; c = (PCACHE)c->next)
+    for (c = (PCACHE)NP0(cache); c; c = (PCACHE)NP0(c->next))
         if (c->h == h)
             return TRUE;
     return FALSE;

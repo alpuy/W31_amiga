@@ -662,7 +662,7 @@ static void arrange(HWND client, BOOL tile, WPARAM how)
         act = 0;
     for (s = cw->hwndChild; s; s = PW(s)->hwndNext)
         n++;
-    list = (HWND __near *)LocalAlloc(LPTR, (n + 1) * sizeof(HWND));
+    list = (HWND __near *)NP0(LocalAlloc(LPTR, (n + 1) * sizeof(HWND)));
     if (!list)
         return;
     n = 0;
@@ -1230,7 +1230,7 @@ WORD WINAPI TileChildWindows(HWND parent, WORD flags)
     int n, s, cols, col, k = 0;
     if (!p)
         return 0;
-    list = (HWND __near *)LocalAlloc(LPTR, DESK_MAX * sizeof(HWND));
+    list = (HWND __near *)NP0(LocalAlloc(LPTR, DESK_MAX * sizeof(HWND)));
     if (!list)
         return 0;
     n = desk_list(p, list, DESK_MAX, flags, &icons);
@@ -1259,7 +1259,7 @@ WORD WINAPI CascadeChildWindows(HWND parent, WORD flags)
     int n, i, step = sysmet[SM_CYCAPTION] + 2 * sysmet[SM_CYBORDER], k;
     if (!p)
         return 0;
-    list = (HWND __near *)LocalAlloc(LPTR, DESK_MAX * sizeof(HWND));
+    list = (HWND __near *)NP0(LocalAlloc(LPTR, DESK_MAX * sizeof(HWND)));
     if (!list)
         return 0;
     n = desk_list(p, list, DESK_MAX, flags, &icons);

@@ -20,7 +20,8 @@
  */
 #include "user.h"
 
-#pragma pack(1)
+typedef DOSFIND FINDBUF;
+#if 0
 typedef struct {
     BYTE  reserved[21];
     BYTE  attr;
@@ -28,7 +29,7 @@ typedef struct {
     DWORD size;
     char  name[13];
 } FINDBUF;
-#pragma pack()
+#endif
 
 /* DOS through INT 21h (DOSX passes these through from protected mode).
    Every far pointer is passed with its selector in ES, named in the parm
@@ -36,28 +37,6 @@ typedef struct {
    segment in CX, but BX:DX puts it in DX), and dos_findfirst's [bx dx]
    once loaded the offset into DS, a fault when the offset was not a valid
    selector (File > Run > Browse... in an all-w16 session). */
-static BYTE dos_getdrive(void);
-#pragma aux dos_getdrive = "mov ah, 19h" "int 21h" value [al] modify [ax];
-static void dos_setdrive(BYTE d);
-#pragma aux dos_setdrive = "mov ah, 0Eh" "int 21h" parm [dl] modify [ax];
-static WORD dos_chdir(const char __far *p);
-#pragma aux dos_chdir = "push ds" "push es" "pop ds" "mov ah, 3Bh" "int 21h" "sbb ax, ax" "pop ds" \
-    parm [es dx] value [ax];
-static WORD dos_getcwd(BYTE drive, char __far *buf);
-#pragma aux dos_getcwd = "push ds" "push es" "pop ds" "mov ah, 47h" "int 21h" "sbb ax, ax" "pop ds" \
-    parm [dl] [es si] value [ax];
-static void __far *dos_getdta(void);
-#pragma aux dos_getdta = "push es" "mov ah, 2Fh" "int 21h" "mov dx, es" "mov ax, bx" "pop es" \
-    value [dx ax] modify [bx];
-static void dos_setdta(void __far *p);
-#pragma aux dos_setdta = "push ds" "push es" "pop ds" "mov ah, 1Ah" "int 21h" "pop ds" \
-    parm [es dx] modify [ax];
-static WORD dos_findfirst(const char __far *spec, WORD attr);
-#pragma aux dos_findfirst = "push ds" "push es" "pop ds" "mov ah, 4Eh" "int 21h" "sbb ax, ax" "pop ds" \
-    parm [es dx] [cx] value [ax];
-static WORD dos_findnext(void);
-#pragma aux dos_findnext = "mov ah, 4Fh" "int 21h" "sbb ax, ax" value [ax];
-
 static BOOL drive_exists(BYTE d);
 
 static BOOL has(const char *s, char c)

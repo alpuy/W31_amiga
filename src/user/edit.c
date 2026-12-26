@@ -329,7 +329,7 @@ static void tabs_begin(HDC hdc, PED e, TABS *tc)
     int bx;
     tc->st = tc->buf;
     if (E(e)->ntabs > 16) {
-        tc->st = (int __near *)LocalAlloc(LPTR, E(e)->ntabs * sizeof(int));
+        tc->st = (int __near *)NP0(LocalAlloc(LPTR, E(e)->ntabs * sizeof(int)));
         if (!tc->st)
             tc->st = tc->buf;
     }
