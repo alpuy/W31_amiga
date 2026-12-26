@@ -1,0 +1,8 @@
+| olestub.S - OLECLI and OLESVR are not ported: every call says it failed
+	.text
+	.irp n,OleRegisterServer,OleRegisterServerDoc,OleRevokeServer,OleRevokeServerDoc,OleSavedServerDoc,OleRenameServerDoc,OleActivate,OleCreate,OleCreateFromClip,OleCreateLinkFromClip,OleDelete,OleDraw,OleGetData,OleGetLinkUpdateOptions,OleLoadFromStream,OleObjectConvert,OleQueryBounds,OleQueryCreateFromClip,OleQueryLinkFromClip,OleQueryReleaseError,OleQueryReleaseStatus,OleQueryType,OleRegisterClientDoc,OleRenameClientDoc,OleRevokeClientDoc,OleRevertClientDoc,OleSaveToStream,OleSavedClientDoc,OleSetData,OleSetHostNames,OleSetLinkUpdateOptions,OleUpdate,OleCopyToClipboard,OleQueryOpen,OleClone,OleCreateFromFile,OleRelease,OleEqual,OleQuerySize,OleQueryOutOfDate,OleQueryName,OleRename,OleClose,OleReconnect,OleSetBounds,OleSetTargetDevice,OleEnumObjects,OleCopyFromLink,OleQueryLinkFromClip2,OleRequestData,OleEnumFormats,OleSetColorScheme,OleRevertServerDoc
+	.globl \n
+\n:
+	.endr
+	moveq	#19,%d0
+	rts

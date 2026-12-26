@@ -23,3 +23,8 @@
 #define __W68__ 1
 #define _WINDOWS_16_ 1
 #endif
+#ifndef __ASSEMBLER__
+void *memset(void *, int, unsigned long);
+void *memcpy(void *, const void *, unsigned long);
+void *memmove(void *, const void *, unsigned long);
+#endif

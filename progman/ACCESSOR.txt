@@ -1,0 +1,10 @@
+file ACCESSOR.GRP
+name Accessories
+show 2
+rect 22 22 438 224
+min  21 218
+item Calculator | CALC.EXE | CALC.EXE
+item Clock | CLOCK.EXE | CLOCK.EXE
+item Calendar | CALENDAR.EXE | CALENDAR.EXE
+item Cardfile | CARDFILE.EXE | CARDFILE.EXE
+item Character Map | CHARMAP.EXE | CHARMAP.EXE

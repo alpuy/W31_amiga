@@ -6,7 +6,7 @@ ok=1; objs=
 one(){ o=build/$2/$(basename $1 .c).o; [ $o -nt $1 ] && [ $o -nt include/win16.h ] && [ $o -nt include/dosapi.h ] && exit 0; ./build.sh -c $1 -o $o 2>$o.log || { rm -f $o; echo "FAIL $1"; grep -m6 error: $o.log; exit 1; }; }
 export -f one
 ls src/$n/*.c | xargs -P6 -I{} bash -c "one {} $n" || exit 1
-case $n in progman|winfile) ./build.sh -c crt/dosfn.c -o build/dosfn.o 2>/dev/null; objs=build/dosfn.o;; esac
+case $n in progman|winfile) ./build.sh -c crt/dosfn.c -o build/dosfn.o 2>/dev/null; objs=build/dosfn.o;; pbrush|write|cardfile) $CC -m68020 -c crt/olestub.S -o build/olestub.o; objs=build/olestub.o;; esac
 for f in src/$n/*.c; do objs="$objs build/$n/$(basename $f .c).o"; done
 $LD -T crt/app.ld --gc-sections --emit-relocs --defsym=__stack_size=$st --defsym=__heap_size=4096 -o build/$n.elf build/appstart.o build/appmain.o $objs build/md_app.o build/apistubs.o $LIBGCC > build/$n.link 2>&1
 if grep -q 'undefined\|multiple' build/$n.link; then echo "LINK $n"; grep -oE "(undefined reference to|multiple definition of) .*" build/$n.link | sort | uniq -c; exit 1; fi

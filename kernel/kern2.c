@@ -319,6 +319,14 @@ HINSTANCE WINAPI LoadLibrary(LPCSTR name)
     char p[200];
     if (!HIWORD(name))
         return 2;
+    /* 3.1's names for SYSTEM.INI's boot fonts */
+    if (!k_icmp(name, "FONTS.FON") || !k_icmp(name, "OEMFONTS.FON")) {
+        static char boot[80];
+        GetPrivateProfileString("boot", name, "", boot, sizeof boot, "SYSTEM.INI");
+        if (!boot[0])
+            return 2;
+        name = boot;
+    }
     m = mod_find(name);
     if (m && !m->isapp) {
         m->usage++;
@@ -840,6 +848,8 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     t->mod = m;
     t->hprev = prev;
     t->image = img;
+    k_logx("  image", (DWORD)img);
+    k_logx("  size", size);
     t->imgsize = size;
     t->hdr = a;
     t->show = show;
@@ -863,6 +873,7 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     *--s = (DWORD)task_main;
     s -= 11;                            /* d2-d7/a2-a6 */
     t->sp = (unsigned char *)s;
+    k_logx("  stack", (DWORD)t->stack);
     t->events = 1;
     for (l = &tasks; *l; l = &(*l)->next)
         ;
@@ -1644,3 +1655,8 @@ HINSTANCE WinExec_first(LPSTR s)
         s[i++] = 0;
     return run_program(s, s + i, SW_SHOWNORMAL);
 }
+
+WORD WINAPI K___GP(void) { return 0; }
+DWORD WINAPI GlobalDosAlloc(DWORD n) { return 0; }      /* no DOS memory */
+UINT WINAPI GlobalDosFree(UINT h) { return 0; }
+BOOL WINAPI FileCdr(FARPROC p) { return TRUE; }

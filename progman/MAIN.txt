@@ -1,0 +1,11 @@
+file MAIN.GRP
+name Main
+show 1
+rect 0 0 416 202
+min  0 218
+item File Manager | WINFILE.EXE | WINFILE.EXE
+item Notepad | NOTEPAD.EXE | NOTEPAD.EXE
+item Write | WRITE.EXE | WRITE.EXE
+item Paintbrush | PBRUSH.EXE | PBRUSH.EXE
+item System Editor | SYSEDIT.EXE | SYSEDIT.EXE
+item About w16 | WINVER.EXE | WINVER.EXE

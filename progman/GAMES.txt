@@ -1,0 +1,7 @@
+file GAMES.GRP
+name Games
+show 2
+rect 44 44 460 246
+min  98 218
+item Klondike | KLONDIKE.EXE | KLONDIKE.EXE
+item Reversi | REVERSI.EXE | REVERSI.EXE

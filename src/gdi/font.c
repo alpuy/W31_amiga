@@ -38,41 +38,8 @@ XP fonts;
    integer 40h), so look it up in the resource table of the module
    database, KERNEL's in-memory copy of the NE header (Pietrek ch. 3; the
    NE format) */
-static HRSRC find_fontdir(HINSTANCE h)
-{
-    HMODULE hm = GetModuleHandle((LPCSTR)MAKELP(0, h));
-    BYTE __far *ne = hm ? GlobalLock(hm) : 0;
-    BYTE __far *rt, *p;
-    HRSRC r = 0;
-    if (ne && ne[0] == 'N' && ne[1] == 'E' && *(WORD __far *)(ne + 0x24) != *(WORD __far *)(ne + 0x26)) {
-        rt = ne + *(WORD __far *)(ne + 0x24);
-        p = rt + 2;
-        while (*(WORD __far *)p) {
-            WORD type = *(WORD __far *)p, cnt = *(WORD __far *)(p + 2);
-            if (type == (0x8000 | RT_FONTDIR) && cnt) {
-                WORD id = *(WORD __far *)(p + 8 + 6);
-                if (id & 0x8000)
-                    r = FindResource(h, MAKEINTRESOURCE(id & 0x7FFF), MAKEINTRESOURCE(RT_FONTDIR));
-                else {
-                    char name[64];
-                    BYTE __far *q = rt + id;
-                    int k, n = q[0] < 63 ? q[0] : 63;
-                    for (k = 0; k < n; k++)
-                        name[k] = q[1 + k];
-                    name[n] = 0;
-                    r = FindResource(h, name, MAKEINTRESOURCE(RT_FONTDIR));
-                }
-                break;
-            }
-            p += 8 + 12 * cnt;
-        }
-    }
-    if (ne)
-        GlobalUnlock(hm);
-    if (!r)
-        r = FindResource(h, "FONTDIR", MAKEINTRESOURCE(RT_FONTDIR));
-    return r;
-}
+extern HRSRC k_nth_resource(HINSTANCE, LPCSTR, WORD, WORD *);
+static HRSRC find_fontdir(HINSTANCE h) { return k_nth_resource(h, MAKEINTRESOURCE(RT_FONTDIR), 0, 0); }
 
 /* a path's file name (after its last '\\', '/' or ':') */
 static LPCSTR base_name(LPCSTR file)
