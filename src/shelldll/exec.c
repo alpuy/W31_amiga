@@ -173,6 +173,19 @@ static int association(JOB *j, LPCSTR op, LPCSTR params, int verbonly)
     return 0;
 }
 
+/* an Amiga program (its file's first long is 3F3h), whatever its name */
+static int amiga_program(LPCSTR file)
+{
+    OFSTRUCT of;
+    DWORD w = 0;
+    HFILE h = OpenFile(file, &of, OF_READ);
+    if (h == HFILE_ERROR)
+        return 0;
+    _lread(h, (LPSTR)&w, 4);
+    _lclose(h);
+    return w == 0x3F3;
+}
+
 /* resolve file into j: 0 or an error (2, 3, 27, 31) */
 static int prepare(JOB *j, LPCSTR file, LPCSTR op, LPCSTR params)
 {
@@ -190,6 +203,13 @@ static int prepare(JOB *j, LPCSTR file, LPCSTR op, LPCSTR params)
     if (!file || !*file)
         return 2;
     lstrcpyn(name, file, sizeof name - 4);
+    if (amiga_program(name)) {
+        lstrcpyn(j->full, name, sizeof j->full);
+        lstrcpyn(j->given, name, sizeof j->given);
+        j->ext[0] = 0;
+        j->is_program = 1;
+        return 0;
+    }
     e = sh_ext(name);
     if (!e || !*e) {
         WORD n = sh_len(name);

@@ -29,6 +29,8 @@ void gdi_loghex(const char __far *what, WORD v)
 {
     char b[48];
     int i, n = 0;
+    if (!logging())
+        return;
     while (what[n] && n < 36) {
         b[n] = what[n];
         n++;

@@ -110,7 +110,7 @@ static void a_log(const char *s)
     long f;
     if (!logging)
         return;
-    f = Open("RAM:w16.log", 1004);
+    f = Open("PROGDIR:w16.log", 1004);
     if (!f)
         return;
     Seek(f, 0, 1);

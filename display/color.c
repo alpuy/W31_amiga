@@ -100,7 +100,7 @@ static const BYTE bayer[8][8] = {
    On a monochrome bitmap: white where the threshold is below
    (R + 2 G + B + 4) / 16 (at most 64), except that levels 16 and 48 have
    a diagonal pattern of their own. */
-void dither(COLORREF c, BYTE pat[4][8], BYTE mono[8])
+static void dither_(COLORREF c, BYTE pat[4][8], BYTE mono[8])
 {
     BYTE col[16], seq[64];
     int comp[3], A[3], B[3], q, k, u, i, n, x, y, p, lv;
@@ -181,6 +181,26 @@ void dither(COLORREF c, BYTE pat[4][8], BYTE mono[8])
                     v |= (BYTE)(0x80 >> x);
         mono[y] = v;
     }
+}
+
+/* the last colours' patterns kept */
+void dither(COLORREF c, BYTE pat[4][8], BYTE mono[8])
+{
+    static struct { DWORD c, p[8], m[2]; BYTE ok; } k[16];
+    static int next;
+    int i;
+    for (i = 0; i < 16; i++)
+        if (k[i].ok && k[i].c == c)
+            break;
+    if (i == 16) {
+        i = next;
+        next = (next + 1) & 15;
+        dither_(c, (BYTE (*)[8])k[i].p, (BYTE *)k[i].m);
+        k[i].c = c;
+        k[i].ok = 1;
+    }
+    memcpy(pat, k[i].p, 32);
+    memcpy(mono, k[i].m, 8);
 }
 
 static int is_mono(LPVOID dev)

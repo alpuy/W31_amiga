@@ -1,0 +1,3 @@
+sleep 11
+k(){ xdotool key --delay 60 "$@"; }; s(){ import -window root $S/$1.png; }
+k F10; k Return; sleep 0.6; k r; sleep 0.8; xdotool type --delay 90 'd:\hello'; sleep 0.3; k Return; sleep 3; s b1; sleep 9; s b2; k ctrl+c; xdotool keydown Super_L; k n; xdotool keyup Super_L; sleep 2; s b3

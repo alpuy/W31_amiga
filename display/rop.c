@@ -136,6 +136,15 @@ void rop_run(BYTE rop, BYTE __far *d, const BYTE *src, BYTE pat, WORD n, BYTE lm
                 d[i] |= src[i];
         return;
     }
-    for (i = start; i < end; i++)
-        d[i] = rop3_apply(rop, pat, src ? src[i] : 0, d[i]);
+    /* any other: the results for each source and destination bit first */
+    {
+        BYTE r00 = rop3_apply(rop, pat, 0, 0), r01 = rop3_apply(rop, pat, 0, 0xFF),
+             r10 = rop3_apply(rop, pat, 0xFF, 0), r11 = rop3_apply(rop, pat, 0xFF, 0xFF);
+        BYTE x0 = r00 ^ r01, x1 = r10 ^ r11;
+        for (i = start; i < end; i++) {
+            s = src ? src[i] : 0;
+            v = d[i];
+            d[i] = (BYTE)(((r10 ^ (v & x1)) & s) | ((r00 ^ (v & x0)) & ~s));
+        }
+    }
 }

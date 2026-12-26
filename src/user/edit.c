@@ -993,6 +993,8 @@ static void paint(HWND h, PED e, HDC hdc)
     WORD s0 = E(e)->sel0 < E(e)->sel1 ? E(e)->sel0 : E(e)->sel1, s1 = E(e)->sel0 < E(e)->sel1 ? E(e)->sel1 : E(e)->sel0;
     BOOL showsel = E(e)->focus || E(e)->forcesel || (estyle(h) & ES_NOHIDESEL);
     int lh = line_height(h, e);
+    RECT clip;
+    GetClipBox(hdc, &clip);
     ctl_text = GetTextColor(hdc);
     ctl_back = GetBkColor(hdc);
     GetClientRect(h, &r);
@@ -1017,8 +1019,10 @@ static void paint(HWND h, PED e, HDC hdc)
         /* the measuring DC is another; this one keeps its own font */
         for (i = E(e)->topline; i < n && i < E(e)->topline + rows; i++) {
             WORD a = lstart(e, i), z = line_end(e, i);
-            int x = f.left + align_x(h, e, &m, i) - E(e)->xoff;
-            int y = f.top + (i - E(e)->topline) * lh;
+            int x, y = f.top + (i - E(e)->topline) * lh;
+            if (y >= clip.bottom || y + lh <= clip.top)
+                continue;
+            x = f.left + align_x(h, e, &m, i) - E(e)->xoff;
             paint_line(hdc, h, e, &m, i, x, y, a, z, s0, s1, showsel, lh);
         }
         meas_end(h, &m);
@@ -1257,8 +1261,13 @@ static void scroll_to(HWND h, PED e, int top, int xoff, BOOL nv, BOOL nh, BOOL f
         notify(h, e, EN_HSCROLL);
 }
 
+/* only line rf_line (rf_one) or it and those below changed; -1 all */
+static int rf_line = -1;
+static BOOL rf_one;
+
 static void refresh(HWND h, PED e)
 {
+    int from = rf_line;
     /* invalidated, not painted now: a dialog's focus goes to its edit
        control (selecting its text) while the dialog itself is still to be
        painted, and the dialog, without WS_CLIPCHILDREN, would paint over
@@ -1266,7 +1275,19 @@ static void refresh(HWND h, PED e)
     int top = E(e)->topline, xoff = E(e)->xoff;
     scroll_to_caret(h, e);
     HideCaret(h);
-    InvalidateRect(h, NULL, TRUE);
+    rf_line = -1;
+    if (from >= 0 && E(e)->multi && E(e)->topline == top && E(e)->xoff == xoff && from >= top) {
+        RECT r;
+        int lh = line_height(h, e);
+        GetClientRect(h, &r);
+        if ((long)(from - top) * lh < r.bottom) {
+            r.top = E(e)->fmt.top + (from - top) * lh;
+            if (rf_one && r.top + lh < r.bottom)
+                r.bottom = r.top + lh;
+            InvalidateRect(h, &r, TRUE);
+        }
+    } else
+        InvalidateRect(h, NULL, TRUE);
     place_caret(h, e);
     ShowCaret(h);
     set_scrollbars(h, e);
@@ -1419,6 +1440,8 @@ static void set_text(HWND h, PED e, LPCSTR s)
    the control went away meanwhile or there was no room */
 static BOOL change(HWND h, PED e, WORD s0, WORD s1, LPCSTR s, WORD n, int kind)
 {
+    int L = line_of(e, s0), lines = line_count(e);
+    BOOL one = E(e)->multi && !wrapping(h) && n <= 1 && L == line_of(e, s1);
     if (!grow(e, E(e)->len - (s1 - s0) + n, TRUE)) {
         notify(h, e, EN_ERRSPACE);
         return FALSE;
@@ -1437,6 +1460,8 @@ static BOOL change(HWND h, PED e, WORD s0, WORD s1, LPCSTR s, WORD n, int kind)
     notify(h, e, EN_UPDATE);
     if (!valid_wnd(h) || ed_of(h) != e)
         return FALSE;
+    rf_line = L;
+    rf_one = one && line_count(e) == lines;
     refresh(h, e);
     notify(h, e, EN_CHANGE);
     return valid_wnd(h) && ed_of(h) == e;

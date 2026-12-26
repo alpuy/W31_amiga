@@ -1,0 +1,5 @@
+sleep 11
+k(){ xdotool key --delay 60 "$@"; }; s(){ import -window root $S/$1.png; }
+k Right; k Return; sleep 2; xdotool type --delay 90 'Saved on an Amiga'; sleep 1; s b1; k ctrl+s; sleep 2; s b2; xdotool type --delay 90 'demo.txt'; k Return; sleep 2; s b3; k F10; k Return; sleep .5; k x; sleep 1.5; s b4
+xdotool mousemove_relative 60 60; sleep .3; xdotool mousemove_relative 60 60; sleep 1; s b5
+k alt+F4

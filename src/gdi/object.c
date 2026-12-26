@@ -142,13 +142,16 @@ WORD obj_magic(HANDLE h)
         m = s->wMagic;
     } else {
         OBJHDR NEAR *o;
-        if (!h || (h & 3) != 2 || h > seg_limit(get_ds()) - 1)
+        if (!h || (h & 3) != 2 || h > 0xFFE0)
             return 0;
-        if (LocalSize(h) < sizeof(OBJHDR))
-            return 0;
-        o = DEREF(h);
-        if (!o)
-            return 0;
+        {
+            /* (LocalSize, read here: each GDI call asks this) */
+            BYTE *b = (BYTE *)w68_dsbase;
+            WORD a = *(WORD *)(b + h);
+            if (!a || (WORD)(*(WORD *)(b + a - 4) - 4) < sizeof(OBJHDR))
+                return 0;
+            o = (OBJHDR *)(b + a);
+        }
         m = o->wMagic;
     }
     if ((m & MAGIC_MASK) < PEN_MAGIC || (m & MAGIC_MASK) > METAFILEDC_MAGIC)
@@ -165,7 +168,7 @@ void __far *obj_get(HANDLE h, WORD magic)
         return 0;
     if (gdi_extended)
         return stub_of(h, &body) ? xptr(body) : 0;
-    return (OBJHDR NEAR *)DEREF(h);
+    return (BYTE *)w68_dsbase + *(WORD *)((BYTE *)w68_dsbase + h);
 }
 
 static void brush_free(HANDLE h);

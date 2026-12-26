@@ -30,6 +30,7 @@
 
 /* the font table: FONTENTs in GDI's heaps (heap.c), linked by XP */
 XP fonts;
+void font_map_reset(void);
 
 #define RT_FONTDIR 7
 #define RT_FONT 8
@@ -118,6 +119,7 @@ static int font_add_module(HINSTANCE h, LPCSTR file)
                 pp = &((LPFONT)xptr(*pp))->next;
             f = xptr(xf);
             *pp = xf;
+            font_map_reset();
         }
         added++;
         f = xptr(xf);
@@ -354,6 +356,7 @@ BOOL GDIAPI RemoveFontResource(LPCSTR file)                        /* GDI.136 */
     XP gone = 0;
     LPCSTR name = file && SELECTOROF(file) ? base_name(file) : 0;
     int found = 0;
+    font_map_reset();
     /* the file's entries out of the table, onto a list of their own,
        when this undoes the last AddFontResource */
     while (*pp) {
@@ -779,7 +782,7 @@ static void map_request(LOGFONT *lf, char *face)
 }
 
 /* the best font for lf (device units), with its factors */
-static XP font_map(const LOGFONT __far *plf, int h0, int *psx, int *psy)
+static XP font_map_(const LOGFONT __far *plf, int h0, int *psx, int *psy)
 {
     LOGFONT req, *lf = &req;
     char face[LF_FACESIZE];
@@ -825,6 +828,39 @@ static XP font_map(const LOGFONT __far *plf, int h0, int *psx, int *psy)
         *psx = *psy = 1;
     }
     return best;
+}
+
+/* the last requests' answers: a DC taken for each drawing asks the same */
+#define FM_N 8
+static struct { LOGFONT lf; int h0, sx, sy; XP x; } fm[FM_N];
+static int fm_i;
+void font_map_reset(void) { mem_set(fm, 0, sizeof fm); }
+
+static XP font_map(const LOGFONT __far *plf, int h0, int *psx, int *psy)
+{
+    int i;
+    XP x;
+    for (i = 0; i < FM_N; i++)
+        if (fm[i].x && fm[i].h0 == h0) {
+            const WORD *a = (const WORD *)&fm[i].lf, *b = (const WORD *)plf;
+            int k = sizeof(LOGFONT) / 2;
+            while (k && *a == *b)
+                a++, b++, k--;
+            if (!k) {
+                *psx = fm[i].sx;
+                *psy = fm[i].sy;
+                return fm[i].x;
+            }
+        }
+    x = font_map_(plf, h0, psx, psy);
+    i = fm_i;
+    fm_i = (fm_i + 1) % FM_N;
+    fm[i].lf = *plf;
+    fm[i].h0 = h0;
+    fm[i].sx = *psx;
+    fm[i].sy = *psy;
+    fm[i].x = x;
+    return x;
 }
 
 /* The font as the driver gets it: a .FNT image at offset 0 of its own

@@ -2,7 +2,7 @@
 # builds everything: build/ the objects, out/ the image's two forms
 cd "$(dirname "$0")/.."; . tools/env.sh
 set -o pipefail
-comp(){ local o=build/$(echo $1|tr / _).o; if [ ! -f $o ] || [ $1 -nt $o ] || [ -n "$ALL" ]; then ./build.sh -Isrc/user -Idisplay $2 -c $1 -o $o 2>$o.log || { echo "FAIL $1"; grep error $o.log|head -5; rm -f $o; }; fi; }
+comp(){ local o=build/$(echo $1|tr / _).o; if [ ! -f $o ] || [ $1 -nt $o ] || [ -n "$ALL" ]; then OPT=$(case $1 in display/*|src/gdi/*|src/user/*|kernel/mem.c) echo -O2;; esac) ./build.sh -Isrc/user -Idisplay $2 -c $1 -o $o 2>$o.log || { echo "FAIL $1"; grep error $o.log|head -5; rm -f $o; }; fi; }
 export -f comp
 files(){ case $1 in gdi) ls src/gdi/*.c src/gdi/ttf/*.c;; display) ls display/*.c;; *) ls src/$1/*.c;; esac; }
 rm -f build/*.ro

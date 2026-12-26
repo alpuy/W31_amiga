@@ -814,11 +814,13 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     k_log("run "), k_log(path), k_log("\n");
     img = load_image(path, &size, &err);
     if (!img) {
+        k_logx("  no image", err);
         if (err == 11 || err == -1) {
             if (is_native(path)) {
                 long e;
                 k_log("native program\n");
                 e = sys->exec(path, args, cur->cwd);
+                k_logx("  answer", e);
                 return e ? (HINSTANCE)(e < 32 ? e : 11) : 33;
             }
             return 11;

@@ -22,6 +22,8 @@ void *mk_fp(WORD sel, WORD off)
     return (void *)(((DWORD)sel << 16) | off);
 }
 
+#define D8(b, v) do { DWORD *q_ = (DWORD *)(b); *q_++ = (v); *q_++ = (v); *q_++ = (v); *q_++ = (v); \
+    *q_++ = (v); *q_++ = (v); *q_++ = (v); *q_ = (v); } while (0)
 void bcopy_(const void *s, void *d, DWORD n)
 {
     const unsigned char *a = s;
@@ -54,6 +56,8 @@ void bzero_(void *d, DWORD n)
     unsigned char *b = d;
     while (n && ((DWORD)b & 3))
         *b++ = 0, n--;
+    for (; n >= 32; n -= 32, b += 32)
+        D8(b, 0);
     for (; n >= 4; n -= 4, b += 4)
         *(DWORD *)b = 0;
     while (n--)
@@ -69,6 +73,8 @@ void *memset(void *d, int c, unsigned long n)
     v |= v << 8, v |= v << 16;
     while (n && ((DWORD)b & 3))
         *b++ = c, n--;
+    for (; n >= 32; n -= 32, b += 32)
+        D8(b, v);
     for (; n >= 4; n -= 4, b += 4)
         *(DWORD *)b = v;
     while (n--)
@@ -512,8 +518,13 @@ WORD lh_free(WORD sel, WORD h)
 }
 UINT lh_size(WORD sel, WORD h)
 {
-    WORD o = h ? lh_deref(sel, h) : 0;
-    return o ? ASZ(SEG(sel), o - 4) - 4 : 0;
+    unsigned char *b;
+    if (!h)
+        return 0;
+    b = SEG(sel);
+    if (h & 2)
+        h = W(b, h);
+    return h ? ASZ(b, h - 4) - 4 : 0;
 }
 WORD lh_realloc(WORD sel, WORD h, UINT size, UINT flags)
 {
