@@ -72,6 +72,11 @@ static int compare(LPDIRWIN d, LPDENTRY a, LPDENTRY b)
     return lstrcmpi(a->name, b->name);
 }
 
+int dir_compare(LPDIRWIN d, LPDENTRY a, LPDENTRY b)
+{
+    return !b ? -1 : compare(d, a, b);
+}
+
 /* the file's kind for the File Type choice: ATTR_DIR, ATTR_PROGS,
    ATTR_DOCS or ATTR_OTHER (worked out once a file) */
 static WORD kind_of(FINDBUF FAR *f)
@@ -193,6 +198,8 @@ void dir_read(LPDIRWIN d)
     /* the directories and files matching the pattern (it applies to
        directories too: WF07, none listed with *.TXT), in one pass: the
        list sorts them (compare: directories first) */
+    if (d->view & VIEW_ICONS)
+        a |= ATTR_HS;                   /* the files' icons: noted */
     s_cpy(spec, d->path, sizeof spec);
     path_add(spec, d->spec, sizeof spec);
     if (!drive_away(d->drive) && fs_findfirst(spec, a, &f) == 0) {
@@ -200,6 +207,8 @@ void dir_read(LPDIRWIN d)
             WORD kind;
             if ((f.attr & ATTR_VOLUME) || ((f.attr & ATTR_DIR) && f.name[0] == '.'))
                 continue;
+            if ((d->view & VIEW_ICONS) && (f.attr & ATTR_HS))
+                icons_note(d->dirlb, f.name, f.date, f.time);
             kind = kind_of(&f);
             if (!wanted(d, &f, kind))
                 continue;
@@ -433,10 +442,12 @@ void dir_set_view(LPDIRWIN d)
         style |= LBS_MULTICOLUMN;
     else
         style |= WS_VSCROLL;
+    if (d->view & VIEW_ICONS)
+        style = WS_CHILD | WS_VISIBLE | WS_BORDER | WS_HSCROLL | WS_VSCROLL;
     GetClientRect(d->dir, &r);
     if (d->dirlb)
         DestroyWindow(d->dirlb);
-    d->dirlb = CreateWindow("ListBox", NULL, style, 0, 0, r.right, r.bottom,
+    d->dirlb = CreateWindow(d->view & VIEW_ICONS ? "WFS_Icons" : "ListBox", NULL, style, 0, 0, r.right, r.bottom,
                             d->dir, (HMENU)ID_DIRLIST, g_hinst, NULL);
     /* 3.1's list box grows a made window by its border all round: put it
        back where it belongs (seen with WF03's dump) */
@@ -694,5 +705,5 @@ BOOL dir_register(void)
     wc.hbrBackground = NULL;
     wc.lpszMenuName = NULL;
     wc.lpszClassName = cls_dir;
-    return RegisterClass(&wc);
+    return RegisterClass(&wc) && icons_register();
 }

@@ -1,0 +1,27 @@
+# mkico.py OUT drawer|tool|project - File Manager's pictures for what has no icon of its own (32 x 32, VGA's colours)
+import struct,sys
+out,kind=sys.argv[1:3]; N=32; px=[[-1]*N for _ in range(N)]
+K,Y,O,W,G,D,B,C=0,14,6,15,7,8,1,11      # black yellow olive white grey dark blue cyan
+VGA=[(0,0,0),(0,0,128),(0,128,0),(0,128,128),(128,0,0),(128,0,128),(128,128,0),(192,192,192),(128,128,128),(0,0,255),(0,255,0),(0,255,255),(255,0,0),(255,0,255),(255,255,0),(255,255,255)]
+def box(a,b,c,d,v):
+    for y in range(b,d):
+        for x in range(a,c): px[y][x]=v
+if kind=='drawer':
+    box(3,6,14,9,K); box(4,7,13,9,Y); box(2,9,30,27,K); box(3,10,29,26,Y); box(3,10,29,11,W); box(3,10,4,26,W)
+    box(4,25,29,26,O); box(28,11,29,26,O); box(3,27,31,28,D); box(30,10,31,28,D)
+elif kind=='tool':
+    box(2,5,30,28,K); box(3,6,29,27,W); box(3,6,29,11,B); box(3,11,29,12,K); box(4,7,8,10,G); box(5,8,7,9,K); box(24,7,28,10,G); box(25,8,27,9,K)
+    for x,y,c in((6,15,C),(18,15,Y),(6,21,G),(18,21,C)): box(x,y,x+8,y+4,K); box(x+1,y+1,x+7,y+3,c)
+    box(3,28,31,29,D); box(30,6,31,29,D)
+else:
+    box(6,2,26,30,K); box(7,3,25,29,W); box(26,4,27,31,D); box(7,30,27,31,D)
+    for i in range(7):
+        for x in range(19+i,27): px[2+i][x]=-1
+        px[2+i][19+i]=K; box(19,2+i,19+i,3+i,G) if i else None
+    box(19,8,26,9,K); box(19,2,20,9,K)
+    for y in range(8 if 0 else 11,27,3): box(9,y,23 if y<24 else 17,y+1,B)
+    box(9,5,17,6,B); box(9,8,17,9,B)
+xm=b''.join(bytes(max(r[x],0)<<4|max(r[x+1],0) for x in range(0,N,2)) for r in px[::-1])
+am=b''.join(int(''.join('1' if v<0 else '0' for v in r),2).to_bytes(4,'big') for r in px[::-1])
+im=struct.pack('<IiiHHIIiiII',40,N,2*N,1,4,0,len(xm)+len(am),0,0,0,0)+b''.join(bytes((b,g,r,0)) for r,g,b in VGA)+xm+am
+open(out,'wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',N,N,16,0,0,0,len(im),22)+im)

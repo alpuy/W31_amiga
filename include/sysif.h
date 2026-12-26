@@ -12,6 +12,7 @@
 #define SE_REDRAW 4
 #define SE_DISK   5     /* a: the drives that changed, 1 << drive */
 #define SE_SOUND  6     /* the sound has ended by itself */
+#define SE_APPS   7     /* apps(): the list has changed */
 
 typedef struct { long type, a, b, c; } SYSEVENT;
 
@@ -85,6 +86,20 @@ typedef struct {
     long loops;                         /* times played, 0: until stopped */
 } SYSSOUND;
 
+/* apps(): what the machine's programs ask of Workbench: an icon on its
+   screen, an item in its Tools menu, a window that files are dropped on */
+#define AP_GET    0     /* p: SYSAPP of the n-th; 0: no more */
+#define AP_IMAGE  1     /* p: its picture as a .info file, as n2 bytes; the size, 0 none */
+#define AP_SEND   2     /* p: "\1PATH\1PATH" or "": tell program n (a serial). 0 done */
+#define AP_FRONT  3     /* window n (a serial) in front */
+#define AK_ICON   8     /* (AmigaOS's numbers) */
+#define AK_WINDOW 7
+#define AK_MENU   9
+typedef struct {
+    long kind, serial;
+    char text[64];
+} SYSAPP;
+
 struct sysif {
     void *(*mem_pool)(unsigned long *size);         /* the one big pool */
     void *(*mem_alloc)(unsigned long size);         /* small, permanent or freed */
@@ -129,6 +144,7 @@ struct sysif {
     long (*likeness)(const char *from, const char *to);
     long (*setattr)(const char *path, long attr);   /* DOS's bits 1 and 20h; 0 done */
     long (*sound)(long op, const SYSSOUND *s, long arg);
+    long (*apps)(long op, long n, void *p, long n2);
 };
 extern struct sysif *sys;
 #endif

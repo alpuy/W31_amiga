@@ -697,7 +697,7 @@ void bars_update(void)
         WORD v = d ? d->view & VIEW_DETAILMASK : search_getview();
         press(IDM_VNAME, v == VIEW_NAMEONLY);
         press(IDM_VDETAILS, v == VIEW_EVERYTHING);
-        press(IDM_VOTHER, v != VIEW_NAMEONLY && v != VIEW_EVERYTHING);
+        press(IDM_VOTHER, !(v & VIEW_ICONS) && v != VIEW_NAMEONLY && v != VIEW_EVERYTHING);
     }
     if (d) {
         for (i = 0; i < 4; i++)

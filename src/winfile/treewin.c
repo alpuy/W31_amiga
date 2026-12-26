@@ -342,10 +342,11 @@ LRESULT treewin_command(LPDIRWIN d, WPARAM id)
         treewin_set_panes(d, PANES_BOTH);
         break;
     case IDM_VNAME:
+    case IDM_VICONS:
     case IDM_VDETAILS: {
-        WORD v = id == IDM_VNAME ? VIEW_NAMEONLY : VIEW_EVERYTHING;
+        WORD v = id == IDM_VICONS ? VIEW_ICONS : id == IDM_VNAME ? VIEW_NAMEONLY : VIEW_EVERYTHING;
         if ((d->view & VIEW_DETAILMASK) != v) {
-            BOOL relist = ((d->view & VIEW_DETAILMASK) == VIEW_NAMEONLY) != (v == VIEW_NAMEONLY);
+            BOOL relist = VIEW_KIND(d->view) != VIEW_KIND(v);
             d->view = (WORD)((d->view & ~VIEW_DETAILMASK) | v);
             if (relist) {
                 dir_set_view(d);

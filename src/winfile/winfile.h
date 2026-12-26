@@ -55,6 +55,9 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_EXIT            115
 #define IDM_SELECT          116
 #define IDM_AMIGAICON       118         /* Amiga Icon Information (crt/iconinfo.c) */
+#define IDM_VICONS          410         /* icons.c */
+#define IDM_ICONARRANGE     411
+#define IDM_ICONSAVE        412
 #define IDM_TRASH           119         /* the Trash Can (crt/trash.c) */
 #define IDM_UNDELETE        117         /* WfW: with an undelete library */
 #define IDM_DISKCOPY        201
@@ -250,7 +253,10 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 /* Tree > Indicate Expandable Branches: a bit of the view, so per window,
    and View > Name or All File Details clears it (WF2 A12, WF4 dir1) */
 #define VIEW_PLUSES         0x0020
-#define VIEW_DETAILMASK     VIEW_EVERYTHING
+#define VIEW_ICONS          0x0040      /* the port's: icons.c */
+#define VIEW_DETAILMASK     (VIEW_EVERYTHING | VIEW_ICONS)
+/* the lists the views need: 0 names in columns, 1 lines, 2 icons */
+#define VIEW_KIND(v)        ((v) & VIEW_ICONS ? 2 : ((v) & VIEW_EVERYTHING) == VIEW_NAMEONLY ? 0 : 1)
 #define VIEW_DETAILS        VIEW_EVERYTHING
 
 /* the sort field: the IDs of the sort commands less 203 (201 name,
@@ -635,6 +641,19 @@ int   find_name(HWND lb, int ch, LPCSTR (*name)(HWND, int));
 LPDENTRY dir_item(LPDIRWIN d, int i);
 HGLOBAL dir_sel_save(LPDIRWIN d);
 void  dir_sel_restore(LPDIRWIN d, HGLOBAL h);
+
+int   dir_compare(LPDIRWIN d, LPDENTRY a, LPDENTRY b);
+
+/* icons.c */
+BOOL  icons_register(void);
+BOOL  is_icons(HWND h);
+void  icons_note(HWND h, LPCSTR name, WORD date, WORD time);
+int   icons_hit(HWND h, int x, int y);
+void  icons_moved(HWND h, int dx, int dy);
+void  icons_arrange(HWND h);
+int   icons_save(HWND h, int *done);
+BOOL  icons_placed(HWND h);
+LRESULT CALLBACK _export IconsWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp);
 
 /* bitmap.c */
 void  bm_load(void);

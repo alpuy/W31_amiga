@@ -575,6 +575,13 @@ void kernel_poll(void)
         } else if (e.type == SE_SOUND) {
             wave_event();
             snd_event();
+        } else if (e.type == SE_APPS) { /* Program Manager's icons and menu */
+            HWND h = FindWindow("Progman", NULL);
+            if (h)
+                PostMessage(h, RegisterWindowMessage("W31AmigaApps"), 0, 0);
+            h = FindWindow("WFS_Frame", NULL);
+            if (h)
+                PostMessage(h, RegisterWindowMessage("W31AmigaApps"), 0, 0);
         } else if (e.type == SE_QUIT) {
             HWND h = FindWindow("Progman", NULL);
             if (h)
@@ -795,6 +802,32 @@ out:
     return p;
 }
 
+/* a name with its directory: that file, before Windows' own of the same
+   name ("D:\\UTILITIES\\CLOCK" is the Amiga's, not CLOCK.EXE) */
+static BOOL find_there(LPCSTR name, char *out)
+{
+    LPCSTR p;
+    char n[200];
+    long h;
+    int i;
+    for (p = name; *p && *p != '\\' && *p != ':'; p++)
+        ;
+    if (!*p || lstrlen(name) > 190)
+        return 0;
+    for (i = 0; i < 2; i++) {
+        lstrcpy(n, name);
+        if (!i)
+            lstrcat(n, ".EXE");
+        full_path(n, out);
+        h = sys->open(out, 0);
+        if (h >= 0) {
+            sys->close(h);
+            return 1;
+        }
+    }
+    return 0;
+}
+
 HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
 {
     char path[200], *sp_;
@@ -806,7 +839,7 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     int err;
     APPHDR *a;
     HINSTANCE prev = 0;
-    if (!find_file(name, ".EXE", path)) {
+    if (!find_there(name, path) && !find_file(name, ".EXE", path)) {
         if (!find_file(name, "", path))
             return 2;
     }

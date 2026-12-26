@@ -154,86 +154,226 @@ static HICON make_icon(HGLOBAL h)
     return i;
 }
 
-/* a Workbench icon (DiskObject, DrawerData, Image, bit planes) as a 32 x 32
-   one: its pixels twice as high as wide, colour 0 transparent, Workbench's
-   first eight colours by the nearest of VGA's */
-static HICON amiga_icon(HINSTANCE inst, HFILE f)
+/* ---- Workbench's icons: the DiskObject, DrawerData, the Image and its bit
+   planes; from AmigaOS 3.5 on, after them, an IFF FORM ICON with a coloured
+   one. Made a 32 x 32 one of VGA's colours ---- */
+static const BYTE vga[16][3] = { {0,0,0},{0,0,128},{0,128,0},{0,128,128},{128,0,0},{128,0,128},{128,128,0},{128,128,128},
+    {192,192,192},{0,0,255},{0,255,0},{0,255,255},{255,0,0},{255,0,255},{255,255,0},{255,255,255} };  /* B G R */
+#define CLEAR 0xFF
+
+static BYTE nearest(long r, long g, long b)
 {
-    static const BYTE pal[16][3] = { {0,0,0},{0,0,128},{0,128,0},{0,128,128},{128,0,0},{128,0,128},{128,128,0},{128,128,128},
-        {192,192,192},{0,0,255},{0,255,0},{0,255,255},{255,0,0},{255,0,255},{255,255,0},{255,255,255} };  /* B G R */
-    static const BYTE map[8] = { 8, 0, 15, 4, 7, 8, 3, 9 };
-    BYTE h[78], im[20];
+    long best = 0x7FFFFFFFL;
+    int i, k = 0;
+    for (i = 0; i < 16; i++) {
+        long x = b - vga[i][0], y = g - vga[i][1], z = r - vga[i][2];
+        long e = x * x * 2 + y * y * 4 + z * z * 3;
+        if (e < best)
+            best = e, k = i;
+    }
+    return (BYTE)k;
+}
+
+/* px: w x h points, each a number of VGA's colours or CLEAR; tall: lines
+   twice as high as a point is wide. rgb: averages instead of the commonest */
+static HICON scaled(HINSTANCE inst, const BYTE *px, long w, long ht, int tall, const BYTE *rgb)
+{
+    HGLOBAL img = DirectResAlloc(inst, RT_ICON_N, 40 + 64 + 512 + 128);
     BITMAPINFOHEADER *b;
-    HGLOBAL g, img;
-    BYTE __far *p, *q, *xm, *am;
-    long at = 78, w, ht, d, rb, side, dw, dh, x0, y0, x, y, i;
-    DWORD n;
-    if (!rd(f, 0, h, 78))
+    BYTE *q, *xm, *am;
+    long x, y, i, side, dw, dh, x0, y0, hh = tall ? ht * 2 : ht;
+    if (!img)
         return NULL;
-    if (*(DWORD *)(h + 66))             /* do_DrawerData */
-        at += 56;
-    if (!rd(f, at, im, 20))
-        return NULL;
-    w = *(WORD *)(im + 4), ht = *(WORD *)(im + 6), d = *(WORD *)(im + 8);
-    if (w < 1 || ht < 1 || d < 1 || w > 640 || ht > 256 || d > 8)
-        return NULL;
-    rb = (w + 15) / 16 * 2;
-    n = (DWORD)rb * ht * (d > 3 ? 3 : d);
-    if (n > 0xFFF0L || !(g = GlobalAlloc(GMEM_MOVEABLE, n)))
-        return NULL;
-    p = (BYTE __far *)GlobalLock(g);
-    img = rd(f, at + 20, p, (WORD)n) ? DirectResAlloc(inst, RT_ICON_N, 40 + 64 + 512 + 128) : NULL;
-    if (img) {
-        q = (BYTE *)GlobalLock(img);
-        sh_fill(q, 0, 40 + 64 + 512 + 128);
-        b = (BITMAPINFOHEADER *)q;
-        b->biSize = 40, b->biWidth = 32, b->biHeight = 64, b->biPlanes = 1, b->biBitCount = 4;
-        b->biSizeImage = 640;
-        for (i = 0; i < 16; i++)
-            for (x = 0; x < 3; x++)
-                q[40 + i * 4 + x] = pal[i][x];
-        xm = q + 104, am = xm + 512;
-        side = w > ht * 2 ? w : ht * 2;
-        if (side < 32)
-            side = 32;
-        dw = w * 32 / side, dh = ht * 64 / side;
-        if (dw < 1) dw = 1;
-        if (dh < 1) dh = 1;
-        x0 = (32 - dw) / 2, y0 = (32 - dh) / 2;
-        for (y = 0; y < 32; y++)
-            for (x = 0; x < 32; x++) {
-                int c = 0, best = 0;
-                BYTE cnt[8];
-                BYTE *xo = xm + (31 - y) * 16 + x / 2, *ao = am + (31 - y) * 4 + x / 8;
-                if (x >= x0 && x < x0 + dw && y >= y0 && y < y0 + dh) {
-                    long sx = (x - x0) * w / dw, ex = (x - x0 + 1) * w / dw, sy = (y - y0) * ht / dh, ey = (y - y0 + 1) * ht / dh, u, v;
-                    if (ex <= sx) ex = sx + 1;
-                    if (ey <= sy) ey = sy + 1;
-                    for (i = 0; i < 8; i++)
+    q = (BYTE *)GlobalLock(img);
+    sh_fill(q, 0, 40 + 64 + 512 + 128);
+    b = (BITMAPINFOHEADER *)q;
+    b->biSize = 40, b->biWidth = 32, b->biHeight = 64, b->biPlanes = 1, b->biBitCount = 4;
+    b->biSizeImage = 640;
+    for (i = 0; i < 16; i++)
+        for (x = 0; x < 3; x++)
+            q[40 + i * 4 + x] = vga[i][x];
+    xm = q + 104, am = xm + 512;
+    side = w > hh ? w : hh;
+    if (side < 32)
+        side = 32;
+    dw = w * 32 / side, dh = hh * 32 / side;
+    if (dw < 1) dw = 1;
+    if (dh < 1) dh = 1;
+    x0 = (32 - dw) / 2, y0 = (32 - dh) / 2;
+    for (y = 0; y < 32; y++)
+        for (x = 0; x < 32; x++) {
+            int c = CLEAR;
+            BYTE *xo = xm + (31 - y) * 16 + x / 2, *ao = am + (31 - y) * 4 + x / 8;
+            if (x >= x0 && x < x0 + dw && y >= y0 && y < y0 + dh) {
+                long sx = (x - x0) * w / dw, ex = (x - x0 + 1) * w / dw, sy = (y - y0) * ht / dh, ey = (y - y0 + 1) * ht / dh, u, v;
+                if (ex <= sx) ex = sx + 1;
+                if (ey <= sy) ey = sy + 1;
+                if (rgb) {
+                    long r = 0, g = 0, bl = 0, n = 0, all = 0;
+                    for (v = sy; v < ey; v++)
+                        for (u = sx; u < ex; u++, all++) {
+                            const BYTE *o = rgb + (v * w + u) * 4;
+                            if (o[3])
+                                r += o[0], g += o[1], bl += o[2], n++;
+                        }
+                    if (n * 2 >= all && n)
+                        c = nearest(r / n, g / n, bl / n);
+                } else {
+                    BYTE cnt[17];
+                    int best = 0;
+                    for (i = 0; i < 17; i++)
                         cnt[i] = 0;
                     for (v = sy; v < ey; v++)
                         for (u = sx; u < ex; u++) {
-                            c = 0;
-                            for (i = 0; i < d && i < 3; i++)
-                                if (p[(i * ht + v) * rb + u / 8] & (0x80 >> (u & 7)))
-                                    c |= 1 << i;
-                            if (cnt[c] < 250)
-                                cnt[c] += c == 1 ? 3 : c ? 2 : 1;       /* lines are not lost */
+                            int k = px[v * w + u];
+                            if (k == CLEAR)
+                                k = 16;
+                            if (cnt[k] < 250)
+                                cnt[k] += k == 0 ? 3 : k < 16 ? 2 : 1;  /* lines are not lost */
                         }
-                    for (c = 0, i = 0; i < 8; i++)
+                    for (i = 0; i < 17; i++)
                         if (cnt[i] > best)
-                            best = cnt[i], c = i;
+                            best = cnt[i], c = i == 16 ? CLEAR : (int)i;
                 }
-                if (c)
-                    *xo |= x & 1 ? map[c] : map[c] << 4;
-                else
-                    *ao |= 0x80 >> (x & 7);
             }
-        GlobalUnlock(img);
+            if (c != CLEAR)
+                *xo |= x & 1 ? c : c << 4;
+            else
+                *ao |= 0x80 >> (x & 7);
+        }
+    GlobalUnlock(img);
+    return make_icon(img);
+}
+
+/* bits: n numbers of depth bits, packed (counts of 8 bits: up to 127 that
+   many and one follow, over 128 the next 257 - count times) or not */
+static BOOL unpack(const BYTE *p, long bytes, int packed, int depth, BYTE *o, long n)
+{
+    long at = 0, end = bytes * 8, i = 0;
+#define BITS(k, v) { int q_ = (k); long v_ = 0; if (at + q_ > end) return i >= n; \
+        for (; q_; q_--, at++) v_ = v_ << 1 | (p[at >> 3] >> (7 - (at & 7)) & 1); (v) = v_; }
+    if (!packed) {
+        for (; i < n; i++)
+            BITS(8, o[i])
+        return TRUE;
     }
+    while (i < n) {
+        long c, v, k;
+        BITS(8, c)
+        if (c == 128)
+            continue;
+        if (c < 128) {
+            for (k = c + 1; k && i < n; k--)
+                BITS(depth, o[i++])
+        } else {
+            BITS(depth, v)
+            for (k = 257 - c; k && i < n; k--)
+                o[i++] = (BYTE)v;
+        }
+    }
+    return TRUE;
+}
+
+static HICON colour_icon(HINSTANCE inst, const BYTE *f, long n)
+{
+    long w = 0, h = 0, at, len, i, ni, np;
+    HGLOBAL g;
+    BYTE *px, *rgb;
+    static BYTE pal[768];
+    HICON r = NULL;
+    for (at = 12; at + 8 <= n; at += 8 + len + (len & 1)) {
+        const BYTE *c = f + at + 8;
+        DWORD id = *(DWORD *)(f + at);
+        len = *(long *)(f + at + 4);
+        if (len < 0 || len > n - at - 8)
+            break;
+        if (id == 0x46414345UL && len >= 6)             /* FACE */
+            w = c[0] + 1, h = c[1] + 1;
+        if (id == 0x494D4147UL && len > 10 && w) {      /* IMAG */
+            ni = *(WORD *)(c + 6) + 1L, np = *(WORD *)(c + 8) + 1L;
+            if (!(c[2] & 2) || 10 + ni + np > len || c[5] < 1 || c[5] > 8)
+                break;
+            if (!(g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, w * h * 5)))
+                break;
+            px = (BYTE *)GlobalLock(g), rgb = px + w * h;
+            sh_fill(pal, 0, sizeof pal);
+            if (unpack(c + 10, ni, c[3], c[5], px, w * h) &&
+                unpack(c + 10 + ni, np, c[4], 8, pal, (c[1] + 1L) * 3)) {
+                for (i = 0; i < w * h; i++)
+                    if (!((c[2] & 1) && px[i] == c[0])) {
+                        const BYTE *q = pal + px[i] * 3;
+                        rgb[i * 4] = q[0], rgb[i * 4 + 1] = q[1], rgb[i * 4 + 2] = q[2], rgb[i * 4 + 3] = 1;
+                    }
+                r = scaled(inst, px, w, h, 0, rgb);
+            }
+            GlobalUnlock(g);
+            GlobalFree(g);
+            break;                      /* the second is the selected one's */
+        }
+    }
+    return r;
+}
+
+/* a .info file in memory */
+HICON amiga_icon_mem(HINSTANCE inst, const BYTE *f, DWORD size)
+{
+    static const BYTE map[8] = { CLEAR, 0, 15, 4, 7, 8, 3, 9 };
+    long at = 78, w, ht, d, rb, i, x, y, n = (long)size;
+    const BYTE *p;
+    BYTE *px;
+    HGLOBAL g;
+    HICON r;
+    if (n < 98 || *(WORD *)f != 0xE310)
+        return NULL;
+    for (i = 78; i + 12 < n; i += 2)
+        if (*(DWORD *)(f + i) == 0x464F524DUL && *(DWORD *)(f + i + 8) == 0x49434F4EUL) {      /* FORM ICON */
+            r = colour_icon(inst, f + i, n - i);
+            if (r)
+                return r;
+            break;
+        }
+    if (*(DWORD *)(f + 66))             /* do_DrawerData */
+        at += 56;
+    if (at + 20 > n)
+        return NULL;
+    p = f + at;
+    w = *(WORD *)(p + 4), ht = *(WORD *)(p + 6), d = *(WORD *)(p + 8);
+    if (w < 1 || ht < 1 || d < 1 || w > 640 || ht > 256 || d > 8)
+        return NULL;
+    rb = (w + 15) / 16 * 2;
+    if (d > 3)
+        d = 3;
+    if (at + 20 + rb * ht * d > n || !(g = GlobalAlloc(GMEM_MOVEABLE, w * ht)))
+        return NULL;
+    p += 20;
+    px = (BYTE *)GlobalLock(g);
+    for (y = 0; y < ht; y++)
+        for (x = 0; x < w; x++) {
+            int c = 0;
+            for (i = 0; i < d; i++)
+                if (p[(i * ht + y) * rb + x / 8] & (0x80 >> (x & 7)))
+                    c |= 1 << i;
+            px[y * w + x] = map[c];
+        }
+    r = scaled(inst, px, w, ht, 1, NULL);
     GlobalUnlock(g);
     GlobalFree(g);
-    return img ? make_icon(img) : NULL;
+    return r;
+}
+
+static HICON amiga_icon(HINSTANCE inst, HFILE f)
+{
+    LONG n = _llseek(f, 0, 2);
+    HGLOBAL g;
+    HICON r = NULL;
+    if (n < 98 || n > 400000L || !(g = GlobalAlloc(GMEM_MOVEABLE, n)))
+        return NULL;
+    _llseek(f, 0, 0);
+    if (_hread(f, GlobalLock(g), n) == n)
+        r = amiga_icon_mem(inst, (BYTE *)GlobalLock(g), n);
+    GlobalUnlock(g);
+    GlobalFree(g);
+    return r;
 }
 
 static HICON icon_at(HINSTANCE inst, ICONFILE *x, WORD index)

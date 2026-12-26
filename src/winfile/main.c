@@ -16,6 +16,7 @@
  */
 #include "winfile.h"
 #include "trash.h"
+#include "apps.h"
 
 HINSTANCE g_hinst;
 HWND g_frame, g_mdi;
@@ -360,6 +361,19 @@ static void check(HMENU m, UINT id, BOOL on)
 static void init_menu(HMENU m, int pos)
 {
     LPDIRWIN d = dirwin_of(active_dirwin());
+    if (pos == MENU_VIEW && GetMenuState(m, IDM_VICONS, MF_BYCOMMAND) == (UINT)-1) {
+        InsertMenu(m, IDM_BYNAME, MF_BYCOMMAND | MF_STRING, IDM_VICONS, "&Icons");
+        InsertMenu(m, IDM_BYNAME, MF_BYCOMMAND | MF_SEPARATOR, 0, NULL);
+        InsertMenu(m, IDM_BYNAME, MF_BYCOMMAND | MF_STRING, IDM_ICONARRANGE, "Arran&ge Icons");
+        InsertMenu(m, IDM_BYNAME, MF_BYCOMMAND | MF_STRING, IDM_ICONSAVE, "Sa&ve Icon Positions");
+    }
+    if (pos == MENU_VIEW) {
+        BOOL ic = d && (d->view & VIEW_ICONS) && !IsIconic(d->hwnd) && d->panes != PANES_TREE;
+        EnableMenuItem(m, IDM_VICONS, MF_BYCOMMAND | (d ? MF_ENABLED : MF_GRAYED));
+        EnableMenuItem(m, IDM_ICONARRANGE, MF_BYCOMMAND | (ic ? MF_ENABLED : MF_GRAYED));
+        EnableMenuItem(m, IDM_ICONSAVE, MF_BYCOMMAND | (ic && icons_placed(d->dirlb) ? MF_ENABLED : MF_GRAYED));
+        check(m, IDM_VICONS, d && (d->view & VIEW_ICONS));
+    }
     if (pos == MENU_VIEW && !d && is_search((HWND)LOWORD(SendMessage(g_mdi, WM_MDIGETACTIVE, 0, 0)))) {
         WORD v = search_getview();
         /* neither panes nor a sort there: by name (obs WF32) */
@@ -419,7 +433,7 @@ static void init_menu(HMENU m, int pos)
         check(m, IDM_DIRONLY, !icon && d->panes == PANES_DIR);
         check(m, IDM_VNAME, (d->view & VIEW_DETAILMASK) == VIEW_NAMEONLY);
         check(m, IDM_VDETAILS, (d->view & VIEW_DETAILMASK) == VIEW_EVERYTHING);
-        check(m, IDM_VOTHER, (d->view & VIEW_DETAILMASK) != VIEW_NAMEONLY &&
+        check(m, IDM_VOTHER, !(d->view & VIEW_ICONS) && (d->view & VIEW_DETAILMASK) != VIEW_NAMEONLY &&
                                (d->view & VIEW_DETAILMASK) != VIEW_EVERYTHING);
         {
             /* (nor a check there) */
@@ -652,6 +666,21 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
         if (d)
             file_associate(d);
         return 0;
+    case IDM_ICONARRANGE:
+        if (d && (d->view & VIEW_ICONS))
+            icons_arrange(d->dirlb);
+        return 0;
+    case IDM_ICONSAVE:
+        if (d && (d->view & VIEW_ICONS)) {
+            int done, bad = icons_save(d->dirlb, &done);
+            if (bad) {
+                char t[120];
+                wsprintf(t, "The positions of %d icon(s) could not be saved: the disk or the icons are protected.", bad);
+                MessageBox(w, t, "Save Icon Positions", MB_OK | MB_ICONEXCLAMATION);
+            }
+        }
+        return 0;
+    case IDM_VICONS:
     case IDM_VNAME:
     case IDM_VDETAILS:
         if (d)
@@ -738,8 +767,51 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
     return DefFrameProc(w, g_mdi, WM_COMMAND, raw, lp);
 }
 
+/* an item of the Tools menu (an Amiga program's): it gets the selected files */
+static BOOL tools_command(UINT id)
+{
+    LPDIRWIN d = dirwin_of(active_dirwin());
+    HGLOBAL h, g = NULL;
+    LPSTR list = "", o;
+    BOOL r;
+    if (id < IDM_APPS || id >= IDM_APPS + APPS_MAX)
+        return FALSE;
+    h = d ? selected_text(d, d->treelb == GetFocus()) : NULL;
+    if (h) {
+        LPCSTR p, s = (LPCSTR)GlobalLock(h);
+        char name[PATHLEN], full[PATHLEN];
+        DWORD n = 1;
+        for (p = s; next_name(&p, name, sizeof name); ) {
+            full_path(d, name, full);
+            n += s_len(full) + 1;
+        }
+        if (n < 0xF000L && (g = GlobalAlloc(GMEM_MOVEABLE, n)) != NULL) {
+            list = o = (LPSTR)GlobalLock(g);
+            for (p = s; next_name(&p, name, sizeof name); ) {
+                full_path(d, name, full);
+                *o++ = 1;
+                lstrcpy(o, full);
+                o += s_len(o);
+            }
+            *o = 0;
+        }
+        GlobalUnlock(h);
+        GlobalFree(h);
+    }
+    r = apps_command(id, list);
+    if (g) {
+        GlobalUnlock(g);
+        GlobalFree(g);
+    }
+    return r;
+}
+
 LRESULT CALLBACK _export FrameWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg >= 0xC000 && msg == apps_msg()) {
+        apps_menu(w);
+        return 0;
+    }
     switch (msg) {
     case WM_CREATE: {
         CLIENTCREATESTRUCT cc;
@@ -782,6 +854,8 @@ LRESULT CALLBACK _export FrameWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
             bars_menuselect(wp, lp);
         break;
     case WM_COMMAND:
+        if (tools_command(wp))
+            return 0;
         if (wp == IDM_HELPCONTEXT) {
             if (!g_wfw || !ext_menuhelp((WORD)lp))
                 help(HELP_CONTEXT, 5000L + (WORD)lp);
@@ -989,6 +1063,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
             SetFocus(aw);
         }
     }
+    PostMessage(g_frame, apps_msg(), 0, 0);
     while (GetMessage(&m, NULL, 0, 0)) {
         if (TranslateMDISysAccel(g_mdi, &m))
             continue;

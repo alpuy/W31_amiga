@@ -9,6 +9,8 @@
  * Order=<GroupN numbers, bottom of the z-order first>; [Groups] GroupN=.
  */
 #include "progman.h"
+#include "apps.h"
+void appicons_update(void);             /* appicons.c */
 #include <dde.h>
 
 HINSTANCE g_hinst;
@@ -643,6 +645,11 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
     if (msg == WM_CLOSE)
         dbg("FrameWndProc WM_CLOSE", 0);
 #endif
+    if (msg >= 0xC000 && msg == apps_msg()) {   /* Amiga programs' icons and menu items */
+        appicons_update();
+        apps_menu(hwnd);
+        return 0;
+    }
     if (msg >= 0xC000 && lp && msg == RegisterWindowMessage("W31AmigaMoved")) {
         LPCSTR FAR *p = (LPCSTR FAR *)lp;       /* File Manager's (fileops.c) */
         group_path_moved(p[0], p[1], p[2]);
@@ -692,6 +699,8 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             MoveWindow(g_client, -1, -1, LOWORD(lp) + 2, HIWORD(lp) + 2, TRUE);
         return 0;
     case WM_COMMAND:
+        if (apps_command(wp, ""))
+            return 0;
         command(hwnd, wp);
         return 0;
     case WM_INITMENU:
@@ -916,6 +925,7 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
     ShowWindow(g_frame, show);
     UpdateWindow(g_frame);
     load_groups();
+    PostMessage(g_frame, apps_msg(), 0, 0);
     if (!GetPrivateProfileInt(s_settings, "AmigaPrograms", 0, g_ini))
         PostMessage(g_frame, WM_COMMAND, IDM_AMIGA, 0);
 #ifndef W16_WIN2

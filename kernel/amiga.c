@@ -36,6 +36,20 @@ __asm__(
 "	move.l 56(%sp),%a5\n	movem.l (%a5),%d0-%d5/%a0-%a3\n"
 "	jsr (%a4)\n"
 "	movem.l (%sp)+,%d2-%d7/%a2-%a6\n	rts\n");
+__asm__(
+"	.text\n"
+/* long orig(fn, U32 r[15]): fn with d0-d7, a0-a4, a6 */
+"	.globl orig\norig:	movem.l %d2-%d7/%a2-%a6,-(%sp)\n"
+"	move.l 52(%sp),%a5\n	pea 1f\n	move.l 52(%sp),-(%sp)\n"
+"	movem.l (%a5),%d0-%d7/%a0-%a4\n	move.l 56(%a5),%a6\n	rts\n"
+"1:	movem.l (%sp)+,%d2-%d7/%a2-%a6\n	rts\n"
+/* where workbench.library's functions come (apps_patch's stubs), the
+   function's number on the stack; in the caller's process */
+"	.globl apphook\napphook:	movem.l %d0-%d7/%a0-%a6,-(%sp)\n"
+"	move.l %sp,-(%sp)\n	move.l 64(%sp),-(%sp)\n	jsr app_hook\n	addq.l #8,%sp\n"
+"	move.l %d0,(%sp)\n	movem.l (%sp)+,%d0-%d7/%a0-%a6\n	addq.l #4,%sp\n	rts\n");
+extern long orig(U32 fn, U32 *r);
+extern void apphook(void);
 extern long lvo(void *base, long off, U32 *r);
 extern void ami_done(void);
 U32 ami_sp;
@@ -860,8 +874,22 @@ static long a_exec(const char *p, const char *a, const char *dir)
         o = quote(j->cmd, b);
         for (n = 0; docs && n < j->nargs - 1 && o - j->cmd + 2 * len(j->doc[n]) + 4 < sizeof j->cmd; n++)
             o = quote(o, j->doc[n]);
-        while (*a && o < j->cmd + 1200)
+        while (*a && o < j->cmd + 1200) {       /* "D:\S\FILE" in it: AmigaDOS's name */
+            if (a[1] == ':' && a[2] == '\\' && up(*a) >= 'A' && up(*a) <= 'Z' && (o[-1] == ' ' || o[-1] == '"')) {
+                char one[260], *q, end = o[-1];
+                for (n = 0; *a && *a != end && n < 259; )
+                    one[n++] = *a++;
+                one[n] = 0;
+                q = path(one, 1);
+                realname(q);
+                if (end == ' ')
+                    o = quote(o, q) - 1;
+                else
+                    o = cpy(o, q);
+                continue;
+            }
             *o++ = *a++;
+        }
         *o = 0;
     }
     if (j->stack > 200000L)
@@ -1418,6 +1446,9 @@ static long key(SYSEVENT *e, long code)
     e->type = SE_KEY, e->a = v, e->b = code, e->c = (upk ? 1 : 0) | ext;
     return 1;
 }
+static long apps_changed;
+static void apps_replies(void);
+static void apps_poll(void);
 static long a_input(SYSEVENT *e)
 {
     void *m;
@@ -1426,6 +1457,7 @@ static long a_input(SYSEVENT *e)
     if (a_ticks() - looked > 700) {
         looked = a_ticks();
         volumes_poll();
+        apps_poll();
     }
     if (snd.busy && snd.heard < 3) {    /* DEBUG: is Paula fetching? */
         snd.heard++;
@@ -1435,6 +1467,12 @@ static long a_input(SYSEVENT *e)
         snd.ended = 0;
         lognum("sound: over, ms ", a_ticks() - snd.t0);
         e->type = SE_SOUND, e->a = e->b = e->c = 0;
+        return 1;
+    }
+    apps_replies();
+    if (apps_changed) {
+        apps_changed = 0;
+        e->type = SE_APPS, e->a = e->b = e->c = 0;
         return 1;
     }
     if (changed) {
@@ -1767,6 +1805,345 @@ static long a_icon(long set, const char *p, SYSICON *ic)
     return r;
 }
 
+/* ---- Workbench's part for other programs ----
+   Workbench is not running, so nobody shows the icons (AppIcon), menu items
+   (AppMenuItem) and drop windows (AppWindow) that programs give to
+   workbench.library, which then refuses them. While Windows runs, its six
+   functions for them come here: what the library refuses gets a handle of
+   ours (HMAGIC), and Windows shows them all. A program may give a handle
+   of ours back after Windows has ended: the stubs then stay, and know it. */
+#define NAPP 24
+typedef struct {
+    long kind, serial;                  /* kind 0: free */
+    U32 id, user, port, handle, win;
+    U8 *img;
+    long nimg;
+    char text[64];
+} APP;
+static APP apps[NAPP];
+static long apps_serial, apps_in;
+static void *Wb;
+#define HMAGIC 0x57333148UL
+#define STUBS ((1 + 6 * 10) * 4)
+static U32 *stubs, aport;               /* stubs: [0] on, then the code, 10 longs each */
+static U32 wborig[6];
+static long handles;                    /* ours, given and not back yet */
+static long apps_out;                   /* messages not answered yet */
+static const short wbf[6] = { -48, -54, -60, -66, -72, -78 };
+
+static void apps_text(char *o, const char *s, long n)
+{
+    while (n-- > 1 && s && *s)
+        *o++ = *s++;
+    *o = 0;
+}
+/* a DiskObject's picture, as the beginning of a .info file */
+static U8 *apps_image(U32 d, long *size)
+{
+    U32 im = d ? L(d, 4 + 18) : 0, data;
+    long w, h, dep, n, i;
+    U8 *o;
+    if (!im || W(d, 0) != 0xE310)
+        return 0;
+    w = W(im, 4), h = W(im, 6), dep = W(im, 8), data = L(im, 10);
+    if (!data || w < 1 || h < 1 || dep < 1 || w > 400 || h > 256 || dep > 8)
+        return 0;
+    n = (w + 15) / 16 * 2 * h * dep;
+    o = AllocMem(98 + n, 0x10001);
+    if (!o)
+        return 0;
+    W(o, 0) = 0xE310;
+    for (i = 0; i < 20; i++)
+        o[78 + i] = ((U8 *)im)[i];
+    for (i = 0; i < n; i++)
+        o[98 + i] = ((U8 *)data)[i];
+    *size = 98 + n;
+    return o;
+}
+static void apps_title(APP *a, char *o);
+/* which: wbf's. r: d0-d7, a0-a6 */
+long app_hook(long which, U32 *r)
+{
+    long i, res;
+    APP *a = 0;
+    U32 keep[15];
+    Forbid();
+    apps_in++;
+    Permit();
+    for (i = 0; i < 15; i++)
+        keep[i] = r[i];
+    if ((which & 1) && r[8] && L(r[8], 0) == HMAGIC)
+        res = 1;
+    else
+        res = orig(wborig[which], keep);
+    if (!(which & 1)) {                 /* Add... */
+        U8 *img = 0;
+        long nimg = 0;
+        if (!res && r[9] && r[8]) {
+            res = P(AllocMem(8, 0x10001));
+            if (res) {
+                L(res, 0) = HMAGIC;
+                Forbid();
+                handles++;
+                Permit();
+            }
+        }
+        if (res) {
+            if (which == 2)
+                img = apps_image(r[11], &nimg);
+            Forbid();
+            for (i = 0; i < NAPP && apps[i].kind; i++)
+                ;
+            if (i < NAPP) {
+                a = &apps[i];
+                a->id = r[0], a->user = r[1], a->handle = res;
+                a->port = r[9], a->win = which ? 0 : r[8];
+                if (which)
+                    apps_text(a->text, (char *)r[8], sizeof a->text);
+                else
+                    apps_title(a, a->text);
+                a->img = img, a->nimg = nimg, img = 0;
+                a->serial = ++apps_serial;
+                a->kind = which == 0 ? AK_WINDOW : which == 2 ? AK_ICON : AK_MENU;
+                apps_changed = 1;
+            }
+            Permit();
+            if (img)
+                FreeMem(img, nimg);
+        }
+    } else {
+        U8 *img = 0;
+        long nimg = 0;
+        Forbid();
+        for (i = 0; i < NAPP; i++)
+            if (apps[i].kind && apps[i].handle == r[8]) {
+                img = apps[i].img, nimg = apps[i].nimg;
+                apps[i].img = 0, apps[i].kind = 0;
+                apps_changed = 1;
+            }
+        Permit();
+        if (img)
+            FreeMem(img, nimg);
+        if (r[8] && L(r[8], 0) == HMAGIC) {
+            L(r[8], 0) = 0;
+            FreeMem(r[8], 8);
+            Forbid();
+            handles--;
+            Permit();
+        }
+    }
+    Forbid();
+    apps_in--;
+    Permit();
+    return res;
+}
+static void apps_patch(void)
+{
+    long i;
+    Wb = OpenLib("workbench.library", 37);
+    if (!Wb)
+        return;
+    aport = P(CreateMsgPort());
+    stubs = AllocMem(STUBS, 0x10001);
+    if (!stubs || !aport)
+        return;
+    Forbid();
+    for (i = 0; i < 6; i++) {
+        U16 *w = (U16 *)(stubs + 1 + i * 10);
+        wborig[i] = L(Wb, wbf[i] + 2);
+        *w++ = 0x4AB9, *w++ = P(stubs) >> 16, *w++ = P(stubs);          /* tst.l stubs */
+        *w++ = 0x670A;                                                  /* beq.s 1f */
+        *w++ = 0x4878, *w++ = i;                                        /* pea i.w */
+        *w++ = 0x4EF9, *w++ = P(apphook) >> 16, *w++ = P(apphook);      /* jmp apphook */
+        if (i & 1) {                                                    /* 1: a handle of ours? */
+            *w++ = 0x0C90, *w++ = HMAGIC >> 16, *w++ = (U16)HMAGIC;     /* cmpi.l #HMAGIC,(a0) */
+            *w++ = 0x6604, *w++ = 0x7001, *w++ = 0x4E75;                /* bne.s; moveq #1,d0; rts */
+        }
+        *w++ = 0x4EF9, *w++ = wborig[i] >> 16, *w++ = wborig[i];        /* jmp the library's */
+    }
+    a_flush(stubs, STUBS);
+    for (i = 0; i < 6; i++)
+        call(Exec, -420, P(stubs + 1 + i * 10), 0, 0, 0, (U32)(long)wbf[i], P(Wb), 0);     /* SetFunction */
+    stubs[0] = 1;
+    Permit();
+}
+static void apps_free(U32 m)
+{
+    long i;
+    U32 *arg = (U32 *)(m + 86);
+    for (i = 0; i < (long)L(m, 30); i++)
+        if (arg[i * 2])
+            UnLock(arg[i * 2]);
+    FreeMem(m, L(m, 82));
+}
+static void apps_replies(void)
+{
+    U32 m;
+    while (aport && apps_out > 0 && (m = P(GetMsg(aport))) != 0)
+        apps_free(m), apps_out--;
+}
+static void apps_unpatch(void)
+{
+    long i, mine = 1;
+    if (stubs) {
+        Forbid();
+        stubs[0] = 0;
+        for (i = 0; i < 6; i++)
+            if (handles || L(Wb, wbf[i] + 2) != P(stubs + 1 + i * 10))
+                mine = 0;               /* handles out, or another program's over ours: they stay */
+        for (i = 0; mine && i < 6; i++)
+            call(Exec, -420, wborig[i], 0, 0, 0, (U32)(long)wbf[i], P(Wb), 0);
+        Permit();
+        do                              /* those already in: handles may change yet */
+            Delay(5);
+        while (apps_in);
+        if (mine)
+            FreeMem(stubs, STUBS);
+        stubs = 0;
+    }
+    for (i = 0; i < NAPP; i++)
+        if (apps[i].kind && apps[i].img)
+            FreeMem(apps[i].img, apps[i].nimg);
+    for (i = 0; apps_out > 0 && i < 100; i++) {
+        apps_replies();
+        if (apps_out > 0)
+            Delay(2);
+    }
+    if (aport) {
+        if (apps_out > 0) {             /* a program that does not answer */
+            Forbid();
+            B(aport, 14) = 2;           /* PA_IGNORE: the port is left to it */
+            Permit();
+        } else
+            DeleteMsgPort(aport);
+        aport = 0;
+    }
+    if (Wb)
+        CloseLib(Wb);
+    Wb = 0;
+}
+/* a window's title is as it is now; without one, its program's name */
+static void apps_title(APP *a, char *o)
+{
+    const char *s = a->win ? (const char *)L(a->win, 32) : a->text;
+    if (a->win && (!s || !*s))
+        s = L(a->port, 16) ? (const char *)L(L(a->port, 16), 10) : 0;
+    apps_text(o, s, sizeof a->text);
+}
+static void apps_poll(void)
+{
+    char t[64];
+    long i, k;
+    Forbid();
+    for (i = 0; i < NAPP; i++)
+        if (apps[i].kind && apps[i].win) {
+            apps_title(&apps[i], t);
+            for (k = 0; t[k] && t[k] == apps[i].text[k]; k++)
+                ;
+            if (t[k] != apps[i].text[k])
+                cpy(apps[i].text, t), apps_changed = 1;
+        }
+    Permit();
+}
+static APP *apps_of(long serial)
+{
+    long i;
+    for (i = 0; i < NAPP; i++)
+        if (apps[i].kind && apps[i].serial == serial)
+            return &apps[i];
+    return 0;
+}
+static long apps_send(long serial, const char *p)
+{
+    long n = 0, size, i, k;
+    const char *s;
+    U32 m, *arg, t[3];
+    char *o;
+    APP *a;
+    if (!aport)
+        return 1;
+    for (s = p; *s; s++)
+        n += *s == 1;
+    if (n > 200)
+        n = 200;
+    size = 86 + n * (8 + 110);
+    m = P(AllocMem(size, 0x10001));
+    if (!m)
+        return 1;
+    arg = (U32 *)(m + 86), o = (char *)(arg + n * 2);
+    for (s = p, i = 0; *s && i < n; i++) {
+        char one[260], *q;
+        for (k = 0, s++; *s && *s != 1; s++)
+            if (k < 259)
+                one[k++] = *s;
+        one[k] = 0;
+        k = a_isdir(one);
+        q = path(one, 0);
+        realname(q);
+        if (k)                          /* a drawer: its lock, no name */
+            arg[i * 2] = Lock(q);
+        else {
+            arg[i * 2] = lockdir(q);
+            apps_text(o, base(q), 109);
+        }
+        arg[i * 2 + 1] = P(o);
+        o += 110;
+    }
+    B(m, 8) = 5;                        /* NT_MESSAGE */
+    L(m, 14) = aport, W(m, 18) = 86;
+    L(m, 30) = n, L(m, 34) = n ? P(arg) : 0;
+    W(m, 38) = 1;                       /* AM_VERSION */
+    W(m, 42) = W(m, 44) = 20;
+    call(Timer, -66, 0, 0, 0, 0, P(t), 0, 0);           /* GetSysTime */
+    L(m, 46) = t[0], L(m, 50) = t[1];
+    L(m, 82) = size;                    /* (am_Reserved's last: ours) */
+    Forbid();
+    a = apps_of(serial);
+    if (a) {
+        W(m, 20) = a->kind, L(m, 22) = a->user, L(m, 26) = a->id;
+        if (a->win)
+            W(m, 42) = W(a->win, 8) / 2, W(m, 44) = W(a->win, 10) / 2;
+        apps_out++;
+        PutMsg(a->port, m);
+    }
+    Permit();
+    if (!a)
+        apps_free(m);
+    return !a;
+}
+static long a_apps(long op, long n, void *p, long n2)
+{
+    long i, r = 0;
+    APP *a;
+    if (op == AP_SEND)
+        return apps_send(n, p);
+    Forbid();
+    if (op == AP_GET) {
+        for (i = 0; i < NAPP; i++)
+            if (apps[i].kind && !n--) {
+                SYSAPP *q = p;
+                q->kind = apps[i].kind, q->serial = apps[i].serial;
+                cpy(q->text, apps[i].text);
+                r = 1;
+                break;
+            }
+    } else if ((a = apps_of(n)) != 0) {
+        if (op == AP_IMAGE && a->img && a->nimg <= n2) {
+            for (i = 0; i < a->nimg; i++)
+                ((U8 *)p)[i] = a->img[i];
+            r = a->nimg;
+        }
+        if (op == AP_FRONT && a->win) {
+            call(Int, -252, 0, 0, 0, 0, L(a->win, 46), 0, 0);   /* ScreenToFront */
+            call(Int, -312, 0, 0, 0, 0, a->win, 0, 0);          /* WindowToFront */
+            call(Int, -450, 0, 0, 0, 0, a->win, 0, 0);          /* ActivateWindow */
+            r = 1;
+        }
+    }
+    Permit();
+    return r;
+}
+
 /* ---- the machine's preferences, as they were again at the end ---- */
 static U32 prefs0[58], prefs1[58];
 static long prefsset;
@@ -1803,9 +2180,9 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
-    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound };
+    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps };
 extern void kernel_main(struct sysif *s, const char *shell);
-void ami_run(void) { kernel_main(&S, 0); }
+void ami_run(void) { apps_patch(); kernel_main(&S, 0); }
 
 U32 ami_init(void)
 {
@@ -1843,8 +2220,10 @@ U32 ami_init(void)
 void ami_close(void)
 {
     int i;
-    if (Dos)
+    if (Dos) {
         sstop();
+        apps_unpatch();
+    }
     dclose();
     if (prefsset)
         call(Int, -324, 232, 0, 0, 0, P(prefs0), 0, 0);

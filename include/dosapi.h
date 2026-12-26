@@ -52,6 +52,8 @@ BOOL lh_init(WORD sel, WORD start, WORD end);
 #define DOSAPI2_H
 struct sysif *k_sys(void);
 HINSTANCE k_resfile(LPCSTR path);
+/* the bytes of a Workbench .info file: a 32 x 32 icon, or NULL */
+HICON amiga_icon_mem(HINSTANCE inst, const BYTE *f, DWORD size);
 void k_resfile_free(HINSTANCE h);
 WORD dos_free(WORD drive, DWORD *total, DWORD *free_);
 WORD dos_label(WORD drive, LPSTR b);

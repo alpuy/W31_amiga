@@ -80,7 +80,7 @@ BOOL CALLBACK _export OtherDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (!d) {
                 search_setview(v);
             } else if (v != (d->view & VIEW_DETAILMASK)) {
-                BOOL relist = ((d->view & VIEW_DETAILMASK) == VIEW_NAMEONLY) != (v == VIEW_NAMEONLY);
+                BOOL relist = VIEW_KIND(d->view) != VIEW_KIND(v);
                 d->view = (WORD)((d->view & ~VIEW_DETAILMASK) | v);
                 if (relist) {
                     dir_set_view(d);

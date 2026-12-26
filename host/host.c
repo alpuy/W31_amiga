@@ -301,6 +301,19 @@ static long fnext(int i, SYSFIND *f)
         return 1;
     }
 }
+/* a Workbench icon whose file is there is hidden, as on the Amiga */
+static void hide_info(int i, SYSFIND *f)
+{
+    char t[330];
+    long n = 0, k, h;
+    for (k = 0; fnd[i].dir[k]; k++) t[n++] = fnd[i].dir[k];
+    if (n && t[n - 1] != '/') t[n++] = '/';
+    for (k = 0; f->real[k]; k++) t[n++] = f->real[k];
+    if (k < 6 || t[n - 5] != '.' || t[n - 4] != 'i' || t[n - 3] != 'n' || t[n - 2] != 'f' || t[n - 1] != 'o') return;
+    t[n - 5] = 0;
+    h = sc(5, (long)t, 0, 0, 0, 0);
+    if (h >= 0) sc(6, h, 0, 0, 0, 0), f->attr |= 2;
+}
 static long h_findfirst(const char *d, SYSFIND *f)
 {
     int i;
@@ -313,9 +326,11 @@ static long h_findfirst(const char *d, SYSFIND *f)
     fnd[i].fd = sc(5, (long)pb[0], 0, 0, 0, 0);
     if (fnd[i].fd < 0) { fnd[i].fd = 0; return 0; }
     fnd[i].n = fnd[i].at = 0;
-    return fnext(i, f) ? i + 1 : 0;
+    if (!fnext(i, f)) return 0;
+    hide_info(i, f);
+    return i + 1;
 }
-static long h_findnext(long h, SYSFIND *f) { return fnext((int)h - 1, f); }
+static long h_findnext(long h, SYSFIND *f) { long r = fnext((int)h - 1, f); if (r) hide_info((int)h - 1, f); return r; }
 static void h_findclose(long h) { sc(6, fnd[h - 1].fd, 0, 0, 0, 0); fnd[h - 1].fd = 0; }
 static long h_stat(const char *p, SYSFIND *f)
 {
@@ -377,9 +392,31 @@ static long h_sound(long op, const SYSSOUND *s, long a)
     if (op == SO_BUSY) return hs_on && (!hs.loops || h_soundpos() < hs.frames * hs.loops);
     return 0;
 }
+/* with a file D:\APPS: one of each */
+static long h_apps(long op, long n, void *p, long n2)
+{
+    static const SYSAPP a[] = { { AK_ICON, 11, "Bandeja" }, { AK_WINDOW, 12, "Editor de prueba" }, { AK_MENU, 13, "Comprimir" } };
+    long k, f = h_open("D:\\APPS", 0);
+    if (f < 0) return 0;
+    h_close(f);
+    if (op == AP_GET) {
+        if (n > 2) return 0;
+        for (k = 0; k < (long)sizeof(SYSAPP); k++) ((char *)p)[k] = ((char *)&a[n])[k];
+        return 1;
+    }
+    if (op == AP_IMAGE) {
+        if (n != 11 || (f = h_open("D:\\Tools\\Calculator.info", 0)) < 0) return 0;
+        k = h_read(f, p, n2);
+        h_close(f);
+        return k;
+    }
+    k_logx(op == AP_SEND ? "apps send" : "apps front", n);
+    if (op == AP_SEND) h_log("apps files: "), h_log(p), h_log("\n");
+    return 0;
+}
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound, h_apps };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

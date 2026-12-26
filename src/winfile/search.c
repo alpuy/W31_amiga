@@ -165,7 +165,7 @@ WORD search_getview(void)
  *  Results window. */
 void search_setview(WORD view)
 {
-    s_view = view & VIEW_DETAILMASK;
+    s_view = view & VIEW_EVERYTHING;
     changes = 0;
     if (search_lb)
         InvalidateRect(search_lb, NULL, TRUE);
@@ -305,7 +305,7 @@ BOOL CALLBACK _export SearchDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 s_upper(s_pattern);
             EndDialog(h, 1);
             if (s_dir)
-                s_view = s_dir->view & VIEW_DETAILMASK;
+                s_view = s_dir->view & VIEW_EVERYTHING;
             run_search();
             return TRUE;
         case IDCANCEL:

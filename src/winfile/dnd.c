@@ -57,8 +57,10 @@ static int drag_kind;
 static int drag_drive;                  /* the source's drive */
 static LPDIRWIN drag_from;
 static int hit_item;                    /* target_of's line, -1 none */
+static BOOL hit_free;                   /* a free place among the icons dragged from */
 static int hit_prog;                    /* that line is a program: OW_*, else 0 */
 static BOOL drag_files;                 /* only files are dragged, no directories */
+static POINT drag_at;                   /* where it was pressed */
 static HWND press_from;                 /* the list dragged from */
 static HWND drag_lb;                    /* the file list dragged from */
 static BOOL drag_hidden;                /* its dragged lines without pictures */
@@ -94,6 +96,7 @@ static BOOL target_of(HWND w, int x, int y, LPSTR out)
     LPDIRWIN d;
     char cls[16];
     hit_item = -1;
+    hit_free = FALSE;
     hit_prog = 0;
     GetClassName(w, cls, sizeof cls);
     if (!lstrcmp(cls, "WFS_Drives")) {
@@ -120,7 +123,14 @@ static BOOL target_of(HWND w, int x, int y, LPSTR out)
         int top = (int)SendMessage(w, LB_GETTOPINDEX, 0, 0), i;
         LPDENTRY e;
         GetClientRect(w, &r);
-        if ((d->view & VIEW_DETAILMASK) == VIEW_NAMEONLY) {
+        if (d->view & VIEW_ICONS) {
+            i = icons_hit(w, x, y);
+            if (w == press_from && i >= 0 && SendMessage(w, LB_GETSEL, i, 0) > 0)
+                i = -1;                 /* on themselves: moved a little */
+            hit_free = w == press_from && i < 0;
+            if (i < 0)
+                i = 0x7FFF;
+        } else if ((d->view & VIEW_DETAILMASK) == VIEW_NAMEONLY) {
             int rows = r.bottom / g_dyitem;
             if (rows < 1)
                 rows = 1;
@@ -277,6 +287,10 @@ static LRESULT drop_here(HWND w, LPDRAGINFO di)
         open_with(dest, hit_prog, (LPCSTR)NP0(di->list));
         return 1;
     }
+    if (hit_free && is_icons(w)) {      /* the icons put elsewhere */
+        icons_moved(w, di->pt.x - drag_at.x, di->pt.y - drag_at.y);
+        return 1;
+    }
     if (!lstrcmpi(dest, drag_from->path) && dirwin_of(GetParent(GetParent(w))) == drag_from)
         return 0;
     copy = copying((dest[0] | 0x20) - 'a');
@@ -404,6 +418,8 @@ static void start_drag(HWND lb)
                    drag_cursor(FALSE));
     if (r == DRAG_FILE && drag_sink && !drag_ours)
         post_dropfiles(drag_sink, drag_pt, (LPCSTR)np);
+    if (drag_lb && is_icons(drag_lb))
+        hide_dragged(FALSE);
     drag_from = NULL;
     if (hof)
         GlobalFree(hof);
@@ -425,6 +441,9 @@ static BOOL one_of_many(HWND h, int x, int y)
     int i, n = (int)SendMessage(h, LB_GETCOUNT, 0, 0);
     POINT p;
     RECT r, c;
+    if (is_icons(h))
+        return (int)SendMessage(h, LB_GETSELCOUNT, 0, 0) > 1 && (i = icons_hit(h, x, y)) >= 0 &&
+               SendMessage(h, LB_GETSEL, i, 0) > 0;
     if (!(GetWindowLong(h, GWL_STYLE) & LBS_EXTENDEDSEL) || (int)SendMessage(h, LB_GETSELCOUNT, 0, 0) < 2)
         return FALSE;
     p.x = x, p.y = y;
@@ -441,8 +460,13 @@ static BOOL one_of_many(HWND h, int x, int y)
 
 LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
+    WNDPROC own = is_icons(h) ? (WNDPROC)IconsWndProc : lb_proc;
     switch (msg) {
     case WM_LBUTTONDOWN:
+        if (own != lb_proc && icons_hit(h, (short)LOWORD(lp), (short)HIWORD(lp)) < 0) {
+            press_lb = held_lb = NULL;  /* (a band) */
+            break;
+        }
         press_lb = h;
         press_pt.x = (short)LOWORD(lp);
         press_pt.y = (short)HIWORD(lp);
@@ -460,7 +484,7 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (held_lb == h) {             /* only a click: the list's now */
             held_lb = NULL;
             ReleaseCapture();
-            CallWindowProc((FARPROC)lb_proc, h, WM_LBUTTONDOWN, MK_LBUTTON, held_at);
+            CallWindowProc((FARPROC)own, h, WM_LBUTTONDOWN, MK_LBUTTON, held_at);
         }
         break;
     case WM_MOUSEMOVE:
@@ -469,6 +493,7 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             if (dx * dx + dy * dy > 4) {
                 press_lb = held_lb = NULL;
                 ReleaseCapture();
+                drag_at = press_pt;
                 start_drag(h);
                 return 0;
             }
@@ -518,7 +543,7 @@ LRESULT CALLBACK _export ListSubProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_DRAGMOVE:
         return 0;
     }
-    return CallWindowProc((FARPROC)lb_proc, h, msg, wp, lp);
+    return CallWindowProc((FARPROC)own, h, msg, wp, lp);
 }
 
 /* the drive bar and minimised windows answer through these */
@@ -541,7 +566,7 @@ void dnd_subclass(HWND lb)
     static FARPROC thunk;
     if (!thunk)
         thunk = MakeProcInstance((FARPROC)ListSubProc, g_hinst);
-    if (!lb_proc)
+    if (!lb_proc && !is_icons(lb))
         lb_proc = (WNDPROC)GetWindowLong(lb, GWL_WNDPROC);
     SetWindowLong(lb, GWL_WNDPROC, (LONG)thunk);
 }
