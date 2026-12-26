@@ -16,12 +16,23 @@
 
 typedef struct { long type, a, b, c; } SYSEVENT;
 
+#define SP_DELETE  1
+#define SP_EXECUTE 2
+#define SP_WRITE   4
+#define SP_READ    8
+#define SP_ARCHIVE 16
+#define SP_PURE    32
+#define SP_SCRIPT  64
+#define SP_HOLD    128
+#define SP_SET     0x10000L     /* setattr(): these bits, not DOS's */
+
 typedef struct {        /* find: one directory entry */
     char name[32];
     unsigned long size;
     unsigned long attr;                 /* DOS attributes */
     unsigned long date, time;           /* DOS packed date and time */
     char real[108];                     /* the name as the machine has it */
+    unsigned long prot;                 /* the Amiga's protection, SP_...: 1 forbids for the first four */
 } SYSFIND;
 
 typedef struct {
@@ -167,12 +178,14 @@ struct sysif {
     void (*blit)(const SYSBLIT *b, long n);         /* n blits; the last may still run */
     void (*blit_wait)(void);
     long (*disk)(long op, long drive, long arg, void *buf);
-    long (*icon)(long set, const char *path, SYSICON *i);   /* 0 ok, 2 no icon, else a DOS error */
+    /* set 0 read, 1 write, 2 a new one, the usual for what it is of (i NULL),
+       3 the picture of i->tool's (a path). 0 ok, 2 no icon, else a DOS error */
+    long (*icon)(long set, const char *path, SYSICON *i);
     long (*setting)(long what, long a, long b);
     long (*stat)(const char *path, SYSFIND *f);     /* one entry; 0: none */
     /* a copy gets its original's date, comment and protection; 0 done */
     long (*likeness)(const char *from, const char *to);
-    long (*setattr)(const char *path, long attr);   /* DOS's bits 1 and 20h; 0 done */
+    long (*setattr)(const char *path, long attr);   /* DOS's bit 1, or SP_SET | the Amiga's; 0 done */
     long (*sound)(long op, const SYSSOUND *s, long arg);
     long (*apps)(long op, long n, void *p, long n2);
     void (*cover)(const SYSCOVER *c, long n);

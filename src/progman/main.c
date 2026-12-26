@@ -16,6 +16,7 @@ void appwins_update(void);
 int appwins_count(void);
 void leftout_init(void);
 void leftout_update(void);
+void leftout_again(void);
 void leftout_moved(LPCSTR real, LPCSTR dos, LPCSTR now);
 #include <dde.h>
 
@@ -659,6 +660,10 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
         if (wp == 2) {
             disks_update();
             leftout_update();
+            return 0;
+        }
+        if (wp == 4) {                  /* an icon's picture did */
+            leftout_again();
             return 0;
         }
         if (wp == 3) {                  /* File Manager: files changed */

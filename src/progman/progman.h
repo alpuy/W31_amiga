@@ -53,7 +53,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_EXIT            107
 #define IDM_AMIGAICON       141         /* Amiga Icon Information (amiga.c) */
 void cmd_amigaicon(HWND frame);
-void amiga_icon_info(HWND owner, HINSTANCE inst, LPCSTR path);
+BOOL amiga_icon_info(HWND owner, HINSTANCE inst, LPCSTR path);
 #define IDM_AMIGA           140         /* Find Amiga Programs (amiga.c) */
 #define IDM_AUTOARRANGE     110
 #define IDM_MINONRUN        111

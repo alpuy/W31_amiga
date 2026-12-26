@@ -539,6 +539,8 @@ void  net_box(void);
 #define IDD_VERFRAME        262         /* the group */
 #define IDD_VERSION         259
 #define IDD_COPYRIGHT       265
+#define IDD_PROT            270         /* the Amiga's protection, 8 boxes */
+#define IDD_WITHICON        278         /* Create Directory: with its icon */
 /* version.c: Properties' version information */
 void  version_init(HWND box, LPCSTR path);
 void  version_select(HWND box);
@@ -570,7 +572,7 @@ void  desktop_drop(HWND w, HDROP h);
 void  refresh_all(void);
 BOOL  disk_ready(int drive);
 void  disks_changed(DWORD mask);
-void  amiga_icon_info(HWND owner, HINSTANCE inst, LPCSTR path);
+BOOL  amiga_icon_info(HWND owner, HINSTANCE inst, LPCSTR path);
 BOOL  dos_match(LPCSTR name, LPCSTR pat);
 
 /* ini.c */
@@ -719,6 +721,8 @@ void  path_upper(LPSTR path);
 int   fs_getattr(LPCSTR path);
 int   fs_setattr(LPCSTR path, int attr);
 int   fs_unlink(LPCSTR path);
+long  fs_getprot(LPCSTR path);          /* SP_... bits; -1 */
+int   fs_setprot(LPCSTR path, long prot);
 int   fs_mkdir(LPCSTR path);
 int   fs_rmdir(LPCSTR path);
 int   fs_rename(LPCSTR from, LPCSTR to);

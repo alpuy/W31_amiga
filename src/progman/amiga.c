@@ -5,6 +5,7 @@
  * At the first start, and with File > Find Amiga Programs.
  */
 #include "progman.h"
+void leftout_again(void);
 
 void group_write_batch(void);
 extern BOOL g_batch;                    /* group.c: files written at the end */
@@ -207,5 +208,6 @@ void cmd_amigaicon(HWND frame)
     }
     p[n] = 0;
     itemprops_free(&ip);
-    amiga_icon_info(frame, g_hinst, p);
+    if (amiga_icon_info(frame, g_hinst, p))
+        leftout_again();
 }

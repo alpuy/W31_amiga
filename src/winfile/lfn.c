@@ -185,6 +185,12 @@ int fs_getattr(LPCSTR path)
 
 int fs_setattr(LPCSTR path, int attr) { return dos_setattr(path, attr); }
 int fs_unlink(LPCSTR path) { return (int)k_sys()->unlink(path); }
+long fs_getprot(LPCSTR path)
+{
+    SYSFIND s;
+    return k_sys()->stat(path, &s) ? (long)s.prot : -1;
+}
+int fs_setprot(LPCSTR path, long prot) { return (int)k_sys()->setattr(path, SP_SET | (prot & 0xFF)); }
 int fs_mkdir(LPCSTR path) { return (int)k_sys()->mkdir(path); }
 int fs_rmdir(LPCSTR path) { return (int)k_sys()->rmdir(path); }
 int fs_rename(LPCSTR from, LPCSTR to) { return (int)k_sys()->rename(from, to); }

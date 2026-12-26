@@ -1146,6 +1146,9 @@ BOOL CALLBACK _export SuperDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
+static HWND add_box(HWND h, HWND prev, LPCSTR text, int id, DWORD style, int x, int y, int cx, int cy);
+static BOOL dir_icon = TRUE;            /* (as Workbench's New Drawer) */
+
 BOOL CALLBACK _export MakeDirDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     LPDIRWIN d = op_dir;
@@ -1153,19 +1156,33 @@ BOOL CALLBACK _export MakeDirDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG:
         cur_dir_text(h, d);
+        add_box(h, GetDlgItem(h, IDD_NAME), "With an Amiga &icon", IDD_WITHICON, BS_AUTOCHECKBOX | WS_TABSTOP, 30, 36, 90, 10);
+        CheckDlgButton(h, IDD_WITHICON, dir_icon);
         return TRUE;
     case WM_COMMAND:
         if (wp == IDOK) {
-            char name[PATHLEN], path[PATHLEN];
+            char name[PATHLEN], path[PATHLEN], t[PATHLEN + 80];
             LPCSTR p = path;
+            dir_icon = IsDlgButtonChecked(h, IDD_WITHICON) != 0;
             GetDlgItemText(h, IDD_NAME, path, sizeof path);
             EndDialog(h, 1);
             (void)p;
             s_cpy(name, path, sizeof name);
             if (one_name(name)) {       /* (blanks and all) */
                 full_path(d, name, path);
-                if (net_notify(path, 1) == 0)
-                    fs_mkdir(path);
+                t[0] = 0;
+                if (net_notify(path, 1) == 0) {
+                    SYSFIND f;
+                    if (k_sys()->stat(path, &f))
+                        wsprintf(t, "Cannot create %s.\n\nThere is already something with that name.", (LPSTR)path);
+                    else if (fs_mkdir(path) != 0)
+                        wsprintf(t, "Cannot create %s.\n\nMake sure the name is right and the disk is not full or write-protected.",
+                                 (LPSTR)path);
+                    else if (dir_icon && k_sys()->icon(2, path, NULL) != 0)
+                        wsprintf(t, "%s is made, but not its icon.\n\nThe disk may be full, or the name too long.", (LPSTR)path);
+                }
+                if (t[0])
+                    MessageBox(g_frame, t, "Create Directory", MB_OK | MB_ICONEXCLAMATION);
                 refresh_all();
                 tree_refresh(d);
                 /* the tree shows the new directory: its parent opens
@@ -1305,6 +1322,86 @@ static void prop_buttons(HWND h)
     GlobalUnlock(prop_names);
 }
 
+/* ---- the Amiga's protection, a box a bit. The first four are of what is
+   allowed, and their bits of what is not ---- */
+static const BYTE prot_bit[8] = { SP_READ, SP_WRITE, SP_EXECUTE, SP_DELETE, SP_SCRIPT, SP_ARCHIVE, SP_PURE, SP_HOLD };
+
+/* a control added to one of w16's boxes, after prev in the tab order */
+static HWND add_box(HWND h, HWND prev, LPCSTR text, int id, DWORD style, int x, int y, int cx, int cy)
+{
+    RECT q;
+    HWND b;
+    SetRect(&q, x, y, x + cx, y + cy);
+    MapDialogRect(h, &q);
+    b = CreateWindow("Button", text, WS_CHILD | WS_VISIBLE | style, q.left, q.top, q.right - q.left, q.bottom - q.top,
+                     h, (HMENU)id, g_hinst, NULL);
+    SendMessage(b, WM_SETFONT, (WPARAM)SendMessage(h, WM_GETFONT, 0, 0), 0);
+    if (prev)
+        SetWindowPos(b, prev, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE);
+    return b;
+}
+
+/* DOS's four attributes give way to the Amiga's bits */
+static void prot_init(HWND h, BOOL several)
+{
+    static const char *const text[8] = { "&Readable", "&Writable", "&Executable", "De&letable", "&Script", "&Archived",
+                                         "P&ure", "H&old" };
+    HWND b = GetWindow(GetDlgItem(h, IDD_READONLY), GW_HWNDPREV);   /* their frame */
+    RECT q, u, c;
+    int i, y;
+    if (!b)
+        return;
+    for (i = IDD_READONLY; i <= IDD_SYSTEM; i++)
+        DestroyWindow(GetDlgItem(h, i));
+    GetWindowRect(b, &q);
+    ScreenToClient(h, (LPPOINT)&q.left);
+    ScreenToClient(h, (LPPOINT)&q.right);
+    GetClientRect(h, &c);
+    SetWindowText(b, "Amiga Protection");
+    MoveWindow(b, q.left, q.top, c.right - 2 * q.left, q.bottom - q.top, FALSE);
+    SetRect(&u, 0, 0, 100, 100);
+    MapDialogRect(h, &u);
+    y = MulDiv(q.top, 100, u.bottom);
+    for (i = 0; i < 8; i++)
+        b = add_box(h, b, text[i], IDD_PROT + i, (several ? BS_AUTO3STATE : BS_AUTOCHECKBOX) | WS_TABSTOP |
+                    (i ? 0 : WS_GROUP), 9 + (i & 3) * 54, y + 12 + (i >> 2) * 12, 52, 12);
+}
+
+/* the boxes as the bits say; mixed: the bits where several files differ */
+static void prot_show(HWND h, long bits, long mixed)
+{
+    int i;
+    for (i = 0; bits >= 0 && i < 8; i++)
+        CheckDlgButton(h, IDD_PROT + i, mixed & prot_bit[i] ? 2 : ((bits & prot_bit[i]) != 0) ^ (i < 4));
+}
+
+/* the bits whose boxes are to set (on) or to clear them */
+static long prot_boxes(HWND h, int on)
+{
+    long bits = 0;
+    int i;
+    for (i = 0; i < 8; i++) {
+        int c = IsDlgButtonChecked(h, IDD_PROT + i);
+        if (c != 2 && (c ^ (i < 4)) == on)
+            bits |= prot_bit[i];
+    }
+    return bits;
+}
+
+/* TRUE: it was changed */
+static BOOL prot_change(LPCSTR path, long set, long clear)
+{
+    long a = fs_getprot(path), n = (a | set) & ~clear;
+    char t[PATHLEN + 80];
+    if (a < 0 || n == a)
+        return FALSE;
+    if (fs_setprot(path, n) == 0)
+        return TRUE;
+    wsprintf(t, "Cannot change the protection of %s.\n\nMake sure the disk is not write-protected.", (LPSTR)path);
+    MessageBox(g_frame, t, "Properties", MB_OK | MB_ICONSTOP);
+    return FALSE;
+}
+
 BOOL CALLBACK _export PropDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     LPDIRWIN d = op_dir;
@@ -1313,6 +1410,7 @@ BOOL CALLBACK _export PropDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     BOOL root = s_len(prop_path) <= 3;
     switch (msg) {
     case WM_INITDIALOG:
+        prot_init(h, FALSE);
         s_cpy(t, prop_path, sizeof t);
         if (!root)
             path_strip(t);
@@ -1323,7 +1421,7 @@ BOOL CALLBACK _export PropDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         if (root) {
             int i;
             SetDlgItemText(h, IDD_DATE, load_str(IDS_NOTAPPLICABLE));
-            for (i = IDD_READONLY; i <= IDD_SYSTEM; i++)
+            for (i = IDD_PROT; i < IDD_PROT + 8; i++)
                 EnableWindow(GetDlgItem(h, i), FALSE);
         } else if (fs_stat(prop_path, &f) == 0) {
             fmt_date(u, f.date);
@@ -1334,10 +1432,7 @@ BOOL CALLBACK _export PropDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 wsprintf(t, load_str(IDS_BYTES), (LPSTR)s_commas(u, f.size));
                 SetDlgItemText(h, IDD_SIZE, t);
             }
-            CheckDlgButton(h, IDD_READONLY, (f.attr & ATTR_READONLY) != 0);
-            CheckDlgButton(h, IDD_HIDDEN, (f.attr & ATTR_HIDDEN) != 0);
-            CheckDlgButton(h, IDD_ARCHIVE, (f.attr & ATTR_ARCHIVE) != 0);
-            CheckDlgButton(h, IDD_SYSTEM, (f.attr & ATTR_SYSTEM) != 0);
+            prot_show(h, fs_getprot(prop_path), 0);
         }
         if (prop_sel == 0)
             version_init(h, prop_path);
@@ -1358,25 +1453,10 @@ BOOL CALLBACK _export PropDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 version_select(h);
             return TRUE;
         case IDOK: {
-            int a = root ? -1 : fs_getattr(prop_path);
-            if (a >= 0) {
-                int n = a & ~(ATTR_READONLY | ATTR_HIDDEN | ATTR_ARCHIVE | ATTR_SYSTEM);
-                if (IsDlgButtonChecked(h, IDD_READONLY))
-                    n |= ATTR_READONLY;
-                if (IsDlgButtonChecked(h, IDD_HIDDEN))
-                    n |= ATTR_HIDDEN;
-                if (IsDlgButtonChecked(h, IDD_ARCHIVE))
-                    n |= ATTR_ARCHIVE;
-                if (IsDlgButtonChecked(h, IDD_SYSTEM))
-                    n |= ATTR_SYSTEM;
-                if (n != a) {
-                    fs_setattr(prop_path, n & ~ATTR_DIR);
-                    EndDialog(h, 1);
-                    refresh_all();
-                    return TRUE;
-                }
-            }
+            BOOL done = !root && prot_change(prop_path, prot_boxes(h, 1), prot_boxes(h, 0));
             EndDialog(h, 1);
+            if (done)
+                refresh_all();
             return TRUE;
         }
         case IDCANCEL:
@@ -1439,57 +1519,81 @@ static void properties(void)
     prop_names = NULL;
 }
 
+/* the next of the selection; none at all: the window's directory, once */
+static BOOL next_of(LPDIRWIN d, LPCSTR *p, BOOL *any, LPSTR path)
+{
+    char name[PATHLEN];
+    if (!*p || !next_name(p, name, sizeof name)) {
+        if (*any)
+            return FALSE;
+        name[0] = 0;
+    }
+    *any = TRUE;
+    full_path(d, name, path);
+    return TRUE;
+}
+
+/* several: what they have in common; a grey box is left as each has it */
 BOOL CALLBACK _export AttribsDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 {
     LPDIRWIN d = op_dir;
-    static char path[PATHLEN];
+    char name[PATHLEN], path[PATHLEN], t[PATHLEN + 24], u[24], v[24];
+    LPSTR from;
+    LPCSTR p;
     (void)lp;
     switch (msg) {
     case WM_INITDIALOG: {
-        LPSTR from = op_from ? (LPSTR)GlobalLock(op_from) : NULL;
-        char name[PATHLEN], t[PATHLEN + 24], u[24], v[24];
-        LPCSTR p = from;
         FINDBUF f;
-        /* nothing selected (".." alone): the window's directory */
-        if (!from || !next_name(&p, name, sizeof name))
-            name[0] = 0;
+        long bits = -1, mixed = 0, b;
+        DWORD size = 0;
+        int n = 0;
+        BOOL any = FALSE;
+        p = from = op_from ? (LPSTR)GlobalLock(op_from) : NULL;
+        while (next_of(d, &p, &any, path)) {
+            if (fs_stat(path, &f) != 0 || (b = fs_getprot(path)) < 0)
+                continue;
+            if (n++ == 0) {
+                bits = b;
+                s_cpy(name, base_name(path), sizeof name);
+                fmt_date(u, f.date);
+                fmt_time(v, f.time);
+            }
+            mixed |= bits ^ b;
+            if (!(f.attr & ATTR_DIR))
+                size += f.size;
+        }
         if (from)
             GlobalUnlock(op_from);
-        full_path(d, name, path);
-        wsprintf(t, load_str(IDS_PROPERTIES), (LPSTR)name);
-        SetWindowText(h, t);
-        SetDlgItemText(h, IDD_NAME, name);
-        SetDlgItemText(h, IDD_PATH, d->path);
-        if (fs_stat(path, &f) == 0) {
-            char num[16];
-            wsprintf(t, load_str(IDS_BYTES), (LPSTR)s_commas(num, f.size));
-            SetDlgItemText(h, IDD_SIZE, t);
-            fmt_date(u, f.date);
-            fmt_time(v, f.time);
+        SetDlgItemText(h, IDD_DATE, "");
+        if (n == 1) {
             wsprintf(t, "%s  %s", (LPSTR)u, (LPSTR)v);
             SetDlgItemText(h, IDD_DATE, t);
-            CheckDlgButton(h, IDD_READONLY, (f.attr & ATTR_READONLY) != 0);
-            CheckDlgButton(h, IDD_HIDDEN, (f.attr & ATTR_HIDDEN) != 0);
-            CheckDlgButton(h, IDD_ARCHIVE, (f.attr & ATTR_ARCHIVE) != 0);
-            CheckDlgButton(h, IDD_SYSTEM, (f.attr & ATTR_SYSTEM) != 0);
+        } else {
+            wsprintf(name, "%d files", n);
         }
+        SetDlgItemText(h, IDD_NAME, name);
+        wsprintf(t, load_str(IDS_PROPERTIES), (LPSTR)name);
+        SetWindowText(h, t);
+        SetDlgItemText(h, IDD_PATH, d->path);
+        wsprintf(t, load_str(IDS_BYTES), (LPSTR)s_commas(u, size));
+        SetDlgItemText(h, IDD_SIZE, t);
+        prot_init(h, n > 1);
+        prot_show(h, bits, mixed);
         return TRUE;
     }
     case WM_COMMAND:
         if (wp == IDOK) {
-            int a = fs_getattr(path);
-            if (a >= 0) {
-                a &= ~(ATTR_READONLY | ATTR_HIDDEN | ATTR_ARCHIVE | ATTR_SYSTEM);
-                if (IsDlgButtonChecked(h, IDD_READONLY))
-                    a |= ATTR_READONLY;
-                if (IsDlgButtonChecked(h, IDD_HIDDEN))
-                    a |= ATTR_HIDDEN;
-                if (IsDlgButtonChecked(h, IDD_ARCHIVE))
-                    a |= ATTR_ARCHIVE;
-                if (IsDlgButtonChecked(h, IDD_SYSTEM))
-                    a |= ATTR_SYSTEM;
-                fs_setattr(path, a & ~ATTR_DIR);
+            long set = prot_boxes(h, 1), clear = prot_boxes(h, 0);
+            BOOL ok = TRUE, any = FALSE;
+            p = from = op_from ? (LPSTR)GlobalLock(op_from) : NULL;
+            while (ok && next_of(d, &p, &any, path)) {
+                long a, n;
+                a = fs_getprot(path), n = (a | set) & ~clear;
+                if (a >= 0 && n != a)
+                    ok = prot_change(path, set, clear);     /* (one message, not one a file) */
             }
+            if (from)
+                GlobalUnlock(op_from);
             EndDialog(h, 1);
             refresh_all();
             return TRUE;
@@ -1672,7 +1776,12 @@ void file_command(LPDIRWIN d, WPARAM id)
             s_cpy(full, d->path, sizeof full);
         if (op_from)
             GlobalUnlock(op_from);
-        amiga_icon_info(g_frame, g_hinst, full);
+        if (amiga_icon_info(g_frame, g_hinst, full)) {
+            HWND w = FindWindow("Progman", NULL);
+            refresh_all();
+            if (w)                      /* the desktop's icons afresh */
+                PostMessage(w, apps_msg(), 4, 0);
+        }
         break;
     }
     case IDM_LEAVEOUT: {

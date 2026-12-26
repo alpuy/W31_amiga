@@ -59,11 +59,12 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Arrastrar esos iconos a un disco o un cajón (copia), a File Manager (copia
       o mueve), a un programa (lo abre) o a la papelera
 - [x] La papelera, en el escritorio
-- [ ] Crear el icono de un cajón nuevo o cambiar su dibujo desde Windows
+- [x] Cajones nuevos con su icono; crear el icono de lo que no lo tiene y cambiar
+      su dibujo por el de otro
 - [ ] Formatear discos duros y tarjetas; International y Directory Cache
 - [ ] Panel propio para impresora, puerto serie, modo de pantalla, overscan,
       fuentes, puntero y teclado (los Prefs del Workbench se abren)
-- [ ] Todos los bits de protección (ahora solo Read Only)
+- [x] Todos los bits de protección (HSPARWED), también de varios archivos a la vez
 
 ## Respecto al Workbench 3.2.3
 
@@ -78,8 +79,9 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       tarjeta; con disquetes está probado)
 - [ ] Copiar con una sola unidad: probar el cambio de discos de principio a fin
 - [ ] Disquetes de alta densidad (1,76 MB) y de PC (CrossDOS)
-- [ ] Propiedades en File Manager: solo "Read Only" tiene efecto (los otros
-      atributos no existen en el Amiga)
+- [x] Modos sin entrelazado (`DisplayID` en SYSTEM.INI): 15 kHz con la pantalla
+      desplazable, Multiscan y DblPAL
+- [ ] Escritorio de menos de 480 líneas, que quepa entero en 240p
 - [ ] Panel de control: Fonts, Ports y Printers; salvapantallas y fondos
 
 ## Workbench

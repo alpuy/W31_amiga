@@ -457,6 +457,7 @@ static void entry(U32 *b, long dir, SYSFIND *f)
         f->real[n] = s[n];
     f->real[n] = 0;
     f->attr = (long)b[1] > 0 ? 0x10 : 0x20;
+    f->prot = b[29] & 0xFF;
     if (b[29] & 5)                      /* delete or write forbidden */
         f->attr |= 1;
     n = len(s);
@@ -530,7 +531,7 @@ static long a_setattr(const char *p, long a)
     if (!ok)
         return err(0);
     v = ((U32 *)fibs[0])[29];
-    v = a & 1 ? v | 5 : v & ~5L;
+    v = a & SP_SET ? (v & ~0xFFL) | (a & 0xFF) : a & 1 ? v | 5 : v & ~5L;
     return err(SetProtection(pb[0], v));
 }
 static long a_findfirst(const char *p, SYSFIND *f)
@@ -1400,7 +1401,7 @@ again:
     st[k++] = 0x80000034UL, st[k++] = 3;            /* SA_Overscan: OSCAN_MAX */
     st[k++] = 0x80000036UL, st[k++] = 0;            /* SA_ShowTitle */
     st[k++] = 0x80000038UL, st[k++] = 1;            /* SA_Quiet */
-    st[k++] = 0x80000039UL, st[k++] = 0;            /* SA_AutoScroll */
+    st[k++] = 0x80000039UL, st[k++] = 1;            /* SA_AutoScroll: a mode of fewer lines follows the pointer */
     st[k] = 0;
     scr = (void *)call(Int, -612, 0, 0, 0, 0, 0, P(st), 0);
     if (!scr && id) {
@@ -2080,6 +2081,68 @@ static long a_disk(long op, long d, long arg, void *buf)
 }
 
 /* ---- an icon's settings ---- */
+/* a new icon for b, the system's own for what it is: a drawer, a program or
+   anything else */
+static long new_icon(char *b)
+{
+    static U32 fib[66] __attribute__((aligned(4)));
+    long l = Lock(b), type = 4, f, r, n = len(b);
+    U32 head = 0;
+    U8 *d;
+    if (n > 4 && b[n - 5] == ':')       /* (the "Disk" that a_icon puts) */
+        type = 1;
+    else {
+        if (!l)
+            return err(0);
+        r = Examine(l, fib);
+        UnLock(l);
+        if (!r)
+            return err(0);
+        if ((long)fib[1] > 0)
+            type = 2;
+        else if ((f = Open(b, 1005)) != 0) {
+            if (Read(f, &head, 4) == 4 && head == 0x3F3)
+                type = 3;
+            Close(f);
+        }
+    }
+    d = (U8 *)call(Icon, -120, type, 0, 0, 0, 0, 0, 0);     /* GetDefDiskObject */
+    if (!d)
+        return 8;
+    L(d, 58) = L(d, 62) = 0x80000000UL;                     /* no place yet */
+    r = call(Icon, -84, 0, 0, 0, 0, P(b), P(d), 0) ? 0 : 5;
+    FreeDiskObject(d);
+    return r;
+}
+
+/* d's settings with another icon's picture: that one is written, so that
+   what newer icon libraries keep beside the planar picture goes too */
+static long other_picture(char *b, U8 *d, const char *from)
+{
+    static const U8 keep[] = { 50, 54, 58, 62, 66, 70, 74 };
+    U32 old[7];
+    U8 *s, type, rev;
+    char *q = path(from, 1);
+    long i, r;
+    if (isinfo(q))
+        q[len(q) - 5] = 0;
+    if (q[len(q) - 1] == ':')
+        cpy(q + len(q), "Disk");
+    s = GetDiskObject(q);
+    if (!s)
+        return 2;
+    type = s[48], rev = s[47];
+    s[48] = d[48], s[47] = d[47];       /* (the revision says how long the drawer's data are) */
+    for (i = 0; i < 7; i++)
+        old[i] = L(s, keep[i]), L(s, keep[i]) = L(d, keep[i]);
+    r = call(Icon, -84, 0, 0, 0, 0, P(b), P(s), 0) ? 0 : 5;
+    s[48] = type, s[47] = rev;
+    for (i = 0; i < 7; i++)
+        L(s, keep[i]) = old[i];
+    FreeDiskObject(s);
+    return r;
+}
+
 static long a_icon(long set, const char *p, SYSICON *ic)
 {
     static U32 tt[257];
@@ -2096,9 +2159,16 @@ static long a_icon(long set, const char *p, SYSICON *ic)
     n = len(b);
     if (b[n - 1] == ':')
         cpy(b + n, "Disk");
+    if (set == 2)
+        return new_icon(b);
     d = GetDiskObject(b);
     if (!d)
         return 2;
+    if (set == 3) {
+        r = other_picture(b, d, ic->tool);
+        FreeDiskObject(d);
+        return r;
+    }
     if (!set) {
         ic->type = d[48], ic->stack = L(d, 74);
         ic->tool[0] = ic->types[0] = ic->comment[0] = 0;

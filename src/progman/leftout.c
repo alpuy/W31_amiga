@@ -526,6 +526,16 @@ static void can_make(void)
 }
 
 /* the desktop as PROGMAN.INI and the disks say */
+/* every icon afresh: one of them has another picture */
+void leftout_again(void)
+{
+    int i;
+    for (i = 0; i < LEFT_MAX; i++)
+        if (lo[i].h)
+            take_down(i);
+    leftout_update();
+}
+
 void leftout_update(void)
 {
     char path[PATHMAX];

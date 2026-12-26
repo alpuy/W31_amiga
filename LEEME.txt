@@ -25,12 +25,18 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
   O usa Windows31-boot.hdf, un disco de 60 MB que ya arranca en Windows,
   en un emulador o grabado en una tarjeta CF (borra la tarjeta entera).
 
-  Pantalla: 640x480 entrelazada, 16 colores. Para otro modo, anade a
-  WINDOWS/SYSTEM.INI estas lineas (con el DisplayID de tu monitor):
+  Pantalla: 640x480 entrelazada, 16 colores, en PAL o NTSC, como arranque
+  el Amiga. En NTSC pueden quedar tapados los bordes de arriba y abajo.
+  Para otro modo, anade estas lineas a WINDOWS/SYSTEM.INI:
       [Amiga]
-      DisplayID=0x00039024
-  (0x00039024 es Multiscan: Productivity y necesita su monitor en
-  DEVS:Monitors. Sin probar.)
+      DisplayID=0x00008000
+  0x00008000  sin entrelazado, a 15 kHz (240p en NTSC, 288p como mucho en
+              PAL). No parpadea, pero solo se ve media pantalla de alto:
+              se desplaza al llevar el puntero arriba o abajo.
+  0x00039024  Multiscan: Productivity, 640x480 a 31 kHz (monitor VGA).
+  0x000A9004  DblPAL sin parpadeo, 31 kHz aprox.
+  Los dos ultimos necesitan su monitor del Workbench (Multiscan o DblPAL)
+  en DEVS:Monitors. Si el modo no existe, se usa el entrelazado.
 
 TECLAS
   Alt izquierda          Alt de Windows (Alt+F abre el menu File)
@@ -94,6 +100,11 @@ VENTANAS E ICONOS DE AMIGA
   Can (lo tira). En un hueco del escritorio, solo cambian de sitio.
   El Trash Can del escritorio se abre con doble clic. Para quitarlo,
   AmigaTrash=0 en la seccion [Settings] de PROGMAN.INI.
+  File > Create Directory hace tambien el icono del cajon, si dejas marcado
+  "With an Amiga icon". File > Amiga Icon Information crea el icono de lo
+  que no lo tiene, y con Picture... le pone el dibujo del de otro archivo.
+  File > Properties: los bits de proteccion del Amiga. Con varios archivos
+  elegidos, los cambia en todos; una casilla gris deja a cada uno el suyo.
   View > Icons, en File Manager: los iconos de Amiga con su dibujo y en su
   sitio. Arrastralos para moverlos; Save Icon Positions lo guarda en el
   disco y Arrange Icons los ordena.

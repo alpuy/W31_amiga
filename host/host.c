@@ -344,6 +344,7 @@ static long h_stat(const char *p, SYSFIND *f)
     f->size = sc(19, h, 0, 2, 0, 0);
     sc(6, h, 0, 0, 0, 0);
     f->attr = h_isdir(p) ? 0x10 : 0x20;
+    f->prot = 0;
     if (f->attr == 0x10) f->size = 0;
     f->date = (12 << 9) | (12 << 5) | 25, f->time = 12 << 11;
     return 1;
