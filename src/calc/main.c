@@ -156,7 +156,7 @@ int ui_toowide(const char *s)
 /* the engine's pending operators (engine.c): fixed local blocks */
 void *ui_alloc(unsigned bytes)
 {
-    return (void NEAR *)LocalAlloc(LMEM_FIXED, bytes);  /* (medium model: near data) */
+    return (void NEAR *)NP0(LocalAlloc(LMEM_FIXED, bytes));  /* (medium model: near data) */
 }
 
 void ui_free(void *p)

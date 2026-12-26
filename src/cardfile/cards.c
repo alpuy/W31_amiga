@@ -53,7 +53,7 @@ static BOOL reserve(DWORD n)
             GlobalFree(h);
             return FALSE;
         }
-        segs = (LPCARD *)nh;
+        segs = (LPCARD *)NP0(nh);
         segs[nsegs++] = (LPCARD)GlobalLock(h);
     }
     return TRUE;

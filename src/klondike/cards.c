@@ -179,6 +179,8 @@ static void free_all(void)
 BOOL CAPI cdtInit(int FAR *pdxCard, int FAR *pdyCard)
 {
     BITMAP bm;
+    if (!hinstDll)
+        hinstDll = LoadLibrary("CARDS.DLL");
     if (cInits == 0) {
         hbmGhost = LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_GHOST));
         hbmDeckX = LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_DECKX));

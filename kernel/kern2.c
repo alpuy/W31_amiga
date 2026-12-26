@@ -856,7 +856,7 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     lstrcpyn(t->cmd, args ? args : "", sizeof t->cmd);
     lstrcpy(t->cwd, cur->cwd);
     /* its data segment: the local heap */
-    t->ds = GlobalAlloc(GMEM_SHARE | GMEM_ZEROINIT, 0xFFF0L);
+    t->ds = g_alloc64(0xFFF0L);
     t->hinst = t->ds;
     lh_init(t->ds, 0, 0xFFFF);
     *a->ds = t->ds;

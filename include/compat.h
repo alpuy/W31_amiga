@@ -28,3 +28,8 @@ void *memset(void *, int, unsigned long);
 void *memcpy(void *, const void *, unsigned long);
 void *memmove(void *, const void *, unsigned long);
 #endif
+#if defined(W68_APP) && !defined(__ASSEMBLER__)
+/* near pointers of a program: offsets in its data segment, 64K-aligned */
+extern unsigned char *w68_dsbase;
+static __inline__ void *NP0(unsigned short h) { return h ? w68_dsbase + h : (void *)0; }
+#endif

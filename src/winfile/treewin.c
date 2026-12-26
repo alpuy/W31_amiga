@@ -210,7 +210,7 @@ void drive_keepdir(LPDIRWIN d)
     if (d->drive < 0 || d->drive > 25 ||
         (last_dir[d->drive] && !lstrcmp(last_dir[d->drive], d->path)))
         return;
-    p = (NPSTR)LocalAlloc(LMEM_FIXED, s_len(d->path) + 1);
+    p = (NPSTR)NP0(LocalAlloc(LMEM_FIXED, s_len(d->path) + 1));
     if (!p)
         return;
     lstrcpy(p, d->path);

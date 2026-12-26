@@ -63,7 +63,7 @@ static BYTE FAR *huge_add(const void FAR *p, DWORD n)
 
 DWORD CALLBACK __export StreamGet(LPOLESTREAM s, void FAR *buf, DWORD n)
 {
-    WSTREAM *w = (WSTREAM *)OFFSETOF(s);    /* ours, in our data segment */
+    WSTREAM *w = (WSTREAM *)NP0(OFFSETOF(s));    /* ours, in our data segment */
     DWORD got = 0;
     while (got < n && w->cp < w->lim) {
         BYTE FAR *d = huge_add(buf, got);
@@ -83,7 +83,7 @@ DWORD CALLBACK __export StreamGet(LPOLESTREAM s, void FAR *buf, DWORD n)
 
 DWORD CALLBACK __export StreamPut(LPOLESTREAM s, const void FAR *buf, DWORD n)
 {
-    WSTREAM *w = (WSTREAM *)OFFSETOF(s);
+    WSTREAM *w = (WSTREAM *)NP0(OFFSETOF(s));
     DWORD done = 0;
     /* the room doubles: OLECLI puts a stream in many small pieces */
     if (w->outLen + n > w->out.size && !hm_resize(&w->out, w->outLen + n + (w->out.size > 1024 ? w->out.size : 1024)))
@@ -125,7 +125,7 @@ static WOBJ *find_obj(DWORD num)
 
 static WOBJ *add_obj(DWORD num)
 {
-    WOBJ *o = (WOBJ NEAR *)LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(WOBJ));
+    WOBJ *o = (WOBJ NEAR *)NP0(LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(WOBJ)));
     HLOCAL h;
     WOBJ **t;
     if (!o)
@@ -338,7 +338,7 @@ void ole_undone(void)
 
 int CALLBACK __export ClientCallBack(LPOLECLIENT c, OLE_NOTIFICATION n, LPOLEOBJECT obj)
 {
-    WOBJ *o = (WOBJ NEAR *)OFFSETOF(c);   /* ours: in our data segment */
+    WOBJ *o = (WOBJ NEAR *)NP0(OFFSETOF(c));   /* ours: in our data segment */
     (void)obj;
     switch (n) {
     case OLE_CHANGED:
@@ -573,7 +573,7 @@ BOOL CALLBACK __export InsertObjDlgProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
                     continue;
                 {
                     /* a line only with its class name kept */
-                    char *c = (char NEAR *)LocalAlloc(LMEM_FIXED, s_len(key) + 1);
+                    char *c = (char NEAR *)NP0(LocalAlloc(LMEM_FIXED, s_len(key) + 1));
                     int ix;
                     if (!c)
                         continue;
@@ -596,7 +596,7 @@ BOOL CALLBACK __export InsertObjDlgProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
         if (wp == IDOK || (wp == 265 && HIWORD(lp) == LBN_DBLCLK)) {
             int ix = (int)SendMessage(lb, LB_GETCURSEL, 0, 0);
             if (ix >= 0) {
-                char *c = (char NEAR *)(WORD)SendMessage(lb, LB_GETITEMDATA, ix, 0);
+                char *c = (char NEAR *)NP0((WORD)SendMessage(lb, LB_GETITEMDATA, ix, 0));
                 s_cpy(newClass, c, sizeof newClass);
             }
             wp = ix >= 0 ? IDOK : IDCANCEL;

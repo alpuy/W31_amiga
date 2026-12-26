@@ -316,7 +316,7 @@ static void start_drag(HWND lb)
         GlobalFree(hl);
         return;
     }
-    np = (NPSTR)local;
+    np = (NPSTR)NP0(local);
     lstrcpy((LPSTR)np, text);
     if (count == 1 && kind != DOF_DIRECTORY) {
         OFSTRUCT FAR *of;

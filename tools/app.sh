@@ -3,7 +3,7 @@
 cd "$(dirname "$0")/.."; . tools/env.sh
 n=$1; x=${2:-$(echo $n | tr a-z A-Z)}; st=${3:-32768}; mkdir -p build/$n hd/WINDOWS
 ok=1; objs=
-one(){ o=build/$2/$(basename $1 .c).o; [ $o -nt $1 ] && [ $o -nt include/win16.h ] && [ $o -nt include/dosapi.h ] && exit 0; ./build.sh -c $1 -o $o 2>$o.log || { rm -f $o; echo "FAIL $1"; grep -m6 error: $o.log; exit 1; }; }
+one(){ o=build/$2/$(basename $1 .c).o; [ $o -nt $1 ] && [ $o -nt include/win16.h ] && [ $o -nt include/dosapi.h ] && exit 0; ./build.sh -DW68_APP -c $1 -o $o 2>$o.log || { rm -f $o; echo "FAIL $1"; grep -m6 error: $o.log; exit 1; }; }
 export -f one
 ls src/$n/*.c | xargs -P6 -I{} bash -c "one {} $n" || exit 1
 case $n in progman|winfile) ./build.sh -c crt/dosfn.c -o build/dosfn.o 2>/dev/null; objs=build/dosfn.o;; pbrush|write|cardfile) $CC -m68020 -c crt/olestub.S -o build/olestub.o; objs=build/olestub.o;; esac

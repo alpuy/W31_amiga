@@ -183,7 +183,7 @@ LPSTR edit_lock(WORD *len)
     if (!off)
         return NULL;
     locked = h;
-    t = text_sel ? (LPSTR)MAKELP(text_sel, off) : (LPSTR)(char NEAR *)off;
+    t = text_sel ? (LPSTR)MAKELP(text_sel, off) : (LPSTR)(char NEAR *)NP0(off);
     *len = mem_chr0(t, n);
     return t;
 }

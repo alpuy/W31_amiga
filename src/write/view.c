@@ -66,11 +66,11 @@ static FONTC *font_for(const CHPX *c)
             f->italic == c->italic && f->underline == c->underline)
             return f;
     }
-    f = (FONTC NEAR *)LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(FONTC));
+    f = (FONTC NEAR *)NP0(LocalAlloc(LMEM_FIXED | LMEM_ZEROINIT, sizeof(FONTC)));
     if (!f)
         return nfonts ? fonttab[0] : NULL;
-    t = (FONTC **)(fonttab ? LocalReAlloc((HLOCAL)fonttab, (nfonts + 1) * sizeof(FONTC *), LMEM_MOVEABLE)
-                           : LocalAlloc(LMEM_FIXED, sizeof(FONTC *)));
+    t = (FONTC **)NP0((fonttab ? LocalReAlloc((HLOCAL)fonttab, (nfonts + 1) * sizeof(FONTC *), LMEM_MOVEABLE)
+                           : LocalAlloc(LMEM_FIXED, sizeof(FONTC *))));
     if (!t) {
         LocalFree((HLOCAL)f);
         return nfonts ? fonttab[0] : NULL;
