@@ -157,8 +157,8 @@ static BOOL find_para(DWORD num, DWORD *pf, DWORD *pl)
         if (p.fGraphics && *pl <= g_doc.cpMac && *pl >= *pf + PICHDR) {
             WORD mm = 0;
             DWORD n = 0;
-            doc_get(&g_doc, *pf, (char FAR *)&mm, 2);
-            doc_get(&g_doc, *pf + 24, (char FAR *)&n, 4);
+            doc_get(&g_doc, *pf, (char FAR *)&mm, 2); mm = LE16(mm);
+            doc_get(&g_doc, *pf + 24, (char FAR *)&n, 4); n = LE32(n);
             if (mm == 0xE4 && n == num)
                 return TRUE;
         }
@@ -233,12 +233,12 @@ static void store(WOBJ *o)
         return;
     }
     doc_get(&g_doc, pf, (char FAR *)hdr, PICHDR);
-    *(DWORD *)(hdr + 16) = ws.outLen;
+    *(DWORD *)(hdr + 16) = LE32(ws.outLen);
     if (OleQueryType(o->obj, &type) == OLE_OK)
-        *(WORD *)(hdr + 6) = type == OT_STATIC ? 1 : type == OT_LINK ? 3 : 2;
+        *(WORD *)(hdr + 6) = LE16(type == OT_STATIC ? 1 : type == OT_LINK ? 3 : 2);
     if (OleQueryBounds(o->obj, &r) == OLE_OK && r.right != r.left) {
-        *(WORD *)(hdr + 10) = hm2tw((long)r.right - r.left, FALSE);
-        *(WORD *)(hdr + 12) = hm2tw((long)r.bottom - r.top, TRUE);
+        *(WORD *)(hdr + 10) = LE16(hm2tw((long)r.right - r.left, FALSE));
+        *(WORD *)(hdr + 12) = LE16(hm2tw((long)r.bottom - r.top, TRUE));
     }
     i = para_at(&g_doc, pf, &rf, &rl, &pap);
     (void)i;
@@ -324,7 +324,7 @@ void ole_undone(void)
         LONG ot = 0;
         LocalUnlock(hobjs);
         if (o->obj && find_para(o->num, &pf, &pl) &&
-            (doc_get(&g_doc, pf + 6, (char FAR *)&type, 2),
+            (doc_get(&g_doc, pf + 6, (char FAR *)&type, 2), type = LE16(type),
              OleQueryType(o->obj, &ot) == OLE_OK) &&
             type != (ot == OT_STATIC ? 1 : ot == OT_LINK ? 3 : 2)) {
             wait_release(o->obj, OleDelete(o->obj));
@@ -496,11 +496,11 @@ static WOBJ *load(DWORD pf, DWORD pl)
     WORD mm = 0;
     /* only an object paragraph (header mm E4h) is OLECLI's: a picture's
        bytes are no stream (a double-click on one) */
-    doc_get(&g_doc, pf, (char FAR *)&mm, 2);
+    doc_get(&g_doc, pf, (char FAR *)&mm, 2); mm = LE16(mm);
     if (mm != 0xE4 || pl < pf + PICHDR || !lhdoc)
         return NULL;
-    doc_get(&g_doc, pf + 24, (char FAR *)&num, 4);
-    doc_get(&g_doc, pf + 6, (char FAR *)&type, 2);
+    doc_get(&g_doc, pf + 24, (char FAR *)&num, 4); num = LE32(num);
+    doc_get(&g_doc, pf + 6, (char FAR *)&type, 2); type = LE16(type);
     o = find_obj(num);
     if (o)
         return o;
@@ -648,12 +648,12 @@ static WOBJ *new_obj_para(WORD type, char *name)
     p.fGraphics = TRUE;
     pa = pap_atom(&g_doc, &p);
     m_set(hdr, 0, sizeof hdr);
-    *(WORD *)hdr = 0xE4;
-    *(WORD *)(hdr + 6) = type;
-    *(DWORD *)(hdr + 24) = num;
-    *(WORD *)(hdr + 30) = PICHDR;
-    *(WORD *)(hdr + 36) = 1000;
-    *(WORD *)(hdr + 38) = 1000;
+    *(WORD *)hdr = LE16(0xE4);
+    *(WORD *)(hdr + 6) = LE16(type);
+    *(DWORD *)(hdr + 24) = LE32(num);
+    *(WORD *)(hdr + 30) = LE16(PICHDR);
+    *(WORD *)(hdr + 36) = LE16(1000);
+    *(WORD *)(hdr + 38) = LE16(1000);
     /* in the typing properties (WR10: one run with the text around it) */
     doc_insert_para(&g_doc, cp, (const char FAR *)hdr, PICHDR, chp, pa);
     g_doc.ident = 0xBE32;
@@ -1075,8 +1075,8 @@ void cmd_links(void)
         pap_decode(&g_doc, a, &p);
         if (!p.fGraphics || pl < pf + PICHDR || pl > g_doc.cpMac)
             continue;
-        doc_get(&g_doc, pf, (char FAR *)&mm, 2);
-        doc_get(&g_doc, pf + 6, (char FAR *)&type, 2);
+        doc_get(&g_doc, pf, (char FAR *)&mm, 2); mm = LE16(mm);
+        doc_get(&g_doc, pf + 6, (char FAR *)&type, 2); type = LE16(type);
         if (mm != 0xE4 || type != 3)
             continue;
         o = load(pf, pl);
@@ -1278,8 +1278,8 @@ static WOBJ *para_link(DWORD i)
     pap_decode(&g_doc, a, &p);
     if (!p.fGraphics || pl < pf + PICHDR || pl > g_doc.cpMac)
         return NULL;
-    doc_get(&g_doc, pf, (char FAR *)&mm, 2);
-    doc_get(&g_doc, pf + 6, (char FAR *)&type, 2);
+    doc_get(&g_doc, pf, (char FAR *)&mm, 2); mm = LE16(mm);
+    doc_get(&g_doc, pf + 6, (char FAR *)&type, 2); type = LE16(type);
     if (mm != 0xE4 || type != 3)
         return NULL;
     return load(pf, pl);
@@ -1384,8 +1384,8 @@ static BOOL sel_verbs(char *name, char verbs[][40], int *n, DWORD *ppf, DWORD *p
     pap_decode(&g_doc, a, &p);
     if (!p.fGraphics || g_selFirst != pf || g_selLim != pl || pl < pf + PICHDR)
         return FALSE;
-    doc_get(&g_doc, pf, (char FAR *)&mm, 2);
-    doc_get(&g_doc, pf + 6, (char FAR *)&type, 2);
+    doc_get(&g_doc, pf, (char FAR *)&mm, 2); mm = LE16(mm);
+    doc_get(&g_doc, pf + 6, (char FAR *)&type, 2); type = LE16(type);
     if (mm != 0xE4 || (type != 2 && type != 3))
         return FALSE;
     o = load(pf, pl);

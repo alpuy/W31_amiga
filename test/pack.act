@@ -1,0 +1,3 @@
+s(){ import -window root $S/$1.png; }
+c(){ xdotool mousedown 1; sleep .08; xdotool mouseup 1; sleep .08; }
+sleep 4; xdotool mousemove_relative 36 40; sleep .5; c; c; sleep 2.5; xdotool mousemove_relative 64 60; sleep .2;  xdotool mousemove_relative 0 65; sleep .4; c; c; sleep 2.5; xdotool mousemove_relative -- -45 -50; sleep .4; c; c; sleep 14; s d1

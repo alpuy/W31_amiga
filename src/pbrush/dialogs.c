@@ -414,6 +414,7 @@ static void palette_file(BOOL save)
         h.size = 4 + 8 + h.dsize;
         h.version = 0x300;
         h.count = NCOLORS;
+        h.size = LE32(h.size), h.dsize = LE32(h.dsize), h.version = LE16(h.version), h.count = LE16(h.count);
         for (i = 0; i < NCOLORS; i++) {
             e[i].peRed = GetRValue(g_colors[i]);
             e[i].peGreen = GetGValue(g_colors[i]);
@@ -430,7 +431,7 @@ static void palette_file(BOOL save)
     }
     fh = OpenFile(f, &of, OF_READ);
     if (fh == HFILE_ERROR || _lread(fh, &h, sizeof h) != sizeof h || h.riff[0] != 'R' || h.pal[0] != 'P' ||
-        h.count < 1 || _lread(fh, e, sizeof e) < h.count * sizeof(PALETTEENTRY)) {
+        (h.count = LE16(h.count)) < 1 || _lread(fh, e, sizeof e) < h.count * sizeof(PALETTEENTRY)) {
         if (fh != HFILE_ERROR)
             _lclose(fh);
         MessageBox(g_frame, "This is not a palette file.", "Paintbrush", MB_OK | MB_ICONEXCLAMATION);

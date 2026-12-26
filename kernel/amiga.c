@@ -705,6 +705,16 @@ static long a_input(SYSEVENT *e)
 {
     void *m;
     static long px = -1, py = -1;
+    /* our screen in front again (Left Amiga+M) with no window active: the
+       keyboard is Windows' again */
+    if (win && L(Int, 60) == P(scr) && L(Int, 52) != P(win)) {
+        static U32 last;
+        U32 now = a_ticks();
+        if (now - last > 250) {
+            last = now;
+            call(Int, -450, 0, 0, 0, 0, P(win), 0, 0);      /* ActivateWindow */
+        }
+    }
     while (win && (m = GetMsg(L(win, 86))) != 0) {
         U32 c = L(m, 20);
         long code = W(m, 24), q = W(m, 26), x = (short)W(m, 32), y = (short)W(m, 34);

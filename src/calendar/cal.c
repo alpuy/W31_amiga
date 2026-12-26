@@ -433,6 +433,18 @@ void NotesSet(WORD dt, LPCSTR text)
     PruneDd(dt);
 }
 
+/* the appointments' times between the file's byte order and the machine's
+   (the header in the machine's) */
+static void QrOrder(BYTE FAR *dr)
+{
+    BYTE FAR *q = dr + sizeof(DRH) + ((DRH FAR *)dr)->cbNotes, FAR *end = q + ((DRH FAR *)dr)->cbTqr;
+    for (; q + 4 <= end && q[0] >= 4; q += q[0]) {
+        BYTE t = q[2];
+        q[2] = q[3];
+        q[3] = t;
+    }
+}
+
 /* ---- the file ---- */
 
 static void Defaults(void)
@@ -468,7 +480,7 @@ BOOL CalOpen(LPCSTR path)
         f = OpenFile(path, &of, OF_READ);
     if (f == HFILE_ERROR)
         return FALSE;
-    if (_lread(f, hdr, 64) != 64 || hdr[6] != 0xA2 || hdr[7] != 0xB5 || *(WORD *)(hdr + 8) > CDDMAX) {
+    if (_lread(f, hdr, 64) != 64 || hdr[6] != 0xA2 || hdr[7] != 0xB5 || (LE16S(hdr + 8, 7), *(WORD *)(hdr + 8) > CDDMAX)) {
         _lclose(f);
         return FALSE;
     }
@@ -488,6 +500,7 @@ BOOL CalOpen(LPCSTR path)
         _lclose(f);
         return FALSE;
     }
+    LE16S(vrgdd, cdd * 6);
     vcdd = cdd;
     for (i = 0; i < vcdd; i++) {
         DD *d = &vrgdd[i];
@@ -498,7 +511,7 @@ BOOL CalOpen(LPCSTR path)
             DRH dh;
             BYTE FAR *dr;
             _llseek(f, (LONG)(d->dl & 0x7FFF) * CBK, 0);
-            if (_lread(f, &dh, sizeof dh) != sizeof dh || dh.cbNotes > CBNOTESMAX || dh.cbTqr > CBTQRMAX)
+            if (_lread(f, &dh, sizeof dh) != sizeof dh || (LE16S(&dh, 5), dh.cbNotes > CBNOTESMAX) || dh.cbNotes > CBNOTESMAX || dh.cbTqr > CBTQRMAX)
                 continue;
             vrghDr[i] = GlobalAlloc(GMEM_FIXED | GMEM_ZEROINIT, CBDR);
             if (!vrghDr[i])
@@ -507,6 +520,7 @@ BOOL CalOpen(LPCSTR path)
             dh.dt = d->dt;          /* (fDirty as the file has it) */
             MemCopy(dr, &dh, sizeof dh);
             _lread(f, dr + sizeof(DRH), dh.cbNotes + dh.cbTqr);
+            QrOrder(dr);
             GlobalUnlock(vrghDr[i]);
         }
     }
@@ -567,10 +581,17 @@ BOOL CalSave(LPCSTR path)
     *(WORD *)(hdr + 0x10) = vhdr.cMinInterval;
     *(WORD *)(hdr + 0x12) = vhdr.fHour24;
     *(WORD *)(hdr + 0x14) = vhdr.tmStart;
+    LE16S(hdr + 8, 7);
     if (_lwrite(f, (LPCSTR)hdr, 64) != 64)
         goto bad;
-    if (vcdd && _lwrite(f, (LPCSTR)vrgdd, vcdd * sizeof(DD)) != vcdd * sizeof(DD))
-        goto bad;
+    if (vcdd) {
+        BOOL ok;
+        LE16S(vrgdd, vcdd * 6);
+        ok = _lwrite(f, (LPCSTR)vrgdd, vcdd * sizeof(DD)) == vcdd * sizeof(DD);
+        LE16S(vrgdd, vcdd * 6);
+        if (!ok)
+            goto bad;
+    }
     for (i = 0; i < vcdd; i++) {
         BYTE FAR *dr;
         WORD cb, cbk;
@@ -583,7 +604,16 @@ BOOL CalSave(LPCSTR path)
         /* (the record's block, the rest of the 2 KB buffer zero) */
         MemSet(dr + cb, 0, cbk - cb);
         _llseek(f, (LONG)vrgdd[i].dl * CBK, 0);
-        if (_lwrite(f, (LPCSTR)dr, cbk) != cbk) {
+        {
+            BOOL ok;
+            QrOrder(dr);
+            LE16S(dr, 5);
+            ok = _lwrite(f, (LPCSTR)dr, cbk) == cbk;
+            LE16S(dr, 5);
+            QrOrder(dr);
+            cb = ok;
+        }
+        if (!cb) {
             GlobalUnlock(vrghDr[i]);
             goto bad;
         }

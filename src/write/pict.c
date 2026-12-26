@@ -31,7 +31,7 @@ static DWORD rd(DWORD cp, WORD n)
 {
     DWORD v = 0;
     doc_get(&g_doc, cp, (char FAR *)&v, n);
-    return v;
+    return n == 2 ? LE16((WORD)(v >> 16)) : LE32(v);
 }
 
 BOOL pict_read(DWORD cp, DWORD cpLim, PICT *p)
@@ -57,6 +57,7 @@ BOOL pict_read(DWORD cp, DWORD cpLim, PICT *p)
     if (p->mm == 0xE3) {
         p->kind = PK_BITMAP;
         doc_get(&g_doc, cp + 16, (char FAR *)&p->bm, 14);
+        LE16S(&p->bm, 4);
     } else if (p->mm == 0xE4) {
         DWORD c = p->cpData, fmt, n;
         int pass;
@@ -73,7 +74,7 @@ BOOL pict_read(DWORD cp, DWORD cpLim, PICT *p)
             if (fmt == 3 || pass > 0) {
                 /* a presentation: width, height, size, data */
                 if (!s_icmp(cls, "METAFILEPICT"))
-                    p->kind = PK_MF;
+                    p->kind = 0;        /* (the PC's metafile records: a frame) */
                 else if (!s_icmp(cls, "DIB"))
                     p->kind = PK_DIB;
                 else if (!s_icmp(cls, "BITMAP"))
@@ -118,7 +119,7 @@ BOOL pict_read(DWORD cp, DWORD cpLim, PICT *p)
                 return TRUE;            /* no presentation */
         }
     } else {
-        p->kind = PK_MF;
+        p->kind = 0;
         p->mfMM = p->mm;
     }
     return TRUE;
@@ -140,6 +141,8 @@ static HGLOBAL data_block(const PICT *p)
         doc_get(&g_doc, p->cpData + o, (char FAR *)hm_ptr(&m, o), k);
         o += k;
     }
+    if (p->kind == PK_DIB && p->cbData >= 40)
+        LE_BMIH(m.p);
     GlobalUnlock(m.h);
     return m.h;
 }

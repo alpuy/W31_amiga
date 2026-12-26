@@ -46,12 +46,21 @@ static void src_close(void)
 
 static BOOL rd_word(HFILE f, WORD *w)
 {
-    return f_read(f, w, 2);
+    BOOL ok = f_read(f, w, 2);
+    *w = LE16(*w);
+    return ok;
 }
 
 static BOOL wr_word(HFILE f, WORD w)
 {
+    w = LE16(w);
     return f_write(f, &w, 2);
+}
+
+static BOOL wr_dword(HFILE f, DWORD d)
+{
+    d = LE32(d);
+    return f_write(f, &d, 4);
 }
 
 /* ---- bodies ---- */
@@ -70,6 +79,7 @@ static BOOL mgc_pic_read(HFILE f, WORD size, PICTURE *p)
     HBITMAP bm;
     if (!f_read(f, hdr, sizeof hdr))
         return FALSE;
+    LE16S(hdr, 4);
     /* The header must describe the bits that follow: a width and height
        of 1 to 32767 whose rows of whole words fit in size bytes. A file
        whose header claims 2000 x 2000 over 4 bytes made CreateBitmap read
@@ -161,12 +171,14 @@ static BOOL body_parts(HFILE f, int fmt, DWORD pos, HGLOBAL FAR *text, WORD FAR 
         DWORD at;
         if (!f_read(f, &p->id, 4))
             return FALSE;
+        p->id = LE32(p->id);
         at = _llseek(f, 0, 1);
         if (!ole_load(f, p, &at))
             return FALSE;
         _llseek(f, at, 0);
         if (!f_read(f, tail, 14))
             return FALSE;
+        LE16S(tail, 7);
         p->ccx = tail[0];
         p->ccy = tail[1];
         /* the rectangle was made with characters of ccx by ccy pixels */
@@ -276,6 +288,9 @@ static BOOL write_static_bitmap(HFILE f, PICTURE *p)
     tail[4] = p->x + p->cx - 1;
     tail[5] = p->y + p->cy - 1;
     tail[6] = 2;
+    total = LE32(total);
+    LE16S(info, 7);
+    LE16S(tail, 7);
     ok = f_write(f, head, sizeof head) && f_write(f, &total, 4) && f_write(f, info, 14) &&
          write_block(f, h, size) && f_write(f, tail, sizeof tail);
     GlobalUnlock(h);
@@ -306,6 +321,7 @@ DWORD body_write(HFILE f, int fmt, LPCSTR text, WORD cb, PICTURE *p)
             hdr[2] = h;
             hdr[3] = MulDiv(p->x, 8, g_cx);  /* eighths of a cell (above) */
             hdr[4] = MulDiv(p->y, 8, g_cy);
+            LE16S(hdr, 5);
             ok = size <= 0xFFFFu && f_write(f, hdr, sizeof hdr) && write_block(f, bits, size);
             GlobalUnlock(bits);
             GlobalFree(bits);
@@ -317,7 +333,7 @@ DWORD body_write(HFILE f, int fmt, LPCSTR text, WORD cb, PICTURE *p)
     } else {
         if (p->kind == PIC_OBJECT && p->obj) {
             WORD tail[7];
-            if (!wr_word(f, 1) || !f_write(f, &p->id, 4) || !ole_save(f, p))
+            if (!wr_word(f, 1) || !wr_dword(f, p->id) || !ole_save(f, p))
                 return (DWORD)-1;
             tail[0] = g_cx;
             tail[1] = g_cy;
@@ -326,12 +342,13 @@ DWORD body_write(HFILE f, int fmt, LPCSTR text, WORD cb, PICTURE *p)
             tail[4] = p->x + p->cx;
             tail[5] = p->y + p->cy;
             tail[6] = p->otype;
+            LE16S(tail, 7);
             if (!f_write(f, tail, sizeof tail))
                 return (DWORD)-1;
         } else if (p->kind == PIC_BITMAP && p->bmp) {
             /* the next number (crd_open sets where they start) */
             DWORD id = g_lastobj++;
-            if (!wr_word(f, 1) || !f_write(f, &id, 4) || !write_static_bitmap(f, p))
+            if (!wr_word(f, 1) || !wr_dword(f, id) || !write_static_bitmap(f, p))
                 return (DWORD)-1;
         } else
         if (!wr_word(f, 0))
@@ -442,6 +459,7 @@ BOOL crd_open(LPCSTR path, BOOL merge)
         goto bad;
     if (fmt == FMT_RRG && !f_read(f, &next, 4))
         goto bad;
+    next = LE32(next);
     if (!rd_word(f, &n))
         goto bad;
     if (!merge) {
@@ -480,7 +498,7 @@ BOOL crd_open(LPCSTR path, BOOL merge)
             return FALSE;
         }
         c = card_hdr(at);
-        pos = *(DWORD FAR *)(entry + 6);
+        pos = LE32(*(DWORD FAR *)(entry + 6));
         c->fmt = (BYTE)fmt;
         if (!merge) {
             c->where = WHERE_FILE;
@@ -589,7 +607,7 @@ static int write_cards(HFILE f, int fmt)
     if (fmt == FMT_MGC) {
         if (!f_write(f, "MGC", 3))
             return WC_HEAD;
-    } else if (!f_write(f, "RRG", 3) || !f_write(f, &g_lastobj, 4)) {
+    } else if (!f_write(f, "RRG", 3) || !wr_dword(f, g_lastobj)) {
         return WC_HEAD;
     }
     if (!wr_word(f, g_ncards))
@@ -624,7 +642,7 @@ static int write_cards(HFILE f, int fmt)
        their objects) */
     if (fmt == FMT_RRG) {
         _llseek(f, 3, 0);
-        if (!f_write(f, &g_lastobj, 4))
+        if (!wr_dword(f, g_lastobj))
             return WC_LATER;
     }
     _llseek(f, fmt == FMT_MGC ? 5 : 9, 0);
@@ -634,7 +652,7 @@ static int write_cards(HFILE f, int fmt)
         for (pos = 0; pos < k; pos++) {
             LPCARD c = card_hdr(i + (WORD)pos);
             BYTE *e = block + (WORD)pos * ENTRY_SIZE;
-            *(DWORD *)(e + 6) = c->newpos;
+            *(DWORD *)(e + 6) = LE32(c->newpos);
             mem_cpy(e + 11, c->index, INDEX_BYTES);
         }
         if (!f_write(f, block, k * ENTRY_SIZE))

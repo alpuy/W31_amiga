@@ -22,7 +22,7 @@ static WORD rw(DWORD off)
     WORD v = 0;
     if (off + 2 <= flen)
         hm_get(&fbuf, off, &v, 2);
-    return v;
+    return LE16(v);
 }
 
 static DWORD rdw(DWORD off)
@@ -30,7 +30,7 @@ static DWORD rdw(DWORD off)
     DWORD v = 0;
     if (off + 4 <= flen)
         hm_get(&fbuf, off, &v, 4);
-    return v;
+    return LE32(v);
 }
 
 static BYTE rb(DWORD off)
@@ -302,6 +302,7 @@ int doc_load(DOC *d, LPCSTR path, BOOL *isText)
         if (p.fGraphics && pl <= d->cpMac && pl >= pf + 40) {
             WORD cbh = 0;
             doc_get(d, pf + 30, (char FAR *)&cbh, 2);
+            cbh = LE16(cbh);
             if (cbh < 40 || pf + cbh > pl)
                 cbh = 40;
             doc_set_chp(d, pf, pf + cbh, chp_default_atom, 0);
@@ -385,7 +386,7 @@ static void write_fkps(DOC *d, HMEM *tab, DWORD n, BOOL chp)
         WORD lastBf = 0;
         static BYTE last[CHP_MAX + 1];
         m_set(page, 0, PAGE);
-        *(DWORD *)page = fcFirst;
+        *(DWORD *)page = LE32(fcFirst);
         while (i < n) {
             struct { DWORD lim, atom; } e;
             WORD len, need, bf;
@@ -410,8 +411,8 @@ static void write_fkps(DOC *d, HMEM *tab, DWORD n, BOOL chp)
                 lastLen = len;
                 lastBf = bf;
             }
-            *(DWORD *)(page + 4 + 6 * cfod) = e.lim + PAGE;
-            *(WORD *)(page + 4 + 6 * cfod + 4) = bf;
+            *(DWORD *)(page + 4 + 6 * cfod) = LE32(e.lim + PAGE);
+            *(WORD *)(page + 4 + 6 * cfod + 4) = LE16(bf);
             cfod++;
             fcFirst = e.lim + PAGE;
             i++;
@@ -437,6 +438,8 @@ static void put_bytes(WORD *o, const void *src, WORD n)
         }
     }
 }
+
+static void put_word(WORD *o, WORD v) { v = LE16(v); put_bytes(o, &v, 2); }
 
 int doc_save(DOC *d, LPCSTR path, int format)
 {
@@ -493,14 +496,14 @@ int doc_save(DOC *d, LPCSTR path, int format)
     pnSetb = pn;
     if (d->hasSep) {
         WORD *w = (WORD *)page;
-        w[0] = 2;                       /* cSed, cSedMax */
-        w[1] = 2;
-        *(DWORD *)(page + 4) = d->cpMac;
-        *(WORD *)(page + 8) = d->sedFn;
-        *(DWORD *)(page + 10) = (DWORD)pnSep * PAGE;
-        *(DWORD *)(page + 14) = d->cpMac + 1;
-        *(WORD *)(page + 18) = 0x7FFF;
-        *(DWORD *)(page + 20) = 0xFFFFFFFFL;
+        w[0] = LE16(2);                       /* cSed, cSedMax */
+        w[1] = LE16(2);
+        *(DWORD *)(page + 4) = LE32(d->cpMac);
+        *(WORD *)(page + 8) = LE16(d->sedFn);
+        *(DWORD *)(page + 10) = LE32((DWORD)pnSep * PAGE);
+        *(DWORD *)(page + 14) = LE32(d->cpMac + 1);
+        *(WORD *)(page + 18) = LE16(0x7FFF);
+        *(DWORD *)(page + 20) = LE32(0xFFFFFFFFL);
         put_page();
     }
     pnPgtb = pn;
@@ -508,13 +511,14 @@ int doc_save(DOC *d, LPCSTR path, int format)
         DWORD i;
         WORD n = (WORD)d->npages, m = d->pgtbMax < n ? n : d->pgtbMax;
         o = 0;
-        put_bytes(&o, &n, 2);
-        put_bytes(&o, &m, 2);
+        put_word(&o, n);
+        put_word(&o, m);
         for (i = 0; i < d->npages; i++) {
             struct { WORD pgn, pad; DWORD cp; } e;
             hm_get(&d->pgtb, i * 8, &e, 8);
-            put_bytes(&o, &e.pgn, 2);
-            put_bytes(&o, &e.cp, 4);
+            put_word(&o, e.pgn);
+            put_word(&o, (WORD)e.cp);
+            put_word(&o, (WORD)(e.cp >> 16));
         }
         if (o)
             put_page();
@@ -524,7 +528,7 @@ int doc_save(DOC *d, LPCSTR path, int format)
         DWORD i;
         WORD n = (WORD)d->nfonts, cb, z = 0, ff = 0xFFFF;
         o = 0;
-        put_bytes(&o, &n, 2);
+        put_word(&o, n);
         for (i = 0; i < d->nfonts; i++) {
             FFN f;
             hm_get(&d->fonts, i * sizeof f, &f, sizeof f);
@@ -537,7 +541,7 @@ int doc_save(DOC *d, LPCSTR path, int format)
                     put_page();
                 o = 0;
             }
-            put_bytes(&o, &cb, 2);
+            put_word(&o, cb);
             put_bytes(&o, &f.ffid, 1);
             put_bytes(&o, f.name, cb - 1);
         }
@@ -561,22 +565,23 @@ int doc_save(DOC *d, LPCSTR path, int format)
             mm = 0;
             if (p.fGraphics && l <= d->cpMac && l >= f + 2)
                 doc_get(d, f, (char FAR *)&mm, 2);
+            mm = LE16(mm);
             obj = mm == 0xE4;
         }
         if (!obj)
             d->ident = 0xBE31;
     }
-    *(WORD *)(page + 0) = d->ident;
-    *(WORD *)(page + 4) = 0xAB00;
-    *(DWORD *)(page + 14) = d->cpMac + PAGE;
-    *(WORD *)(page + 18) = pnPara;
-    *(WORD *)(page + 20) = pnFntb;
-    *(WORD *)(page + 22) = pnSep;
-    *(WORD *)(page + 24) = pnSetb;
-    *(WORD *)(page + 26) = pnPgtb;
-    *(WORD *)(page + 28) = pnFfntb;
+    *(WORD *)(page + 0) = LE16(d->ident);
+    *(WORD *)(page + 4) = LE16(0xAB00);
+    *(DWORD *)(page + 14) = LE32(d->cpMac + PAGE);
+    *(WORD *)(page + 18) = LE16(pnPara);
+    *(WORD *)(page + 20) = LE16(pnFntb);
+    *(WORD *)(page + 22) = LE16(pnSep);
+    *(WORD *)(page + 24) = LE16(pnSetb);
+    *(WORD *)(page + 26) = LE16(pnPgtb);
+    *(WORD *)(page + 28) = LE16(pnFfntb);
     /* pnMac: 0 for Word for DOS (WR23, WR36) */
-    *(WORD *)(page + 96) = word ? 0 : pn;
+    *(WORD *)(page + 96) = LE16(word ? 0 : pn);
     (void)pnChar;
     _llseek(wf, 0, 0);
     if (_lwrite(wf, (LPCSTR)page, PAGE) != PAGE)

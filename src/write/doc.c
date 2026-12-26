@@ -202,14 +202,14 @@ void pap_decode(DOC *d, ATOM32 a, PAPX *p)
         b[i] = 0;
     p->b0 = b[0];
     p->jc = b[1] & 3;
-    p->dxaRight = *(int *)(b + 4);
-    p->dxaLeft = *(int *)(b + 6);
-    p->dxaLeft1 = *(int *)(b + 8);
-    p->dyaLine = *(int *)(b + 10);
+    p->dxaRight = (int)LE16(*(int *)(b + 4));
+    p->dxaLeft = (int)LE16(*(int *)(b + 6));
+    p->dxaLeft1 = (int)LE16(*(int *)(b + 8));
+    p->dyaLine = (int)LE16(*(int *)(b + 10));
     p->rhc = b[16];
     p->fGraphics = (b[16] & 0x10) != 0;
     for (i = 0; i < NTABS; i++) {
-        int dxa = *(int *)(b + PAP_TABS + 4 * i);
+        int dxa = (int)LE16(*(int *)(b + PAP_TABS + 4 * i));
         if (!dxa)
             break;
         p->tab[i].dxa = dxa;
@@ -226,13 +226,13 @@ ATOM32 pap_atom(DOC *d, const PAPX *p)
     m_set(b + PAP_TABS, 0, PAP_LEN - PAP_TABS);
     b[0] = p->b0;
     b[1] = p->jc;
-    *(int *)(b + 4) = p->dxaRight;
-    *(int *)(b + 6) = p->dxaLeft;
-    *(int *)(b + 8) = p->dxaLeft1;
-    *(int *)(b + 10) = p->dyaLine;
+    *(int *)(b + 4) = LE16(p->dxaRight);
+    *(int *)(b + 6) = LE16(p->dxaLeft);
+    *(int *)(b + 8) = LE16(p->dxaLeft1);
+    *(int *)(b + 10) = LE16(p->dyaLine);
     b[16] = p->rhc;
     for (i = 0; i < p->ntabs; i++) {
-        *(int *)(b + PAP_TABS + 4 * i) = p->tab[i].dxa;
+        *(int *)(b + PAP_TABS + 4 * i) = LE16(p->tab[i].dxa);
         b[PAP_TABS + 4 * i + 2] = p->tab[i].jc;
     }
     if (p->ntabs) {
@@ -266,7 +266,7 @@ void sep_decode(DOC *d, SEPX *s)
     WORD v[15];
     int i;
     for (i = 0; i < 15; i++)
-        v[i] = (d->hasSep && d->sep[0] >= 2 * i + 2) ? *(WORD *)(b + 2 * i) : sep_template[i];
+        v[i] = (d->hasSep && d->sep[0] >= 2 * i + 2) ? LE16(*(WORD *)(b + 2 * i)) : sep_template[i];
     s->yaMac = v[1];
     s->xaMac = v[2];
     s->pgnFirst = v[3] == 0xFFFF ? 1 : v[3];
@@ -287,19 +287,19 @@ void sep_encode(DOC *d, const SEPX *s)
         m_set(d->sep, 0, sizeof d->sep);
         d->sep[0] = 102;
         for (i = 0; i < 15; i++)
-            w[i] = sep_template[i];
+            w[i] = LE16(sep_template[i]);
         d->hasSep = TRUE;
         d->sedFn = 1;
     }
-    w[1] = s->yaMac;
-    w[2] = s->xaMac;
-    w[3] = s->pgnRaw;
-    w[4] = s->yaTop;
-    w[5] = s->dyaText;
-    w[6] = s->xaLeft;
-    w[7] = s->dxaText;
-    w[9] = s->yaHeader;
-    w[10] = s->yaFooter;
+    w[1] = LE16(s->yaMac);
+    w[2] = LE16(s->xaMac);
+    w[3] = LE16(s->pgnRaw);
+    w[4] = LE16(s->yaTop);
+    w[5] = LE16(s->dyaText);
+    w[6] = LE16(s->xaLeft);
+    w[7] = LE16(s->dxaText);
+    w[9] = LE16(s->yaHeader);
+    w[10] = LE16(s->yaFooter);
 }
 
 /* ---- fonts ---- */

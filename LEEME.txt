@@ -1,0 +1,64 @@
+W16 PARA AMIGA 1200
+===================
+
+Un entorno estilo Windows 3.1, nativo para 68020 y AmigaOS 3.1. Es un port
+de w16 (https://github.com/segin/w16), una reimplementacion libre de
+Windows 3.1. No contiene codigo de Microsoft Windows ni la ROM del Amiga.
+
+NECESITAS
+  - Amiga 1200 (AGA, 68020 o superior) con Kickstart 3.0 o 3.1
+  - Memoria Fast: recomendado 8 MB
+  - Unos 3 MB libres en el disco duro
+
+INSTALAR
+  Copia el cajon "Windows31" donde quieras del disco duro y haz doble clic
+  en "Win". Desde el Shell:  cd Windows31   y despues   Win
+  Si lo copias desde un PC, conserva los nombres de los archivos.
+
+  Pantalla: 640x480 entrelazada, 16 colores. Para otro modo, anade a
+  WINDOWS/SYSTEM.INI estas lineas (con el DisplayID de tu monitor):
+      [Amiga]
+      DisplayID=0x00039024
+  (0x00039024 es Multiscan: Productivity y necesita su monitor en
+  DEVS:Monitors. Sin probar.)
+
+TECLAS
+  Alt izquierda          Alt de Windows (Alt+F abre el menu File)
+  F10                    barra de menus
+  Alt derecha            los simbolos Alt del teclado del Amiga
+  ( del teclado num.     Bloq Num
+  Amiga izq. + M         cambia entre Windows y las pantallas del Amiga
+
+EJECUTAR PROGRAMAS DE AMIGA DESDE WINDOWS
+  Program Manager > File > Run, y escribe la ruta con estas unidades:
+      A:  DF0:          C:  el cajon Windows31
+      D:  SYS:          E:  RAM:
+      F: en adelante    los demas volumenes montados al arrancar
+  Ejemplo:   d:\utilities\multiview
+  Pasa al Workbench y arranca el programa. Para volver a Windows, Amiga
+  izquierda + M. La memoria que usa Windows no esta disponible para ellos:
+  con 8 MB de Fast les quedan unos 2 MB mas la Chip.
+  Los nombres que no caben en 8.3 se ven acortados, como PROGR~3F.
+
+PROGRAMAS INCLUIDOS (compilados para 68020)
+  Program Manager, File Manager, Notepad, Write, Paintbrush, Calculator,
+  Clock, Calendar, Cardfile, Character Map, Task Manager, System Editor,
+  Klondike (solitario), Reversi y About.
+  Los archivos .TXT .BMP .WRI .CRD y .CAL usan el formato del PC.
+
+LIMITES
+  - NO ejecuta programas .EXE de Windows: son codigo x86. Solo los
+    recompilados para este port y los programas nativos de Amiga.
+  - Faltan: Control Panel, ayuda (WinHelp), impresion, sonido, fuentes
+    TrueType, objetos OLE, red y ventana de MS-DOS.
+  - Los textos estan en ingles.
+  - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.
+  - Probado en un A1200 emulado (FS-UAE, Kickstart 3.1, 8 MB Fast), no en
+    una maquina real.
+
+SI ALGO FALLA
+  Crea un archivo vacio llamado DEBUG en el cajon Windows31: el port
+  escribira lo que hace en w16.log, en el mismo cajon.
+
+Salir: Program Manager > File > Exit w16.
+Licencia: CC0 (dominio publico), con las excepciones de LICENSES.

@@ -481,14 +481,14 @@ static HBITMAP file_read(LPCSTR path, int *w, int *h, BOOL picture)
     /* a DIB file: read whole, as GDI takes it */
     io_seek(0);
     if (size < (LONG)(sizeof fh + sizeof(BITMAPINFOHEADER)) ||
-        _lread(io_f, &fh, sizeof fh) != sizeof fh || fh.bfType != 0x4D42) {
+        _lread(io_f, &fh, sizeof fh) != sizeof fh || (LE_BMFH(&fh), fh.bfType != 0x4D42)) {
         _lclose(io_f);
         return 0;
     }
     g = GlobalAlloc(GMEM_MOVEABLE, size - sizeof fh);
     bi = g ? (LPBITMAPINFOHEADER)GlobalLock(g) : 0;
     if (bi && _hread(io_f, bi, size - sizeof fh) == size - (LONG)sizeof fh &&
-        bi->biSize == sizeof(BITMAPINFOHEADER) && bi->biWidth > 0 && bi->biHeight > 0 &&
+        (LE_BMIH(bi), bi->biSize) == sizeof(BITMAPINFOHEADER) && bi->biWidth > 0 && bi->biHeight > 0 &&
         bi->biWidth <= 4000 && bi->biHeight <= 4000) {
         int colors = bi->biClrUsed ? (int)bi->biClrUsed : bi->biBitCount <= 8 ? 1 << bi->biBitCount : 0;
         LPSTR bits = (LPSTR)bi + (WORD)bi->biSize + colors * sizeof(RGBQUAD);
@@ -603,6 +603,8 @@ BOOL file_save_bitmap(LPCSTR path, HDC dc, HBITMAP bm, int w, int h, int type)
     io_f = OpenFile(path, &of, OF_CREATE | OF_WRITE);
     ok = io_f != HFILE_ERROR;
     if (ok) {
+        LE_BMFH(&fh);
+        LE_BMIH(&bi);
         ok = _lwrite(io_f, (LPCSTR)&fh, sizeof fh) == sizeof fh &&
              _lwrite(io_f, (LPCSTR)&bi, sizeof bi.h + colors * sizeof(RGBQUAD)) ==
                  sizeof bi.h + colors * sizeof(RGBQUAD) &&

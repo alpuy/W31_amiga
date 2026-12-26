@@ -164,7 +164,7 @@ void canvas_cancel(void);
 /** @} */
 /** The Save As types' filter (each type's name, then its pattern). */
 #define FT_FILTER "PCX files (*.PCX)\0*.pcx\0Monochrome bitmap (*.BMP)\0*.bmp\0" \
-                  "16 Color bitmap (*.BMP)\0*.bmp\0256 Color bitmap (*.BMP)\0*.bmp\0" \
+                  "16 Color bitmap (*.BMP)\0*.bmp\0" "256 Color bitmap (*.BMP)\0*.bmp\0" \
                   "24-bit bitmap (*.BMP)\0*.bmp\0"
 extern int g_ftype;                     /**< the picture's file type */
 BOOL file_load(LPCSTR path);
