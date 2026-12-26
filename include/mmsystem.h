@@ -32,7 +32,7 @@
 extern "C" {
 #endif
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 /* Multimedia primitive data types */
 #ifndef RC_INVOKED
@@ -1575,7 +1575,7 @@ DWORD WINAPI    waveOutMessage( HWAVEOUT, UINT, DWORD, DWORD );
 
 #endif /* RC_INVOKED */
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #ifdef __cplusplus
 } /* extern "C" */

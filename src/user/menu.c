@@ -988,7 +988,7 @@ static BOOL od_select;          /* a highlight change: ODA_SELECT */
 /* the menu whose items m holds (for hwndItem) */
 static HMENU menu_of(LPMENU m)
 {
-    return (HMENU)FP_OFF(m);
+    return (HMENU)(WORD)((BYTE *)m - (BYTE *)MK_FP(msel, 0));
 }
 #define ITEMDATA(it) MAKELONG((it)->text, (it)->unused[0])
 

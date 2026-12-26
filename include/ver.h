@@ -164,7 +164,7 @@ typedef int                     HFILE;
 
 #ifndef RC_INVOKED
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 typedef signed short SHORT;
 
@@ -197,7 +197,7 @@ DWORD WINAPI    VerInstallFile( UINT, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LPCSTR, LP
 UINT WINAPI     VerLanguageName( UINT, LPSTR, UINT );
 BOOL WINAPI     VerQueryValue( const void FAR *, LPCSTR, void FAR * FAR *, UINT FAR * );
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #endif
 

@@ -18,6 +18,8 @@
  * Cardfile 3.1 writes MGC unless a card has an object (CF2, CF6).
  */
 #include "cardfile.h"
+#include "dosapi.h"
+#define dos_rename(a, b) (dos_rename(a, b) == 0)
 
 char g_srcpath[144];                    /* the file bodies are read from */
 static HFILE src = HFILE_ERROR;
@@ -661,51 +663,10 @@ static int write_cards(HFILE f, int fmt)
 extern void FAR PASCAL DOS3Call(void);     /* KERNEL.102: INT 21h */
 
 /* DOS rename (INT 21h AH=56h): from and to in the same drive */
-static BOOL dos_rename(LPCSTR from, LPCSTR to)
-{
-    WORD fsel = SELECTOROF(from), foff = OFFSETOF(from);
-    WORD tsel = SELECTOROF(to), toff = OFFSETOF(to);
-    WORD bad = 0;
-    _asm {
-        push ds
-        push es
-        push di
-        mov dx, foff
-        mov di, toff
-        mov es, tsel
-        mov ds, fsel
-        mov ah, 56h
-        call DOS3Call
-        pop di
-        pop es
-        pop ds
-        jnc done
-        mov bad, 1
-    done:
-    }
-    return !bad;
-}
-
 /* Is the file read-only (DOS INT 21h AX=4300h, its attributes)? Opening
    it for writing does not tell on every file system: DOSBox's FAT
    floppy allows it. */
-static BOOL dos_readonly(LPCSTR path)
-{
-    WORD psel = SELECTOROF(path), poff = OFFSETOF(path);
-    WORD attr = 0;
-    _asm {
-        push ds
-        mov dx, poff
-        mov ds, psel
-        mov ax, 4300h
-        call DOS3Call
-        pop ds
-        jc done
-        mov attr, cx
-    done:
-    }
-    return (attr & 1) != 0;
-}
+static BOOL dos_readonly(LPCSTR path) { SYSFIND f; WORD a = k_getattr(path, &f); return a != 0xFFFF && (a & 1); }
 
 /* Has the drive of path no free cluster at all (DOS INT 21h AH=36h)? 3.1
    says it cannot save before writing anything when a floppy is full,
@@ -714,18 +675,9 @@ static BOOL dos_readonly(LPCSTR path)
    threshold. */
 static BOOL dos_disk_full(LPCSTR path)
 {
-    BYTE drive = (BYTE)(path[0] | 0x20) - 'a' + 1;
-    WORD spc = 0xFFFF, clusters = 1;
-    if (path[1] != ':')
-        return FALSE;
-    _asm {
-        mov dl, drive
-        mov ah, 36h
-        call DOS3Call
-        mov spc, ax
-        mov clusters, bx
-    }
-    return spc != 0xFFFF && clusters == 0;
+    DWORD t, f;
+    if (path[1] != ':' || dos_free((path[0] | 0x20) - 'a' + 1, &t, &f)) return FALSE;
+    return f < 1024;
 }
 
 /* a scratch name beside full: "~CRDnnnn.TMP" in its directory, unused */

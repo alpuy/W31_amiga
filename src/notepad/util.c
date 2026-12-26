@@ -2,6 +2,7 @@
  * util.c - w16 Notepad: strings and memory (no C runtime).
  */
 #include "notepad.h"
+#include "dosapi.h"
 
 /* ---- global memory, addressed by locked far pointers ---- */
 
@@ -22,59 +23,22 @@ void mem_free(LPSTR p)
     HGLOBAL h;
     if (!p)
         return;
-    h = (HGLOBAL)LOWORD(GlobalHandle(SELECTOROF(p)));
+    h = GlobalHandlePtr(p);
     GlobalUnlock(h);
     GlobalFree(h);
 }
 
 /* n bytes from s to d (not overlapping), a word at a time (rep movsw:
    a loop in C took several times as long a byte on an 80286) */
-void mem_copy(char FAR *d, const char FAR *s, WORD n)
-{
-    _asm {
-        push ds
-        push es
-        push si
-        push di
-        mov cx, n
-        les di, d
-        lds si, s
-        cld
-        shr cx, 1
-        rep movsw
-        adc cx, cx
-        rep movsb
-        pop di
-        pop si
-        pop es
-        pop ds
-    }
-}
+void mem_copy(char FAR *d, const char FAR *s, WORD n) { memcpy(d, s, n); }
 
 /* How many of the n bytes at s come before a NUL (n if none). */
 WORD mem_chr0(const char FAR *s, WORD n)
 {
-    WORD r = n;
-    if (!n)
-        return 0;
-    _asm {
-        push es
-        push di
-        mov cx, n
-        les di, s
-        xor al, al
-        cld
-        repne scasb
-        jne done
-        mov ax, n
-        sub ax, cx
-        dec ax
-        mov r, ax
-    done:
-        pop di
-        pop es
-    }
-    return r;
+    WORD i;
+    for (i = 0; i < n && s[i]; i++)
+        ;
+    return i;
 }
 
 /* ---- strings ---- */

@@ -70,7 +70,7 @@ static WORD add_hook(int type, HOOKPROC proc, HINSTANCE hinst, HTASK task, BOOL 
     h->task = task;
     h->old = old;
     h->hq = cur_hq();
-    h->module = K_GETEXEPTR(hinst ? (HANDLE)hinst : (HANDLE)SELECTOROF(proc));
+    h->module = K_GETEXEPTR(hinst ? (HANDLE)hinst : (HANDLE)GetCurrentTask());
     h->next = *c;
     *c = hh;
     return hh;

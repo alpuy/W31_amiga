@@ -47,7 +47,7 @@ typedef BYTE IVAL;
 static IVAL ibuf[CHUNK];                /* colour indices, or mono values */
 static BYTE lbuf[CHUNK * 3 + 4];        /* the bytes of a DIB line across 64K */
 static BYTE pbuf[4][CHUNK / 8 + 2];     /* packed planar bytes for one chunk */
-static BYTE sbatch[DBATCH][4][SCR_WB_MAX];  /* batched screen rows for DIBScreenBlt */
+static BYTE sbatch[DBATCH][4][160];  /* batched screen rows for DIBScreenBlt */
 static short sbatch_y[DBATCH];
 static IVAL map_idx[256], map_mono[256];
 
@@ -88,8 +88,7 @@ static WORD dib_stride(LPBITMAPINFOHEADER bi)
 /* the byte off bytes into the bits */
 static BYTE __far *dib_at(LPBYTE bits, DWORD off)
 {
-    DWORD o = (DWORD)OFFSETOF(bits) + off;
-    return (BYTE __far *)MK_FP(SELECTOROF(bits) + (WORD)(o >> 16) * ahincr, (WORD)o);
+    return bits + off;
 }
 
 /* n bytes from off: copied to or from buf, across segments */
@@ -121,7 +120,7 @@ static BYTE __far *dib_line(LPBYTE bits, DWORD off, WORD bpp, int x, int n, WORD
     BYTE __far *p = dib_at(bits, off + b0);
     *first = b0;
     *count = b1 - b0;
-    if ((DWORD)OFFSETOF(p) + (b1 - b0) <= 0x10000L)
+    if (1)
         return p - b0;
     return (BYTE __far *)lbuf - b0;
 }
@@ -357,8 +356,8 @@ static void sp_make(void)
     int v;
     for (v = 0; v < 16; v++) {
         int b3 = (v >> 3) & 1, b2 = (v >> 2) & 1, b1 = (v >> 1) & 1, b0 = v & 1;
-        sp4[v] = (WORD)((b3 << 4) | b2 | (((b1 << 4) | b0) << 8));
-        sp8[v] = (DWORD)b3 | ((DWORD)b2 << 8) | ((DWORD)b1 << 16) | ((DWORD)b0 << 24);
+        sp4[v] = (WORD)((((b3 << 4) | b2) << 8) | (b1 << 4) | b0);
+        sp8[v] = ((DWORD)b3 << 24) | ((DWORD)b2 << 16) | ((DWORD)b1 << 8) | (DWORD)b0;
     }
     sp_made = 1;
 }

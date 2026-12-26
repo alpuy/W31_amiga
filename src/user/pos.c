@@ -1007,8 +1007,8 @@ HWND next_to_activate(HWND h);
 
 static PLACE *place_of(HWND h, BOOL create)
 {
-    PLACE *p = (PLACE *)MAKELP(get_ds(), GetProp(h, PLACEPROP));
-    if (FP_OFF(p))
+    PLACE *p = (PLACE *)NP0(GetProp(h, PLACEPROP));
+    if (p)
         return p;
     if (!create)
         return 0;

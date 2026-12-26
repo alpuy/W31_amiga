@@ -19,7 +19,7 @@ LPSTR mem_alloc(DWORD n)
 
 static HGLOBAL handle_of(LPSTR p)
 {
-    return (HGLOBAL)LOWORD(GlobalHandle(SELECTOROF(p)));
+    return GlobalHandlePtr(p);
 }
 
 #ifdef W16_WIN2

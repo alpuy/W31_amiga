@@ -15,6 +15,7 @@
 #define WINFILE_H
 
 #include <windows.h>
+HGLOBAL GlobalHandlePtr(const void *p);
 #include <shellapi.h>
 #include <commdlg.h>
 /* SHELL.22, documented in the 3.1 SDK; not in every shellapi.h */

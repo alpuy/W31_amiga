@@ -26,7 +26,7 @@ typedef struct {
     WORD count;                 /* icons */
     DWORD restab;               /* NE: the resource table's file offset */
     DWORD tabend;               /* and the end of the table */
-    WORD shift;
+    HINSTANCE res;              /* its resources (k_resfile) */
 } ICONFILE;
 
 static int rd(HFILE f, DWORD at, void __far *p, WORD n)
@@ -36,106 +36,59 @@ static int rd(HFILE f, DWORD at, void __far *p, WORD n)
     return _lread(f, (LPSTR)p, n) == n;
 }
 
-/* n bytes at p, all inside the resource table */
-static int rd_tab(ICONFILE *x, DWORD p, void __far *buf, WORD n)
-{
-    return p + n <= x->tabend && rd(x->f, p, buf, n);
-}
+static WORD sw(WORD v) { return (WORD)((v << 8) | (v >> 8)); }
+static DWORD sl(DWORD v) { return ((DWORD)sw((WORD)v) << 16) | sw((WORD)(v >> 16)); }
 
-/* the n-th resource of a type in the NE table: its offset and length in
-   bytes and its id; returns the number of resources of the type (with
-   off, 0 when the n-th is not there) */
-static WORD ne_find(ICONFILE *x, WORD type, WORD n, DWORD *off, DWORD *len, WORD *id)
-{
-    DWORD p = x->restab + 2;
-    WORD t[4], r[6];
-    for (;;) {
-        if (!rd_tab(x, p, t, 8) || !t[0])
-            return 0;
-        p += 8;
-        if (t[0] == (0x8000 | type)) {
-            if (off) {
-                if (n >= t[1] || !rd_tab(x, p + (DWORD)n * 12, r, 12))
-                    return 0;
-                *off = (DWORD)r[0] << x->shift;
-                *len = (DWORD)r[1] << x->shift;
-                *id = r[3];
-            }
-            return t[1];
-        }
-        p += (DWORD)t[1] * 12;
-    }
-}
-
-/* the resource of a type with the given integer id */
-static int ne_by_id(ICONFILE *x, WORD type, WORD id, DWORD *off, DWORD *len)
-{
-    DWORD p = x->restab + 2;
-    WORD t[4], r[6], i;
-    for (;;) {
-        if (!rd_tab(x, p, t, 8) || !t[0])
-            return 0;
-        p += 8;
-        if (t[0] == (0x8000 | type)) {
-            for (i = 0; i < t[1]; i++) {
-                if (!rd_tab(x, p + (DWORD)i * 12, r, 12))
-                    return 0;
-                if (r[3] == (0x8000 | id)) {
-                    *off = (DWORD)r[0] << x->shift;
-                    *len = (DWORD)r[1] << x->shift;
-                    return 1;
-                }
-            }
-            return 0;
-        }
-        p += (DWORD)t[1] * 12;
-    }
-}
-
+/* a program's or library's icons come from its resource table, which
+   KERNEL reads (k_resfile); an .ICO file is as on a PC, low byte first */
 static void open_icons(ICONFILE *x, LPCSTR file)
 {
     OFSTRUCT of;
-    WORD mz[32], ne[32];
+    WORD mz[3];
+    WORD n = 0;
     x->kind = 0;
     x->count = 0;
+    x->res = 0;
     if (!file || !*file)
         return;
-    x->f = OpenFile(file, &of, OF_READ | OF_SHARE_DENY_NONE);
-    if (x->f == HFILE_ERROR)
-        x->f = OpenFile(file, &of, OF_READ);
+    x->f = OpenFile(file, &of, OF_READ);
     if (x->f == HFILE_ERROR)
         return;
     x->kind = 1;
-    if (!rd(x->f, 0, mz, 6))
-        return;
-    if (mz[0] == 0 && mz[1] == 1) {             /* .ICO */
+    if (rd(x->f, 0, mz, 6) && mz[0] == 0 && mz[1] == 0x0100) {
         if (mz[2]) {
             x->kind = 3;
             x->count = 1;
         }
         return;
     }
-    if (mz[0] != 0x5A4D || !rd(x->f, 0, mz, 64))
-        return;
-    if (!rd(x->f, *(DWORD *)&mz[30], ne, 64) || ne[0] != 0x454E)
+    x->res = k_resfile(of.szPathName);
+    if (!x->res)
         return;
     x->kind = 2;
-    x->restab = *(DWORD *)&mz[30] + ne[0x24 / 2];
-    x->tabend = *(DWORD *)&mz[30] + ne[0x26 / 2];
-    if (ne[0x24 / 2] >= ne[0x26 / 2])           /* no resource table */
-        return;
-    /* the whole table must be in the file, else no icons (SH15 n: a file
-       ending one byte before the resident-name table gave the count 0,
-       one ending there 46) */
-    if ((DWORD)_llseek(x->f, 0, 2) < x->tabend)
-        return;
-    {
-        WORD s;
-        if (!rd_tab(x, x->restab, &s, 2))
-            return;
-        x->shift = s;
-    }
-    x->count = ne_find(x, RT_GROUP_ICON_N, 0, NULL, NULL, NULL);
+    while (k_nth_resource(x->res, RT_GROUP_ICON, n, 0))
+        n++;
+    x->count = n;
+}
+
+static void close_icons(ICONFILE *x)
+{
+    _lclose(x->f);
+    if (x->res)
+        k_resfile_free(x->res);
+}
+
+static HGLOBAL res_block(HINSTANCE inst, HINSTANCE m, HRSRC r, WORD type)
+{
+    HGLOBAL h, g;
+    WORD n = (WORD)SizeofResource(m, r);
+    if (!r || !n || !(g = LoadResource(m, r)))
+        return NULL;
+    h = DirectResAlloc(inst, type, n);
+    if (h)
+        sh_move(GlobalLock(h), GlobalLock(g), n);
+    FreeResource(g);
+    return h;
 }
 
 static HGLOBAL read_block(HINSTANCE inst, HFILE f, WORD type, DWORD off, DWORD len)
@@ -202,17 +155,14 @@ static HICON icon_at(HINSTANCE inst, ICONFILE *x, WORD index)
     WORD id;
     DWORD off, len;
     if (x->kind == 2) {
-        WORD gid;
-        if (!ne_find(x, RT_GROUP_ICON_N, index, &off, &len, &gid))
-            return NULL;
-        g = read_block(inst, x->f, RT_GROUP_ICON_N, off, len);
+        g = res_block(inst, x->res, k_nth_resource(x->res, RT_GROUP_ICON, index, 0), RT_GROUP_ICON_N);
         if (!g)
             return NULL;
         id = pick(g);
         GlobalFree(g);
-        if (!id || !ne_by_id(x, RT_ICON_N, id, &off, &len))
+        if (!id)
             return NULL;
-        img = read_block(inst, x->f, RT_ICON_N, off, len);
+        img = res_block(inst, x->res, FindResource(x->res, MAKEINTRESOURCE(id), RT_ICON), RT_ICON_N);
         return img ? make_icon(img) : NULL;
     }
     if (x->kind == 3) {
@@ -220,7 +170,7 @@ static HICON icon_at(HINSTANCE inst, ICONFILE *x, WORD index)
         WORD n, i;
         BYTE e[16];
         BYTE __far *p;
-        if (index || !rd(x->f, 4, &n, 2) || !n)
+        if (index || !rd(x->f, 4, &n, 2) || !(n = sw(n)))
             return NULL;
         /* (a group directory is one segment, as USER's GetIconID reads
            it: at most (FFFFh - 6) / 14 images of a larger count) */
@@ -248,8 +198,18 @@ static HICON icon_at(HINSTANCE inst, ICONFILE *x, WORD index)
         GlobalFree(g);
         if (!id || id > n || !rd(x->f, 6 + (DWORD)(id - 1) * 16, e, 16))
             return NULL;
-        img = read_block(inst, x->f, RT_ICON_N, *(DWORD *)(e + 12), *(DWORD *)(e + 8));
-        return img ? make_icon(img) : NULL;
+        img = read_block(inst, x->f, RT_ICON_N, sl(*(DWORD *)(e + 12)), sl(*(DWORD *)(e + 8)));
+        if (!img)
+            return NULL;
+        {
+            BITMAPINFOHEADER *b = (BITMAPINFOHEADER *)GlobalLock(img);
+            b->biSize = sl(b->biSize), b->biWidth = sl(b->biWidth), b->biHeight = sl(b->biHeight);
+            b->biPlanes = sw(b->biPlanes), b->biBitCount = sw(b->biBitCount);
+            b->biCompression = sl(b->biCompression), b->biSizeImage = sl(b->biSizeImage);
+            b->biXPelsPerMeter = b->biYPelsPerMeter = 0;
+            b->biClrUsed = sl(b->biClrUsed), b->biClrImportant = sl(b->biClrImportant);
+        }
+        return make_icon(img);
     }
     return NULL;
 }
@@ -267,7 +227,7 @@ HICON extract_icon(HINSTANCE inst, LPCSTR file, UINT index)
         h = (HICON)1;
     else if (index < x.count)
         h = icon_at(inst, &x, index);
-    _lclose(x.f);
+    close_icons(&x);
     return h;
 }
 
@@ -300,7 +260,7 @@ HGLOBAL SHAPI InternalExtractIcon(HINSTANCE inst, LPCSTR file, UINT first, UINT 
                 a[i] = icon_at(inst, &x, first + i);
         GlobalUnlock(h);
     }
-    _lclose(x.f);
+    close_icons(&x);
     return h;
 }
 

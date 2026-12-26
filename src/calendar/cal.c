@@ -13,6 +13,7 @@
  * last two bytes, as Windows 3.1's does.
  */
 #include "calendar.h"
+#include "dosapi.h"
 
 DD vrgdd[CDDMAX];
 WORD vcdd;
@@ -128,25 +129,9 @@ void GetNow(FT *f)
 {
     WORD y = 0, m = 0, d, h = 0, mi;
     D3 d3;
-    _asm {
-        mov ah, 2Ah
-        int 21h
-        mov y, cx
-        mov m, dx
-    }
-    _asm {
-        mov ah, 2Ch
-        int 21h
-        mov h, cx
-    }
-    if (!(h & 0xFFFF)) {
-        _asm {
-            mov ah, 2Ah
-            int 21h
-            mov y, cx
-            mov m, dx
-        }
-    }
+    y = dos_year(), m = dos_md(), h = dos_hm();
+    if (!h)
+        y = dos_year(), m = dos_md();
     d = m & 0xFF;
     m >>= 8;
     mi = h & 0xFF;
@@ -534,26 +519,7 @@ BOOL CalOpen(LPCSTR path)
 }
 
 /** DOS's rename (INT 21h AH=56h): from and to as OEM names; 0 when done. */
-static int DosRename(LPCSTR from, LPCSTR to)
-{
-    int r = 0;
-    _asm {
-        push ds
-        push es
-        push di
-        lds dx, from
-        les di, to
-        mov ah, 56h
-        int 21h
-        jnc ok
-        mov r, ax
-    ok:
-        pop di
-        pop es
-        pop ds
-    }
-    return r;
-}
+static int DosRename(LPCSTR from, LPCSTR to) { return dos_rename(from, to); }
 
 /**
  * @brief The file written: to a temporary file on the target's drive, then

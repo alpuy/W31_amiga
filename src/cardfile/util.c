@@ -33,7 +33,7 @@ void mem_cpy(void FAR *d, const void FAR *s, WORD n)
 {
     char FAR *dd = d;
     const char FAR *ss = s;
-    if (dd < ss || SELECTOROF(dd) != SELECTOROF(ss)) {
+    if (dd < ss || dd >= ss + n) {
         _fmemcpy(dd, ss, n);            /* rep movsw, inline: no C library */
     } else {                            /* overlapping, upwards */
         dd += n;

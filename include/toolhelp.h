@@ -27,7 +27,7 @@
 extern "C" {
 #endif
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 /* Maximum sizes */
 #define MAX_DATA        11
@@ -382,7 +382,7 @@ BOOL WINAPI     TaskSwitch( HTASK, DWORD );
 void WINAPI     TerminateApp( HTASK, WORD );
 BOOL WINAPI     TimerCount( LPTIMERINFO );
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #ifdef __cplusplus
 } /* extern "C" */

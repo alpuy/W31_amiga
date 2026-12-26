@@ -58,8 +58,7 @@ static DWORD lastNum;
 
 static BYTE FAR *huge_add(const void FAR *p, DWORD n)
 {
-    DWORD lin = OFFSETOF(p) + n;
-    return (BYTE FAR *)MAKELP(SELECTOROF(p) + HIWORD(lin) * ahincr(), LOWORD(lin));
+    return (BYTE FAR *)p + n;
 }
 
 DWORD CALLBACK __export StreamGet(LPOLESTREAM s, void FAR *buf, DWORD n)

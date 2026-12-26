@@ -43,16 +43,8 @@ typedef struct {
     int registered;             /* the class came from the database */
 } JOB;
 
-static WORD dos_drive(void);
-#pragma aux dos_drive = "mov ah, 19h" "int 21h" "xor ah, ah" value [ax];
-static void dos_setdrive(WORD d);
-#pragma aux dos_setdrive = "mov ah, 0Eh" "int 21h" parm [dx] modify [ax];
-static WORD dos_getdir(char __far *p);
-#pragma aux dos_getdir = "push ds" "mov ds, dx" "mov ah, 47h" "xor dl, dl" "int 21h" \
-    "sbb ax, ax" "pop ds" parm [dx si] value [ax];
-static WORD dos_chdir(const char __far *p);
-#pragma aux dos_chdir = "push ds" "mov ds, dx" "mov dx, ax" "mov ah, 3Bh" "int 21h" \
-    "sbb ax, ax" "pop ds" parm [dx ax] value [ax];
+#define dos_drive() dos_getdrive()
+#define dos_getdir(p) dos_getcwd(0, (p))
 
 typedef struct { WORD drive; char dir[80]; int changed; } CWD;
 

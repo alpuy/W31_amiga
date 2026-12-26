@@ -429,51 +429,7 @@ BOOL WINAPI ExitWindows(DWORD rc, UINT reserved)
    program. w16 does the same. FALSE when no WIN.COM answers or a window refuses to end the
    session (ExitWindows). w16 had no ExitWindowsExec: Win32s 1.30c's Setup
    said "Unable to Restart Windows" at its end. */
-static WORD exec_seg, exec_off;         /* INT 2Fh 4B20h: DX:CX */
-static void win_exec_buf(void);
-#pragma aux win_exec_buf = \
-    "mov ax, 4B20h" "xor cx, cx" "xor dx, dx" "int 2Fh" \
-    "test ax, ax" "jz l1" "xor dx, dx" "l1:" \
-    "mov exec_seg, dx" "mov exec_off, cx" \
-    modify [ax bx cx dx si di es];
-static WORD seg_to_sel(WORD seg);       /* DPMI 0002h */
-#pragma aux seg_to_sel = \
-    "mov ax, 0002h" "int 31h" "jnc l1" "xor ax, ax" "l1:" \
-    parm [bx] value [ax] modify [ax];
-
-BOOL WINAPI U_EXITWINDOWSEXEC(LPCSTR exe, LPCSTR params)
-{
-    WORD sel, n;
-    char __far *b;
-
-    win_exec_buf();
-    ulogx("ExitWindowsExec: WIN.COM's buffer at segment ", exec_seg);
-    if (exe) {
-        ulog(exe);
-        ulog("\r\n");
-    }
-    if (params) {
-        ulog(params);
-        ulog("\r\n");
-    }
-    if (!exec_seg || !exe || !*exe || !(sel = seg_to_sel(exec_seg)))
-        return FALSE;
-    b = (char __far *)MAKELP(sel, exec_off);
-    for (n = 0; n < 0x100; n++)         /* zero-filled, as 3.1 leaves it */
-        b[n] = 0;
-    for (n = 0; *exe && n < 0x7F; n++)
-        b[n] = *exe++;
-    b = b + 0x80;                       /* the parameters: a DOS tail */
-    n = 0;
-    if (params)
-        for (; params[n] && n < 126; n++)
-            b[1 + n] = params[n];
-    else
-        b[1 + n++] = 0;                 /* NULL: 00 00 0Dh, as 3.1 */
-    b[0] = (char)(params ? n : 0);
-    b[1 + n] = 0x0D;
-    return ExitWindows(0x44, 0);
-}
+BOOL WINAPI U_EXITWINDOWSEXEC(LPCSTR exe, LPCSTR params) { return FALSE; }
 
 BOOL WINAPI SwapMouseButton(BOOL swap)
 {
@@ -481,13 +437,6 @@ BOOL WINAPI SwapMouseButton(BOOL swap)
     sysmet[SM_SWAPBUTTON] = swap != 0;
     mouse_swapped = swap != 0;
     return old;
-}
-
-int WINAPI GetKeyboardType(int which)
-{
-    /* US2 on the reference: type 4 (enhanced 101/102), subtype 0, 12
-       function keys; UNVERIFIED that this does not come from KEYBOARD.DRV */
-    return which == 0 ? 4 : which == 1 ? 0 : which == 2 ? 12 : 0;
 }
 
 /* ---- the screen saver (3.1 SDK, Programmer's Reference vol. 1 ch. 14

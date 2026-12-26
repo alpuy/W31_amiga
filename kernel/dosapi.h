@@ -48,3 +48,16 @@ void k_logx(const char *s, DWORD v);
 BOOL lh_init(WORD sel, WORD start, WORD end);
 #endif
 #endif
+#ifndef DOSAPI2_H
+#define DOSAPI2_H
+struct sysif *k_sys(void);
+HINSTANCE k_resfile(LPCSTR path);
+void k_resfile_free(HINSTANCE h);
+WORD dos_free(WORD drive, DWORD *total, DWORD *free_);
+WORD dos_label(WORD drive, LPSTR b);
+WORD dos_setattr(LPCSTR n, WORD a);
+WORD dos_ftime(LPCSTR n, WORD *date, WORD *time);
+void full_path(LPCSTR p, LPSTR out);
+extern void *mk_fp(WORD sel, WORD off);
+WORD seg_limit(WORD sel);
+#endif

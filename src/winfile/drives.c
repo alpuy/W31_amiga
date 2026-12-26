@@ -48,16 +48,7 @@ BOOL drive_away(int drive)
 /* MSCDEX (INT 2Fh 150Bh): is drive d (0 = A:) a CD-ROM? */
 static BOOL is_cdrom(int d)
 {
-    WORD rax = 0, rbx = 0;
-    _asm {
-        mov ax, 150Bh
-        xor bx, bx
-        mov cx, d
-        int 2Fh
-        mov rax, ax
-        mov rbx, bx
-    }
-    return rbx == 0xADAD && rax != 0;
+    return FALSE;
 }
 
 /* the drives Windows knows (GetDriveType), A to Z; a remote one that

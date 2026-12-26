@@ -263,7 +263,7 @@ extern WORD __cdecl gdi_ahincr;         /* entry.asm */
 
 static void __far *hp(void __far *base, DWORD off)
 {
-    return MAKELP(SELECTOROF(base) + (WORD)(off >> 16) * gdi_ahincr, (WORD)off);
+    return (BYTE *)base + off;
 }
 
 /* the DWORD at an even offset (at 0FFFEh its two words are in two
@@ -1039,8 +1039,7 @@ BOOL mf_blt(HDC h, int x, int y, int w, int hh, HDC hsrc, int xs, int ys, int ws
    parameters (the record itself is under 64K, its block at offset 0) */
 static void dib_bits_copy(WORD __far *p, WORD at, const void __far *bits, DWORD nb)
 {
-    huge_copy(MAKELP(SELECTOROF(p), 0), OFFSETOF(p) + at,
-              MAKELP(SELECTOROF(bits), 0), OFFSETOF(bits), nb);
+    huge_copy(p, at, bits, 0, nb);
 }
 
 /* SetDIBitsToDevice (GD9): usage, the scans, the first scan, the source's

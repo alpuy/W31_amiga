@@ -127,20 +127,7 @@ typedef struct {
    the processor's IMUL and IDIV); every use here fits in 16 bits */
 static int mad(int a, int b, int k, int d)
 {
-    int q = 0;
-    _asm {
-        mov ax, a
-        imul word ptr b             ; dx:ax = a * b
-        mov bx, ax
-        mov cx, dx
-        mov ax, k
-        cwd                         ; + k, sign-extended
-        add ax, bx
-        adc dx, cx
-        idiv word ptr d
-        mov q, ax
-    }
-    return q;
+    return (int)(((long)a * b + k) / d);
 }
 
 /* a * b / d to the nearest integer (a, b >= 0, d > 0) */

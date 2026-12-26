@@ -20,7 +20,7 @@
 #endif
 
 #ifndef RC_INVOKED
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 #endif
 
 #ifdef __cplusplus
@@ -827,12 +827,12 @@ void NEAR * WINAPI  LocalLock( HLOCAL );
 #else
 void FAR * WINAPI   GlobalLock( HGLOBAL );
 char FAR * WINAPI   GlobalWire( HGLOBAL );
-char NEAR * WINAPI  LocalLock( HLOCAL );
+void NEAR * WINAPI LocalLock( HLOCAL );
 #endif /* STRICT */
 #if defined( STRICT ) && !defined( __WINDOWS_386__ )
 HLOCAL WINAPI       LocalHandle( void NEAR * );
 #else
-HLOCAL WINAPI       LocalHandle( UINT );
+HLOCAL WINAPI       LocalHandle( void NEAR * );
 #endif
 #endif /* NOMEMMGR */
 #ifndef NOLFILEIO
@@ -4942,7 +4942,7 @@ int WINAPI          WaitSoundState( int );
 #endif /* NOUSER */
 
 #ifndef RC_INVOKED
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #if WINVER == 0x100
  #ifdef __MEDIUM__

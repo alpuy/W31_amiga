@@ -12,6 +12,9 @@
 #include <drivinit.h>
 #include <shellapi.h>
 #include "sysedit.h"
+#include "dosapi.h"
+#define PrintDlgProc SysPrintDlgProc
+#define AbortProc SysAbortProc
 
 /* a document window's extra words */
 #define GWW_EDIT        0               /* its text field */
@@ -41,12 +44,7 @@ static int say(UINT flags, UINT ids, LPCSTR arg)
 
 /* ---- DOS ---- */
 
-static UINT dos_attr(const char __far *name);
-#pragma aux dos_attr = "push ds" "mov ds, cx" "mov ax, 4300h" "int 21h" "pop ds" "jnc L1" "xor cx, cx" "L1:" \
-    parm [cx dx] value [cx] modify [ax cx];
-static UINT dos_rename(const char __far *from, const char __far *to);
-#pragma aux dos_rename = "push ds" "mov ds, cx" "mov ah, 56h" "int 21h" "pop ds" "jc L1" "xor ax, ax" "L1:" \
-    parm [cx dx] [es di] value [ax] modify [ax cx];
+static WORD dos_attr(LPCSTR p) { SYSFIND f; WORD a = k_getattr(p, &f); return a == 0xFFFF ? 0 : a; }
 
 /* ---- files ---- */
 

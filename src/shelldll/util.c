@@ -7,7 +7,7 @@ void sh_move(void __far *dst, const void __far *src, WORD n)
 {
     BYTE __far *d = (BYTE __far *)dst;
     const BYTE __far *s = (const BYTE __far *)src;
-    if (d < s || SELECTOROF(d) != SELECTOROF(s)) {
+    if (d < s || d >= s + n) {
         while (n--)
             *d++ = *s++;
     } else {

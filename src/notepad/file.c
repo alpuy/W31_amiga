@@ -32,6 +32,7 @@
  *     [intl] (see time_date).
  */
 #include "notepad.h"
+#include "dosapi.h"
 #include <commdlg.h>
 #include <shellapi.h>
 
@@ -134,12 +135,6 @@ static char *put_num(char *p, int v, BOOL two)
 
 /* DOS Get Time (CX = hours:minutes) and Get Date (CX = year,
    DX = month:day) */
-static WORD dos_hm(void);
-#pragma aux dos_hm = "mov ah, 2Ch" "int 21h" value [cx] modify [ax dx];
-static WORD dos_year(void);
-#pragma aux dos_year = "mov ah, 2Ah" "int 21h" value [cx] modify [ax dx];
-static WORD dos_md(void);
-#pragma aux dos_md = "mov ah, 2Ah" "int 21h" value [dx] modify [ax cx];
 
 /* The time as [intl] asks for it (observed also: iTime=1 at 21:05 gives
    "21:05PM", 00:05 with iTime=0 "12:05AM"). */

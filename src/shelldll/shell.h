@@ -86,6 +86,7 @@ extern HINSTANCE g_inst;
 extern HGLOBAL FAR PASCAL DirectResAlloc(HINSTANCE, WORD, WORD);    /* KERNEL.168 */
 extern WORD FAR PASCAL GetIconID(HGLOBAL, DWORD);                   /* USER.455 */
 extern HICON FAR PASCAL LoadIconHandler(HGLOBAL, BOOL);             /* USER.456 */
+#include "dosapi.h"
 extern WORD __cdecl get_ahincr(void);                               /* entry.asm */
 
 /* util.c */

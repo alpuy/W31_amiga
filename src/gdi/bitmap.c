@@ -38,8 +38,8 @@ BYTE __far *bm_scan(LPPBITMAP pb, int y)
         seg = y / pb->bmScanSegment;
         line = y % pb->bmScanSegment;
     }
-    return (BYTE __far *)MAKELP(SELECTOROF(pb->bmBits) + seg * pb->bmSegmentIndex,
-                                OFFSETOF(pb->bmBits) + (WORD)(line * scan));
+    /* flat: the segments are 64K apart whatever the base's offset */
+    return (BYTE __far *)pb->bmBits + ((DWORD)seg << 16) + line * scan;
 }
 
 static DWORD bits_copy(HBITMAP h, DWORD n, void __far *buf, int get);
@@ -110,7 +110,7 @@ static HBITMAP bm_make(int w, int h, int planes, int bpp, WORD line, const void 
         pb->bmSegmentIndex = gdi_ahincr;
     }
     b = obj_get(hb, BITMAP_MAGIC);
-    b->sel = SELECTOROF(pb);
+    b->sel = b->hBits;                  /* a handle: MAKELP finds its address */
     pb->bmType = 0;
     pb->bmWidth = w;
     pb->bmHeight = h;
@@ -303,23 +303,10 @@ static DWORD bits_copy(HBITMAP h, DWORD n, void __far *buf, int get)
         for (y = 0; y < pb->bmHeight && done < n; y++) {
             WORD k = n - done < piece ? (WORD)(n - done) : piece, part;
             BYTE __far *bm = bm_scan(pb, y) + p * piece;
-            part = off && (WORD)(0x10000L - off) < k ? (WORD)(0x10000L - off) : k;
             if (get)
-                mem_copy(MAKELP(sel, off), bm, part);
+                mem_copy((BYTE *)buf + done, bm, k);
             else
-                mem_copy(bm, MAKELP(sel, off), part);
-            if (part < k) {
-                sel += gdi_ahincr;
-                if (get)
-                    mem_copy(MAKELP(sel, 0), bm + part, k - part);
-                else
-                    mem_copy(bm + part, MAKELP(sel, 0), k - part);
-                off = k - part;
-            } else {
-                off += k;
-                if (!off && k)
-                    sel += gdi_ahincr;
-            }
+                mem_copy(bm, (BYTE *)buf + done, k);
             done += k;
         }
     return done;

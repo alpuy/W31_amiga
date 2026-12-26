@@ -1,0 +1,273 @@
+/* host.c - struct sysif on Linux/m68k system calls, for tests under
+   qemu-m68k. Run in a directory with c/, d/, ... as drives and `script`:
+     w N        wait N ms          m X Y    move the mouse
+     d / u      left down / up     D / U    right
+     k VK       key down and up    K VK / R VK  down, up
+     t TEXT     type               s FILE   write the screen as a PPM
+     q          end */
+#include "../kernel/sysif.h"
+static long sc(long n, long a, long b, long c, long d, long e)
+{
+    register long d0 __asm__("d0") = n;
+    register long d1 __asm__("d1") = a;
+    register long d2 __asm__("d2") = b;
+    register long d3 __asm__("d3") = c;
+    register long d4 __asm__("d4") = d;
+    register long d5 __asm__("d5") = e;
+    __asm__ volatile("trap #0" : "+d"(d0) : "d"(d1), "d"(d2), "d"(d3), "d"(d4), "d"(d5) : "memory");
+    return d0;
+}
+static unsigned char *planes;
+static unsigned char pal[48];
+static unsigned long skipped, base;
+static long slen(const char *s) { long n = 0; while (s[n]) n++; return n; }
+static void h_log(const char *s) { sc(4, 2, (long)s, slen(s), 0, 0); }
+static unsigned long now(void)
+{
+    long tv[2];
+    unsigned long t;
+    sc(78, (long)tv, 0, 0, 0, 0);
+    t = (unsigned long)tv[0] * 1000 + (unsigned long)tv[1] / 1000;
+    if (!base)
+        base = t - 1000;
+    return t - base;
+}
+static unsigned long h_ticks(void) { return now() + skipped; }
+static void *h_pool(unsigned long *size)
+{
+    long a[6];
+    *size = 7000000L;
+    a[0] = 0x20000000L, a[1] = 7000000L, a[2] = 7, a[3] = 0x32, a[4] = -1, a[5] = 0;
+    return (void *)sc(90, (long)a, 0, 0, 0, 0);
+}
+static void *h_alloc(unsigned long n) { return 0; }
+static void h_free(void *p, unsigned long n) {}
+static char script[20000];
+static long sp_, sready;
+static unsigned long due;
+static long mx = 320, my = 240;
+static SYSEVENT q[64];
+static int qh, qt;
+static void put(long t, long a, long b, long c)
+{
+    q[qt].type = t, q[qt].a = a, q[qt].b = b, q[qt].c = c;
+    qt = (qt + 1) & 63;
+}
+static long num(void)
+{
+    long v = 0, neg = 0;
+    while (script[sp_] == ' ') sp_++;
+    if (script[sp_] == '-') neg = 1, sp_++;
+    while (script[sp_] >= '0' && script[sp_] <= '9') v = v * 10 + script[sp_++] - '0';
+    return neg ? -v : v;
+}
+static unsigned char row[640 * 3];
+static void shot(const char *name)
+{
+    long f = sc(5, (long)name, 0x241, 0644, 0, 0), y, x;
+    sc(4, f, (long)"P6\n640 480\n255\n", 15, 0, 0);
+    for (y = 0; y < 480; y++) {
+        for (x = 0; x < 640; x++) {
+            long p, v = 0;
+            for (p = 0; p < 4; p++)
+                if (planes[(y * 4 + p) * 80 + (x >> 3)] & (0x80 >> (x & 7)))
+                    v |= 1 << p;
+            row[x * 3] = pal[v * 3], row[x * 3 + 1] = pal[v * 3 + 1], row[x * 3 + 2] = pal[v * 3 + 2];
+        }
+        sc(4, f, (long)row, 1920, 0, 0);
+    }
+    sc(6, f, 0, 0, 0, 0);
+}
+static void vk(long v, long up)
+{
+    long ext = v >= 0x21 && v <= 0x2E ? 2 : 0;
+    put(SE_KEY, v, v & 127, (up ? 1 : 0) | ext);
+}
+static void step(void)
+{
+    char c;
+    if (!sready) {
+        long f = sc(5, (long)"script", 0, 0, 0, 0);
+        if (f >= 0) sc(3, f, (long)script, sizeof script - 1, 0, 0);
+        sready = 1;
+        due = h_ticks();
+    }
+    while (qh == qt && (long)(h_ticks() - due) >= 0) {
+        c = script[sp_];
+        if (!c) { sc(1, 0, 0, 0, 0, 0); }
+        sp_++;
+        switch (c) {
+        case 'w': due = h_ticks() + num(); break;
+        case 'm': mx = num(), my = num(); put(SE_MOUSE, mx, my, 0); break;
+        case 'd': put(SE_MOUSE, mx, my, 2); break;
+        case 'u': put(SE_MOUSE, mx, my, 4); break;
+        case 'D': put(SE_MOUSE, mx, my, 8); break;
+        case 'U': put(SE_MOUSE, mx, my, 16); break;
+        case 'K': vk(num(), 0); break;
+        case 'R': vk(num(), 1); break;
+        case 'k': { long v = num(); vk(v, 0); vk(v, 1); break; }
+        case 't':
+            sp_++;
+            while (script[sp_] && script[sp_] != '\n') {
+                char ch = script[sp_++];
+                int sh = ch >= 'A' && ch <= 'Z';
+                long v = ch >= 'a' && ch <= 'z' ? ch - 32 : ch;
+                if (ch == '.') v = 190;
+                if (ch == '\\') v = 220;
+                if (ch == ':') v = 186, sh = 1;
+                if (ch == '+') v = 0x6B;
+                if (ch == '*') v = 0x6A;
+                if (ch == '-') v = 0x6D;
+                if (ch == '/') v = 0x6F;
+                if (sh) vk(16, 0);
+                put(SE_KEY, v, ch, 0), put(SE_KEY, v, ch, 1);
+                if (sh) vk(16, 1);
+            }
+            break;
+        case 's': {
+            char n[80];
+            int i = 0;
+            while (script[sp_] == ' ') sp_++;
+            while (script[sp_] > ' ' && i < 79) n[i++] = script[sp_++];
+            n[i] = 0;
+            shot(n);
+            break;
+        }
+        case 'q': sc(1, 0, 0, 0, 0, 0);
+        case '#': while (script[sp_] && script[sp_] != '\n') sp_++; break;
+        }
+    }
+}
+static void h_wait(long ms)
+{
+    step();
+    if (qh == qt) skipped += ms;
+}
+static long h_input(SYSEVENT *e)
+{
+    step();
+    if (qh == qt) return 0;
+    *e = q[qh];
+    qh = (qh + 1) & 63;
+    return 1;
+}
+static long h_tochar(long s, long sh)
+{
+    if (s >= 'a' && s <= 'z' && (sh & 1)) return s - 32;
+    return s >= 32 ? s : 0;
+}
+static unsigned char scrmem[480 * 320L];
+static long h_screen(SYSSCREEN *s)
+{
+    planes = scrmem;
+    s->planes = planes, s->width = 640, s->height = 480, s->rowbytes = 80;
+    return 1;
+}
+static void h_palette(const unsigned char *p, long n) { long i; for (i = 0; i < n * 3; i++) pal[i] = p[i]; }
+static void h_cursor(const unsigned char *a, const unsigned char *x, long hx, long hy) {}
+static void h_movecursor(long x, long y) {}
+static void h_beep(void) { h_log("(beep)\n"); }
+static char pb[2][300];
+static const char *path(const char *p, int k)
+{
+    char *o = pb[k];
+    long i = 1;
+    o[0] = *p | 32;
+    for (p += 2; *p; p++)
+        o[i++] = *p == '\\' ? '/' : *p >= 'a' && *p <= 'z' ? *p - 32 : *p;
+    if (o[i - 1] == '/') i--;
+    o[i] = 0;
+    return o;
+}
+static long h_isdir(const char *p)
+{
+    long f = sc(5, (long)path(p, 0), 0200000 >> 2, 0, 0, 0);  /* O_DIRECTORY 040000 on m68k */
+    if (f < 0) return 0;
+    sc(6, f, 0, 0, 0, 0);
+    return 1;
+}
+static long h_open(const char *p, long m)
+{
+    long f;
+    if (m != 3 && h_isdir(p)) return -1;
+    f = sc(5, (long)path(p, 0), m == 0 ? 0 : m == 3 ? 01102 : 2, 0644, 0, 0);
+    return f < 0 ? -1 : f;
+}
+static long h_close(long h) { return sc(6, h, 0, 0, 0, 0); }
+static long h_read(long h, void *b, long n) { long r = sc(3, h, (long)b, n, 0, 0); return r < 0 ? -1 : r; }
+static long h_write(long h, const void *b, long n) { return sc(4, h, (long)b, n, 0, 0); }
+static long h_seek(long h, long o, long w) { long r = sc(19, h, o, w, 0, 0); return r < 0 ? -1 : r; }
+static long h_unlink(const char *p) { return sc(10, (long)path(p, 0), 0, 0, 0, 0) < 0 ? 2 : 0; }
+static long h_rename(const char *a, const char *b) { path(a, 0); path(b, 1); return sc(38, (long)pb[0], (long)pb[1], 0, 0, 0) < 0 ? 5 : 0; }
+static long h_mkdir(const char *p) { return sc(39, (long)path(p, 0), 0755, 0, 0, 0) < 0 ? 5 : 0; }
+static long h_rmdir(const char *p) { return sc(40, (long)path(p, 0), 0, 0, 0, 0) < 0 ? 5 : 0; }
+static struct { long fd, n, at; char dir[200]; char b[2048]; } fnd[8];
+static long fnext(int i, SYSFIND *f)
+{
+    char p[300];
+    for (;;) {
+        unsigned char *e;
+        long k, h;
+        if (fnd[i].at >= fnd[i].n) {
+            fnd[i].n = sc(220, fnd[i].fd, (long)fnd[i].b, 2048, 0, 0);
+            fnd[i].at = 0;
+            if (fnd[i].n <= 0) { sc(6, fnd[i].fd, 0, 0, 0, 0); fnd[i].fd = 0; return 0; }
+        }
+        e = (unsigned char *)fnd[i].b + fnd[i].at;
+        fnd[i].at += (e[16] << 8) | e[17];
+        if (e[19] == '.') continue;
+        for (k = 0; k < 31 && e[19 + k]; k++) f->name[k] = e[19 + k];
+        f->name[k] = 0;
+        f->attr = e[18] == 4 ? 0x10 : 0x20;
+        f->size = 0;
+        f->date = (12 << 9) | (12 << 5) | 25, f->time = 12 << 11;
+        if (e[18] != 4) {
+            long j = 0;
+            for (k = 0; fnd[i].dir[k]; k++) p[j++] = fnd[i].dir[k];
+            p[j++] = '/';
+            for (k = 0; f->name[k]; k++) p[j++] = f->name[k];
+            p[j] = 0;
+            h = sc(5, (long)p, 0, 0, 0, 0);
+            if (h >= 0) { f->size = sc(19, h, 0, 2, 0, 0); sc(6, h, 0, 0, 0, 0); }
+        }
+        return 1;
+    }
+}
+static long h_findfirst(const char *d, SYSFIND *f)
+{
+    int i;
+    long k;
+    for (i = 0; i < 8 && fnd[i].fd; i++) ;
+    if (i == 8) i = 7, sc(6, fnd[i].fd, 0, 0, 0, 0);
+    path(d, 0);
+    for (k = 0; k < 199 && pb[0][k]; k++) fnd[i].dir[k] = pb[0][k];
+    fnd[i].dir[k] = 0;
+    fnd[i].fd = sc(5, (long)pb[0], 0, 0, 0, 0);
+    if (fnd[i].fd < 0) { fnd[i].fd = 0; return 0; }
+    fnd[i].n = fnd[i].at = 0;
+    return fnext(i, f) ? i + 1 : 0;
+}
+static long h_findnext(long h, SYSFIND *f) { return fnext((int)h - 1, f); }
+static void h_findclose(long h) { sc(6, fnd[h - 1].fd, 0, 0, 0, 0); fnd[h - 1].fd = 0; }
+static void h_gettime(long *t)
+{
+    unsigned long s = h_ticks() / 1000;
+    t[0] = 1992, t[1] = 4, t[2] = 6, t[3] = 10, t[4] = 10 + s / 60 % 50, t[5] = s % 60, t[6] = 1;
+}
+static long h_drivetype(long d) { char p[4]; p[0] = 'A' + d, p[1] = ':', p[2] = '\\', p[3] = 0; return h_isdir(p) ? 3 : 0; }
+static long h_volume(long d, char *l, unsigned long *t, unsigned long *f)
+{
+    const char *n = "HOST";
+    while ((*l++ = *n++) != 0) ;
+    *t = 80000000, *f = 40000000;
+    return h_drivetype(d) != 0;
+}
+static long h_exec(const char *p, const char *a, const char *d) { h_log("exec "); h_log(p); h_log(" "); h_log(a); h_log("\n"); return 0; }
+static void h_exit(long c) { sc(1, c, 0, 0, 0, 0); }
+static void h_flush(void *p, unsigned long n) {}
+static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
+    h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
+    h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
+    h_volume, h_exec, h_exit, h_flush };
+extern void kernel_main(struct sysif *s, const char *shell);
+void _start(void) { kernel_main(&S, 0); }

@@ -129,6 +129,7 @@ static void place_edit(void)
    time). Without the segment, Notepad's own data segment as the original. */
 static WORD text_sel;                   /* the segment's selector; 0: ours */
 
+extern HGLOBAL g_alloc64(DWORD);
 static HINSTANCE edit_ds(void)
 {
     static HINSTANCE ds;
@@ -136,7 +137,7 @@ static HINSTANCE edit_ds(void)
     LPSTR p;
     if (ds)
         return ds;
-    h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, 0x10000L);
+    h = g_alloc64(0xFFF0L);              /* a segment: 64K-aligned */
     p = h ? (LPSTR)GlobalLock(h) : NULL;
     if (!p) {
         if (h)
@@ -144,72 +145,23 @@ static HINSTANCE edit_ds(void)
         return ds = g_hinst;
     }
     /* the first 16 bytes are the instance data a local heap needs */
-    if (!LocalInit(SELECTOROF(p), 16, 0xFFFE)) {
+    if (!LocalInit((WORD)h, 16, 0xFFE0)) {
         GlobalUnlock(h);
         GlobalFree(h);
         return ds = g_hinst;
     }
-    text_sel = SELECTOROF(p);
-    return ds = (HINSTANCE)SELECTOROF(p);
+    text_sel = (WORD)h;
+    return ds = (HINSTANCE)h;
 }
 
 /* LocalLock and LocalUnlock in the local heap of segment `sel` (KERNEL's
    local heap functions work on the caller's DS). */
-static WORD lock_in(WORD sel, HLOCAL h)
-{
-    WORD r = 0;
-    _asm {
-        push ds
-        mov ax, sel
-        mov ds, ax
-        push h
-        call LocalLock
-        pop ds
-        mov r, ax
-    }
-    return r;
-}
-
-static void unlock_in(WORD sel, HLOCAL h)
-{
-    _asm {
-        push ds
-        mov ax, sel
-        mov ds, ax
-        push h
-        call LocalUnlock
-        pop ds
-    }
-}
-
+extern WORD lh_lock(WORD, HLOCAL), lh_unlock(WORD, HLOCAL), lh_alloc(WORD, WORD, WORD), lh_free(WORD, HLOCAL);
+#define lock_in lh_lock
+#define unlock_in lh_unlock
 /* LocalAlloc and LocalFree in segment `sel` (as lock_in) */
-static HLOCAL alloc_in(WORD sel, UINT flags, UINT size)
-{
-    HLOCAL r = 0;
-    _asm {
-        push ds
-        mov ax, sel
-        mov ds, ax
-        push flags
-        push size
-        call LocalAlloc
-        pop ds
-        mov r, ax
-    }
-    return r;
-}
-
-static void free_in(WORD sel, HLOCAL h)
-{
-    _asm {
-        push ds
-        mov ax, sel
-        mov ds, ax
-        push h
-        call LocalFree
-        pop ds
-    }
-}
+#define alloc_in lh_alloc
+#define free_in lh_free
 
 /* The edit control's text in place, locked (edit_unlock after, with
    nothing sent to the control between): its characters up to the

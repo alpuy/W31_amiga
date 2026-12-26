@@ -23,7 +23,7 @@
 extern "C" {
 #endif
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 /* ChooseColor() flags */
 #define CC_RGBINIT              0x00000001L
@@ -286,7 +286,7 @@ HWND WINAPI     ReplaceText( LPFINDREPLACE );
 
 #endif /* RC_INVOKED */
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #ifdef __cplusplus
 } /* extern "C" */

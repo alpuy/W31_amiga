@@ -25,6 +25,7 @@
  * edges, the page order, metric margins ([intl] iMeasure).
  */
 #include "pbrush.h"
+#include "dosapi.h"
 
 /** @name Dialog controls (3.1's IDs, PB3) */
 /** @{ */
@@ -435,12 +436,12 @@ static void print_line(HDC dc, LPCSTR fmt, int page, int x0, int x1, int y)
             case 'f': add = file_name(); break;
             case 'p': wsprintf(b, "%d", page); break;
             case 't': {
-                unsigned hm = dos_hourmin(), s = dos_sec();
+                unsigned hm = dos_hm(), s = dos_sec();
                 wsprintf(b, "%02d:%02d:%02d", hm >> 8, hm & 255, s >> 8);
                 break;
             }
             case 'd': {
-                unsigned md = dos_monthday(), y = dos_year(), wd = dos_weekday() % 7, mo = (md >> 8) - 1;
+                unsigned md = dos_md(), y = dos_year(), wd = dos_wday() % 7, mo = (md >> 8) - 1;
                 char dn[4], mn[4];
                 for (k = 0; k < 3; k++) {
                     dn[k] = days[wd * 3 + k];

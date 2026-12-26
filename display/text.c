@@ -22,7 +22,7 @@ static BYTE tbuf[TROWB];
 
 typedef struct {
     DWORD goff;                         /* c->base + glyph offset in font */
-    WORD sel, off;                      /* pre-resolved pointer when fast != 0 */
+    BYTE *p;
     short rel;                          /* px - bx0 */
     short w;                            /* glyph width in pixels */
     BYTE cols;                          /* (w + 7) >> 3 */
@@ -42,7 +42,7 @@ typedef struct {
 static void font_ctx(FONTCTX *c, LPFONTINFO f, LPTEXTXFORM x)
 {
     c->f = f;
-    c->base = OFFSETOF(f) - FONTINFO_OFFSET;
+    c->base = 0;
     c->first = f->dfFirstChar;
     c->last = f->dfLastChar;
     c->dflt = f->dfDefaultChar;
@@ -69,7 +69,7 @@ static BYTE __far *char_entry(FONTCTX *c, BYTE ch)
         i = c->dflt;
     else
         i = ch - c->first;
-    return (BYTE __far *)MK_FP(SELECTOROF(c->f), c->base + 0x94 + i * 6);
+    return (BYTE *)c->f - FONTINFO_OFFSET + 0x94 + i * 6;
 }
 
 /* a byte of the font at offset o from its segment's start: GDI's
@@ -77,7 +77,7 @@ static BYTE __far *char_entry(FONTCTX *c, BYTE ch)
    3.x character table's offsets are 32-bit) */
 static BYTE __far *glyph_byte(FONTCTX *c, DWORD o)
 {
-    return (BYTE __far *)MK_FP(SELECTOROF(c->f) + (WORD)(o >> 16) * ahincr, (WORD)o);
+    return (BYTE *)c->f - FONTINFO_OFFSET + o;
 }
 
 static WORD char_width(FONTCTX *c, BYTE ch)
@@ -168,7 +168,6 @@ static int prep_chunk(FONTCTX *c, LPCSTR s, int n, int x, int bx0, int nbuf,
     short berr = dm ? dm->BreakErr : 0;
     BYTE __far *e;
     DWORD goff;
-    WORD fsel = SELECTOROF(c->f);
     for (i = 0; i < n; i++) {
         BYTE ch = (BYTE)s[i];
         e = char_entry(c, ch);
@@ -182,13 +181,8 @@ static int prep_chunk(FONTCTX *c, LPCSTR s, int n, int x, int bx0, int nbuf,
             grun[ng].rel = (short)(px - bx0);
             grun[ng].w = (short)w;
             grun[ng].cols = (BYTE)cols;
-            if ((goff & 0xFFFFL) + (DWORD)cols * c->height <= 0x10000L) {
-                grun[ng].sel = fsel + (WORD)(goff >> 16) * ahincr;
-                grun[ng].off = (WORD)goff;
-                grun[ng].fast = 1;
-            } else {
-                grun[ng].fast = 0;
-            }
+            grun[ng].p = glyph_byte(c, goff);
+            grun[ng].fast = 1;
             ng++;
         }
         px += char_advance(c, ch, w, widths, (WORD)i, dm, &berr);
@@ -205,7 +199,7 @@ static void build_row_fast(FONTCTX *c, int ng, int r, int nbuf)
     for (g = 0; g < ng; g++) {
         GLYPH_RUN *gr = &grun[g];
         int cols = gr->cols, w = gr->w;
-        BYTE __far *gp = gr->fast ? (BYTE __far *)MK_FP(gr->sel, gr->off + (WORD)r) : NULL;
+        BYTE __far *gp = gr->p + r;
         rel = gr->rel;
         for (k = 0; k < cols; k++, rel += 8) {
             if (gp) {

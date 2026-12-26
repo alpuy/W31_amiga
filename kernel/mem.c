@@ -604,7 +604,14 @@ DWORD WINAPI K_GETHEAPSPACES(WORD sel)
     f = lh_countfree(s) + (0xFFFC - LH(b)->end);
     return MAKELONG(f, 0xFFFC);
 }
-WORD seg_limit(WORD sel) { return 0xFFFF; }
+WORD seg_limit(WORD sel)
+{
+    DWORD n;
+    if (!IS_H(sel))
+        return sel ? 0xFFFF : 0;
+    n = GlobalSize(sel);
+    return n > 0x10000L ? 0xFFFF : n ? (WORD)(n - 1) : 0;
+}
 DWORD WINAPI GetSelectorLimit(UINT sel) { return 0xFFFFL; }
 
 /* ---- atoms: entries { next, uses, length, name } in the segment's heap;
@@ -735,3 +742,14 @@ UINT at_name(WORD sel, ATOM a, LPSTR buf, int n)
     return i;
 }
 HLOCAL at_handle(WORD sel, ATOM a) { return at_ent(SEG(sel), a); }
+
+/* the size of a fixed block, 0 if p is none (USER checks window handles) */
+UINT lh_fixed_size(WORD sel, WORD p)
+{
+    unsigned char *b = SEG(sel);
+    WORD a = p - 4;
+    if (a <= LH(b)->first || a >= LH(b)->end || ATAG(b, a) != 1 ||
+        ASZ(b, a) < 8 || a + (DWORD)ASZ(b, a) > LH(b)->end)
+        return 0;
+    return ASZ(b, a) - 4;
+}

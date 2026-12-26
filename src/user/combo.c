@@ -179,7 +179,7 @@ static void item_free(LPSTR p)
     HGLOBAL g;
     if (!p)
         return;
-    g = (HGLOBAL)LOWORD(GlobalHandle(SELECTOROF(p)));
+    g = GlobalHandlePtr(p);
     GlobalUnlock(g);
     GlobalFree(g);
 }

@@ -174,42 +174,7 @@ static void free_wnd(HWND h)
    without cross-module calls into KERNEL. */
 static WORD local_fixed_size(WORD p)
 {
-    static BYTE last_off;       /* 0: detect, 8: KRNL286, 10: KRNL386, 0xFF: fallback */
-    WORD info, first, last, a, pv, nx;
-    if (!p || (p & 3))
-        return 0;
-    info = *(WORD __near *)6;
-    if (!last_off) {
-        if (info && !(info & 3) && info >= 0x10) {
-            WORD ia = info - 4;
-            WORD isz = *(WORD __near *)NP0((ia + 2)) - ia;
-            if (isz >= 0x2E && *(WORD __near *)NP0((info + 0x28)) == 0x484C)
-                last_off = 0x0A;        /* KRNL386: LI_LAST = 0x0A, LI_MAGIC = 0x28 */
-            else if (isz >= 0x28 && *(WORD __near *)NP0((info + 0x22)) == 0x484C)
-                last_off = 0x08;        /* KRNL286: LI_LAST = 0x08, LI_MAGIC = 0x22 */
-            else
-                last_off = 0xFF;
-        } else {
-            last_off = 0xFF;
-        }
-    }
-    if (last_off == 0xFF || !info)
-        return LocalSize((HLOCAL)p);
-    first = *(WORD __near *)NP0((info + 0x06));
-    last = *(WORD __near *)NP0((info + last_off));
-    a = p - 4;
-    if (a <= first || a >= last)
-        return 0;
-    pv = *(WORD __near *)NP0(a);
-    if ((pv & 3) != 1)                  /* LA_BUSY | !LA_MOVEABLE */
-        return 0;
-    pv &= ~3;
-    nx = *(WORD __near *)NP0((a + 2));
-    if (nx <= a || nx > last || pv >= a || pv < first)
-        return 0;
-    if (*(WORD __near *)NP0((pv + 2)) != a || (*(WORD __near *)NP0(nx) & ~3) != a)
-        return 0;
-    return nx - a - 4;
+    return !p || (p & 3) ? 0 : lh_fixed_size(w68_ds, p);
 }
 
 PWND valid_wnd(HWND h)
@@ -1356,7 +1321,7 @@ static void list_free(HWND __far *l)
     HGLOBAL g;
     if (!l)
         return;
-    g = (HGLOBAL)LOWORD(GlobalHandle(SELECTOROF(l)));
+    g = GlobalHandlePtr(l);
     GlobalUnlock(g);
     GlobalFree(g);
 }

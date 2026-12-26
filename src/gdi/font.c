@@ -949,7 +949,7 @@ static LPFONTINFO font_info(XP xf)
         base = q;
         fi = nf;
     }
-    fi->dfBitsPointer = MAKELP(SELECTOROF(base), OFFSETOF(base) + (WORD)fi->dfBitsOffset);
+    fi->dfBitsPointer = (void *)((BYTE *)base + fi->dfBitsOffset);
     f->fi = fi;
     return fi;
 }
@@ -959,8 +959,7 @@ extern WORD __cdecl gdi_ahincr;         /* entry.asm: KERNEL's __AHINCR */
 /* a byte of a block over 64K (selectors __AHINCR apart) */
 BYTE __far *font_huge(BYTE __far *base, DWORD off)
 {
-    off += OFFSETOF(base);
-    return (BYTE __far *)MAKELP(SELECTOROF(base) + (WORD)(off >> 16) * gdi_ahincr, (WORD)off);
+    return base + off;
 }
 
 /* The scaled copy of a font as 3.1's GDI hands it to the driver (GD12,
@@ -1026,7 +1025,7 @@ static LPFONTINFO font_scale(LPFONT s, LPFONTINFO bf)
         *(DWORD __far *)(q + 0x94 + i * 6 + 2) = off;
         off += (DWORD)((w + 7) >> 3) * sx * h;
     }
-    fi->dfBitsPointer = MAKELP(SELECTOROF(q), OFFSETOF(q) + (WORD)bits);
+    fi->dfBitsPointer = (void *)((BYTE *)q + bits);
     s->bits = 0;
     return fi;
 }
@@ -1059,7 +1058,7 @@ BOOL font_bits(LPFONT s)
         return FALSE;                   /* (defensive: a moveable block's lock) */
     fi = (LPFONTINFO)(q + 0x42);
     s->fi = fi;
-    fi->dfBitsPointer = MAKELP(SELECTOROF(q), OFFSETOF(q) + (WORD)fi->dfBitsOffset);
+    fi->dfBitsPointer = (void *)((BYTE *)q + fi->dfBitsOffset);
     if (!hn)
         return FALSE;                   /* no room (tried again next time) */
     s->bits = 1;

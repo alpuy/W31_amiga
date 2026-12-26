@@ -320,8 +320,7 @@ static WORD ahincr(void)
 /* name slot k (slot 0 before them: the caret's line) */
 static LPSTR sel_name(HPSELNAMES p, long k)
 {
-    DWORD off = (DWORD)OFFSETOF(p) + (DWORD)(k + 1) * sel_slot;
-    return (LPSTR)MAKELP(SELECTOROF(p) + (WORD)(off >> 16) * ahincr(), (WORD)off);
+    return (LPSTR)p + (DWORD)(k + 1) * sel_slot;
 }
 
 HGLOBAL dir_sel_save(LPDIRWIN d)

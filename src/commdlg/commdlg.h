@@ -93,6 +93,18 @@ UINT    call_hook(cd_hook h, HWND dlg, UINT msg, WPARAM wp, LPARAM lp);
 void    send_help(HWND dlg, HWND owner, LPARAM lp);
 
 /* DOS (int 21h) */
+#define dos_getdrive cd_getdrive
+#define dos_setdrive cd_setdrive
+#define dos_chdir cd_chdir
+#define dos_getcwd cd_getcwd
+#define dos_findfirst cd_findfirst
+#define dos_findnext cd_findnext
+#define dos_getattr cd_getattr
+#define dos_err cd_err
+#define dos_creat_new cd_creat_new
+#define dos_delete cd_delete
+#define dos_open_test cd_open_test
+HGLOBAL GlobalHandlePtr(const void *p);
 int     dos_getdrive(void);             /* 0 = A: */
 void    dos_setdrive(int d);
 BOOL    dos_chdir(LPCSTR path);

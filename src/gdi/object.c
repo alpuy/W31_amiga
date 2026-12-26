@@ -19,9 +19,7 @@ WORD gdi_extended;
 
 /* the limit of segment sel (LSL), 0 if it is not valid */
 WORD seg_limit(WORD sel);
-#pragma aux seg_limit = "xor ax, ax" "lsl ax, dx" parm [dx] value [ax];
-WORD get_ds(void);
-#pragma aux get_ds = "mov ax, ds" value [ax];
+#define get_ds() w68_ds
 
 /* ---- ExtendedGdiHeap: the object table ----
    A stub is a fixed 4-byte block in DGROUP (its address is the handle):

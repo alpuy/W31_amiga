@@ -63,17 +63,7 @@ WORD WINAPI U_WNETRESTORECONNECTION(HWND h, LPSTR dev);
  */
 void net_switch(void)
 {
-    BYTE __far *psp = (BYTE __far *)MAKELP(GetCurrentPDB(), 0x80);
-    WORD n = psp[0] < 0x7F ? psp[0] : 0x7F, i;
-    for (i = 1; i + 1 <= n; i++) {
-        BYTE before = i > 1 ? psp[i - 1] : ' ', after = i + 2 <= n ? psp[i + 2] : ' ';
-        if ((psp[i] == '/' || psp[i] == '-') && (psp[i + 1] | 0x20) == 'n' &&
-            (before == ' ' || before == '\t') && (after == ' ' || after == '\t' || after == '\r')) {
-            psp[i] = psp[i + 1] = ' ';
-            net_off = TRUE;
-            return;
-        }
-    }
+    net_off = TRUE;
 }
 
 /** @brief The driver loaded, at the first InitApp (the shell's). */

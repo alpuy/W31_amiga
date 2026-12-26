@@ -14,6 +14,11 @@
 #define VGA_H
 
 #include "ddk.h"
+#include "sysif.h"
+extern SYSSCREEN scr;                    /* the Amiga's screen: a bitmap of 4 interleaved planes */
+void *memmove(void *, const void *, unsigned long);
+void *memset(void *, int, unsigned long);
+void *mk_fp(WORD sel, WORD off);
 
 /* ---- w16's own physical objects (opaque to GDI) ---- */
 
@@ -43,9 +48,9 @@ typedef long PIXV;
 typedef int PIXV;
 #define PC_INDEX(pc) ((BYTE)(pc) & 15)
 #define PC_MONO(pc) (((WORD)(pc) >> 8) & 1)
-#define SCR_W 640
-#define SCR_H 480
-#define SCR_WB 80
+#define SCR_W ((int)scr.width)
+#define SCR_H ((int)scr.height)
+#define SCR_WB ((WORD)scr.rowbytes)
 #define SCR_WB_MAX 80
 #define PKC(s) 0
 #endif
@@ -97,7 +102,8 @@ typedef struct {
     BYTE screen;                        /* the VGA's memory */
     short width, height;
     WORD wbytes;                        /* bytes in one plane's scan line */
-    WORD sel, off;                      /* the bits */
+    WORD sel, off;                      /* the bits' address, to compare */
+    BYTE *bits;                         /* the bits */
     WORD scanseg;                       /* lines per 64K segment (0: one segment) */
     WORD segincr;                       /* selector increment between 64K segments */
     WORD fill;                          /* bytes left at a segment's end */
@@ -108,9 +114,7 @@ typedef struct {
 } SURF;
 
 /* globals (vga.c, entry.asm) */
-extern WORD vga_sel;                    /* __A000H */
-extern WORD ahincr;                     /* __AHINCR */
-extern WORD winflags;                   /* __WINFLAGS */
+#define ahincr 1
 extern WORD hInst;
 extern GDIINFO gdiinfo;
 extern BYTE enabled;
@@ -121,16 +125,15 @@ extern BYTE repaint_off;
    write modes 0 with a bit mask, 1 and 3). Inline code, not a C read: the
    compiler drops a C read whose value is unused, volatile or not, and the
    write then takes whatever the latches held from an earlier read. */
-void vga_latch(const volatile BYTE __far *p);
-#pragma aux vga_latch = "mov al, es:[bx]" __parm [__es __bx] __modify [__al]
 
 /* entry.asm */
 void __cdecl __far int10(WORD ax, WORD bx, WORD cx, WORD dx);
-void __cdecl __far memcpyf(void __far *d, const void __far *s, WORD n);
-void __cdecl __far memsetf(void __far *d, BYTE v, WORD n);
-void __cdecl __far outw(WORD port, WORD v);
-void __cdecl __far outb(WORD port, BYTE v);
-BYTE __cdecl __far inb(WORD port);
+#define memcpyf(d, s, n) memmove((d), (s), (unsigned long)(WORD)(n))
+#define memsetf(d, v, n) memset((d), (v), (unsigned long)(WORD)(n))
+#define outw(p, v) ((void)0)
+#define outb(p, v) ((void)0)
+#define vga_latch(p) ((void)0)
+#define vga_sel 0
 
 /* surf.c */
 int surf_get(SURF *s, LPVOID dev);

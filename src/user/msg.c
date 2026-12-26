@@ -47,8 +47,8 @@ HQUEUE create_queue(HTASK task, WORD size)
     q->task = task;
     q->size = size;
     q->next = hqFirst;
-    hqFirst = FP_SEG(q);
-    return FP_SEG(q);
+    hqFirst = g;
+    return g;
 }
 
 void destroy_queue(HQUEUE hq)
@@ -244,10 +244,8 @@ HQUEUE hqAppExit;
 
 static BOOL user_proc(FARPROC f)
 {
-    static HMODULE um;
-    if (!um)
-        um = K_GETEXEPTR(hInstUser);
-    return f && K_GETEXEPTR((HANDLE)(WORD)((DWORD)f >> 16)) == um;
+    extern char __image_start[], __image_end[];
+    return (char *)f >= __image_start && (char *)f < __image_end;
 }
 
 /* the procedure to call for window w: its own, or for an ending task's

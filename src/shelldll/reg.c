@@ -36,7 +36,7 @@ typedef struct { WORD a, b, c, d; } ENT;
    bucket:     a first text entry of the chain (the chain is circular) */
 
 static HGLOBAL h_ent, h_text;
-static WORD ent_sel, ahincr;
+static ENT *ents;
 static WORD n_ent;                      /* entries */
 static WORD n_buckets = NBUCKETS;
 static WORD free_head;
@@ -77,7 +77,7 @@ static char path[160];
 
 static ENT __far *E(WORD i)
 {
-    return (ENT __far *)MAKELP(ent_sel + (i >> 13) * ahincr, (i & 0x1FFF) << 3);
+    return ents + i;
 }
 
 /* ---- the file ---- */
@@ -85,15 +85,12 @@ static ENT __far *E(WORD i)
 static int read_all(HFILE f, void __far *p, DWORD n)
 {
     BYTE __far *b = (BYTE __far *)p;
-    WORD sel = SELECTOROF(b), off = OFFSETOF(b);
     while (n) {
         WORD k = n > 0x8000L ? 0x8000 : (WORD)n;
-        if (_lread(f, (LPSTR)MAKELP(sel, off), k) != k)
+        if (_lread(f, (LPSTR)b, k) != k)
             return 0;
         n -= k;
-        off += k;
-        if (!off)
-            sel += ahincr;
+        b += k;
     }
     return 1;
 }
@@ -101,22 +98,16 @@ static int read_all(HFILE f, void __far *p, DWORD n)
 static int write_all(HFILE f, const void __far *p, DWORD n)
 {
     const BYTE __far *b = (const BYTE __far *)p;
-    WORD sel = SELECTOROF(b), off = OFFSETOF(b);
     while (n) {
         WORD k = n > 0x8000L ? 0x8000 : (WORD)n;
-        if (_lwrite(f, (LPCSTR)MAKELP(sel, off), k) != k)
+        if (_lwrite(f, (LPCSTR)b, k) != k)
             return 0;
         n -= k;
-        off += k;
-        if (!off)
-            sel += ahincr;
+        b += k;
     }
     return 1;
 }
 
-static WORD dos_rename(const char __far *from, const char __far *to);
-#pragma aux dos_rename = "push ds" "mov ds, dx" "mov dx, ax" "mov ah, 56h" "int 21h" \
-    "sbb ax, ax" "pop ds" parm [dx ax] [es di] value [ax];
 
 /* REG.DAT is written as a new file that then takes its place, so that a
    write that fails leaves the old one as it was (SH15 w: a handle opened
@@ -207,7 +198,7 @@ static int set_entries(WORD n)
             return 0;
     }
     h_ent = h;
-    ent_sel = SELECTOROF(GlobalLock(h));
+    ents = GlobalLock(h);
     return 1;
 }
 
@@ -930,7 +921,6 @@ void reg_init(void)
     HFILE f;
     OFSTRUCT of;
     WORD n;
-    ahincr = get_ahincr();
     n = GetWindowsDirectory(path, sizeof path - 12);
     if (n && path[n - 1] != '\\')
         path[n++] = '\\';

@@ -30,6 +30,7 @@
  * - When Windows ends it writes CLOCK.INI as on exit (WM_ENDSESSION).
  */
 #include "clock.h"
+#include "dosapi.h"
 
 HINSTANCE g_hinst;
 HWND g_wnd;
@@ -51,10 +52,8 @@ static BOOL started;                    /* the window is up: save on exit */
 
 /* ---- the time from DOS ---- */
 
-static DWORD dos_time(void);
-#pragma aux dos_time = "mov ah, 2Ch" "int 21h" value [cx dx] modify [ax];
-static DWORD dos_date(void);
-#pragma aux dos_date = "mov ah, 2Ah" "int 21h" value [cx dx] modify [ax];
+static DWORD dos_time(void) { return ((DWORD)dos_hm() << 16) | dos_sec(); }
+static DWORD dos_date(void) { return ((DWORD)dos_year() << 16) | dos_md(); }
 
 /* The date, then the time: midnight can have come between the two only
    if the time is 00:00, and only then is the date read again (until it

@@ -13,6 +13,7 @@
 #define PROGMAN_H
 
 #include <windows.h>
+HGLOBAL GlobalHandlePtr(const void *p);
 #include <shellapi.h>
 #include "compat2.h"
 

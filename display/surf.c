@@ -36,12 +36,13 @@ int surf_get(SURF *s, LPVOID dev)
         if (!enabled)
             return 0;
         s->planes = 4;
-        s->screen = 1;
+        s->screen = 0;                  /* drawn as a memory bitmap */
         s->width = SCR_W;
         s->height = SCR_H;
         s->wbytes = SCR_WB;
-        s->sel = vga_sel;
-        s->off = 0;
+        s->bits = scr.planes;
+        s->sel = (WORD)((DWORD)s->bits >> 16);
+        s->off = OFFSETOF(s->bits);
         s->scanseg = 0;
         s->segincr = 0;
         s->fill = 0;
@@ -52,13 +53,14 @@ int surf_get(SURF *s, LPVOID dev)
     s->width = b->bmWidth;
     s->height = b->bmHeight;
     s->wbytes = b->bmWidthBytes;
-    s->sel = SELECTOROF(b->bmBits);
+    s->bits = (BYTE *)b->bmBits;
+    s->sel = (WORD)((DWORD)b->bmBits >> 16);
     s->off = OFFSETOF(b->bmBits);
     s->scanseg = b->bmScanSegment;
     s->segincr = b->bmSegmentIndex ? (WORD)b->bmSegmentIndex : ahincr;
     s->fill = b->bmFillBytes;
     /* one segment: the lines simply follow each other */
-    if ((DWORD)s->wbytes * s->planes * s->height + s->off <= 0x10000L)
+    if (!b->bmSegmentIndex)
         s->scanseg = 0;
     return 1;
 }
@@ -67,58 +69,17 @@ int surf_get(SURF *s, LPVOID dev)
    with scr_plane before they are used) */
 BYTE __far *surf_line(SURF *s, int y, int plane)
 {
-    WORD line = s->wbytes * s->planes;
-    if (s->screen)
-        return (BYTE __far *)MK_FP(s->sel, (WORD)y * SCR_WB);
+    DWORD line = (DWORD)s->wbytes * s->planes;
     if (!s->scanseg)
-        return (BYTE __far *)MK_FP(s->sel, s->off + (WORD)y * line + plane * s->wbytes);
-    {
-        WORD seg = (WORD)(y / s->scanseg);
-        WORD row = (WORD)(y % s->scanseg);
-        return (BYTE __far *)MK_FP(s->sel + seg * s->segincr,
-                                   (seg ? 0 : s->off) + row * line + plane * s->wbytes);
-    }
+        return s->bits + y * line + (WORD)plane * s->wbytes;
+    return s->bits + ((DWORD)(y / s->scanseg) << 16) + (y % s->scanseg) * line + (WORD)plane * s->wbytes;
 }
 
 /* the screen's plane for the next reads and writes */
-void scr_plane(int plane)
-{
-#ifdef SVGA
-    if (pk_mode)
-        return;                         /* (no planes: nothing to select) */
-#endif
-    outw(0x3C4, (WORD)(0x0100 << plane) | 0x02);  /* map mask */
-    outw(0x3CE, (WORD)(plane << 8) | 0x04);       /* read map select */
-}
-
-/* the graphics controller and sequencer as the drawing code expects */
-void scr_reset(void)
-{
-#ifdef SVGA
-    if (pk_mode)
-        return;                         /* a packed mode's registers are the BIOS's */
-#endif
-    outw(0x3CE, 0x0000);                /* set/reset 0 */
-    outw(0x3CE, 0x0001);                /* enable set/reset: none */
-    outw(0x3CE, 0x0003);                /* rotate 0, function replace */
-    outw(0x3CE, 0x0005);                /* write mode 0, read mode 0 */
-    outw(0x3CE, 0xFF08);                /* bit mask: all */
-    outw(0x3C4, 0x0F02);                /* map mask: all */
-}
-
-/* a drawing operation on the screen starts and ends: the cursor is kept
-   off the rectangle [x0, x1) x [y0, y1) while it runs */
-void scr_begin(int x0, int y0, int x1, int y1)
-{
-    busy = 1;
-    cursor_exclude(x0, y0, x1, y1);
-    scr_reset();
-}
-
-void scr_end(void)
-{
-    cursor_unexclude();
-}
+void scr_plane(int plane) {}
+void scr_reset(void) {}
+void scr_begin(int x0, int y0, int x1, int y1) {}
+void scr_end(void) {}
 
 /* r cut to the clip rectangle (if any) and the surface; FALSE when
    nothing is left */

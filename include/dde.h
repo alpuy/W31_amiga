@@ -27,7 +27,7 @@
 extern "C" {
 #endif
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 /* DDE messages */
 #define WM_DDE_FIRST        0x03E0
@@ -102,7 +102,7 @@ typedef struct tagDDEUP {
 
 #endif /* RC_INVOKED */
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #ifdef __cplusplus
 } /* extern "C" */

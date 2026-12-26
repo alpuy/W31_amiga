@@ -54,62 +54,42 @@ static BYTE background;                 /* 386 Enhanced mode: a DOS VM has the s
 static BYTE repaint_due;                /* RepaintScreen postponed (UserRepaintDisable) */
 static BYTE first_enable = 1;
 static void trail_boot(void);          /* mouse trails: below */
-static BYTE bios_rows;                  /* 0040:0084 when Windows started */
+int disp_init(void);
+void k_screen_size(long w, long h);
+COLORREF index_rgb(int i);
 #ifdef SVGA
 #define STATIC_PAL
 #else
 #define STATIC_PAL static
 #endif
 
-static BYTE __far *bios_data(WORD off)
-{
-    extern WORD __cdecl bios_sel;
-    return (BYTE __far *)MK_FP(bios_sel, off);
-}
-
+SYSSCREEN scr;
+static int have_scr;
 int __cdecl __far vga_init(void)
 {
     return 1;
 }
 
-/* The screen's colours. After the BIOS's mode 12h (whose DAC holds the
-   64 EGA colours), Windows 3.1's VGA.DRV leaves the attribute
-   controller's palette registers 0-15 pointing at these DAC registers
-   and DAC registers 7 and 15 changed (VG1: read back from the hardware
-   after Enable; a screenshot shows the same colours). These are the
-   hardware values that make the screen look as 3.1's does. */
-static const BYTE attr_pal[16] = {
-    0x00, 0x0C, 0x0A, 0x0E, 0x01, 0x15, 0x23, 0x07,
-    0x0F, 0x24, 0x12, 0x36, 0x09, 0x2D, 0x1B, 0x3F
-};
-static const BYTE dac7[3] = { 0x21, 0x22, 0x23 }, dac15[3] = { 0x30, 0x31, 0x32 };
-
-STATIC_PAL void set_palette(void)
+/* the machine's screen, its colours the 16 of index_rgb (a plane's bit:
+   0 blue, 1 green, 2 red, 3 intensity) */
+int disp_init(void)
 {
+    BYTE pal[48];
     int i;
-    inb(0x3DA);
+    if (have_scr)
+        return 1;
+    if (!sys->screen(&scr))
+        return 0;
     for (i = 0; i < 16; i++) {
-        outb(0x3C0, (BYTE)i);
-        outb(0x3C0, attr_pal[i]);
+        COLORREF c = index_rgb(i);
+        pal[i * 3] = GetRValue(c), pal[i * 3 + 1] = GetGValue(c), pal[i * 3 + 2] = GetBValue(c);
     }
-    outb(0x3C0, 0x20);                  /* palette address source on */
-    outb(0x3C8, 7);
-    for (i = 0; i < 3; i++)
-        outb(0x3C9, dac7[i]);
-    outb(0x3C8, 15);
-    for (i = 0; i < 3; i++)
-        outb(0x3C9, dac15[i]);
-}
-
-static void hw_enable(void)
-{
-#ifdef SVGA
-    svga_hw_enable();                   /* the mode SYSTEM.INI chose */
-#else
-    int10(0x0012, 0, 0, 0);             /* 640 x 480, 16 colours */
-    set_palette();
-#endif
-    scr_reset();
+    sys->palette(pal, 16L);
+    gdiinfo.dpHorzRes = (short)scr.width;
+    gdiinfo.dpVertRes = (short)scr.height;
+    k_screen_size(scr.width, scr.height);
+    have_scr = 1;
+    return 1;
 }
 
 /* DWORD Enable(lpDevice, wStyle, lpDestDevType, lpOutputFile, lpData):
@@ -123,12 +103,15 @@ WORD EXPORT Enable(LPVOID lpDevice, WORD style, LPCSTR type, LPCSTR file, LPVOID
     (void)file;
     (void)data;
     if (style & 1) {
+        disp_init();
 #ifdef SVGA
         svga_gdiinfo();
 #endif
         memcpyf(lpDevice, &gdiinfo, sizeof gdiinfo);
         return sizeof gdiinfo;
     }
+    if (!disp_init())
+        return 0;
     {
         LPPDEV d = (LPPDEV)lpDevice;
         d->pdType = PDEV_TYPE;
@@ -137,31 +120,16 @@ WORD EXPORT Enable(LPVOID lpDevice, WORD style, LPCSTR type, LPCSTR file, LPVOID
         d->magic = PDEV_MAGIC;
     }
     if (first_enable) {
-        /* the BIOS's row count before Windows: restored by Disable
-           (WIN.COM leaves it as it was before its logo: ARCHITECTURE.md
-           9.5) */
-        bios_rows = *bios_data(0x84);
         first_enable = 0;
         trail_boot();
     }
-    hw_enable();
+    enabled = 1;
 #ifdef SVGA
     pk_band_alloc();                    /* (not at a switch back: no allocation there) */
 #endif
     background = 0;
     cursor_init();
-    if (winflags & WF_ENHANCED)
-        hook2f();
     return 1;
-}
-
-/* the text mode Windows started from: mode 3, with 50 (43) lines when the
-   BIOS said so before Windows */
-static void hw_disable(void)
-{
-    int10(0x0003, 0, 0, 0);
-    if (bios_rows > 24 + 1)
-        int10(0x1112, 0, 0, 0);         /* the 8 x 8 font */
 }
 
 /* void Disable(lpDevice): Windows ends, or (Standard mode) a DOS program
@@ -169,12 +137,10 @@ static void hw_disable(void)
 WORD EXPORT Disable(LPVOID lpDevice)
 {
     (void)lpDevice;
-    unhook2f();
     enabled = 0;
     cursor_off();
     save_discard();
     background = 0;
-    hw_disable();
     return 1;
 }
 
@@ -423,58 +389,4 @@ WORD EXPORT CreateBitmap(void)
    on the screen (surf_get gives no screen surface, the cursor is off):
    the DOS VM's screen is on the VGA, and Windows' is drawn again from
    nothing (the driver called 4000h: entry.asm). ---- */
-static void repaint(void)
-{
-    static FARPROC rs;
-    repaint_due = 0;
-    if (!rs) {
-        WORD h = GetModuleHandle("USER");
-        if (h)
-            rs = GetProcAddress(h, (LPCSTR)MK_FP(0, 275));
-    }
-    if (rs)
-        rs();
-}
-
-/* the INT 2Fh hook (entry.asm), AX the function; DS ours, any stack */
-void __cdecl __far scr_switch(WORD ax)
-{
-    if (ax == 0x4001) {
-        if (!enabled)
-            return;
-        enabled = 0;
-        background = 1;
-        cursor_off();
-        save_discard();
-    } else if (ax == 0x4002) {
-        /* also without a 4001h before it (the DDK: after errors) */
-        if (!enabled && !background)
-            return;
-        background = 0;
-#ifdef SVGA
-        /* the VDD gave back the VGA's registers only: the mode set again */
-        svga_hw_enable();
-#endif
-        scr_reset();
-        cursor_init();
-        if (repaint_off)
-            repaint_due = 1;
-        else
-            repaint();
-    } else if (ax == 0x4006 && enabled) {
-        /* the VDD used the registers (4005h, nothing kept: every
-           drawing operation sets what it needs): as the drawing code
-           expects them */
-        scr_reset();
-    }
-}
-
-/* UserRepaintDisable(BOOL): USER's (GetProcAddress ordinal 500; VGREC:
-   one word popped, called with 1 then 0 around ...). Recorded only. */
-WORD EXPORT UserRepaintDisable(WORD disable)
-{
-    repaint_off = (BYTE)disable;
-    if (!disable && repaint_due)
-        repaint();
-    return 0;
-}
+WORD EXPORT UserRepaintDisable(WORD disable) { return 0; }

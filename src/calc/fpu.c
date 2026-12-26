@@ -1,571 +1,260 @@
 /*
- * fpu.c - w16 Calculator: floating-point helpers (x87).
- *
- * The arithmetic itself is C (double, which the compiler evaluates on the
- * x87 in extended precision and stores as double). The few steps whose
- * last bits show on the display are done here in extended precision with
- * the x87's own operations (Intel 287/387 programmer's reference): FYL2X
- * for logarithms, F2XM1 and FSCALE for powers, FPTAN after an FPREM
- * reduction for the trigonometric functions, FPATAN, FSQRT, FRNDINT.
- * Built with emulator fixups (-fpi), so the code runs on a coprocessor or
- * WIN87EM's emulator; fp_init initialises WIN87EM (__fpMath function 0,
- * ARCHITECTURE.md 9.2 floating-point findings) and masks every exception:
- * the calculator checks results itself.
- *
- * tools/calchost/fpu_host.c is the same set of helpers for the host (GCC,
- * x87 long double), used to test the engine against the original's logs.
+ * fpu.c - w16 Calculator: floating-point helpers, in double precision with
+ * no coprocessor (the A1200's 68EC020 has none; w16's own use the x87).
  */
 #include "calc.h"
 
-/* the inline assembly assigns the results */
-#pragma disable_message(200)
+typedef union { double d; unsigned long w[2]; } DBL;       /* w[0]: sign, exponent */
+#define LN2HI 6.93147180369123816490e-01
+#define LN2LO 1.90821492927058770002e-10
+#define PI    3.14159265358979323846
 
-extern void far pascal FPMATH(void);    /* WIN87EM.1, register interface */
+void fp_init(void) {}
 
-static const short ten = 10;
-static const double p2lim = 2048.0;
-static const double quarter_ulp = 1.3552527156068805425e-20;     /* 2^-66 */
-static short cw_save, cw_tmp;
+/* the EXT keeps a double */
+static void put(EXT *e, double v) { DBL d; int i; d.d = v; for (i = 0; i < 8; i++) e->b[i] = ((unsigned char *)&d)[i]; }
+static double get(const EXT *e) { DBL d; int i; for (i = 0; i < 8; i++) ((unsigned char *)&d)[i] = e->b[i]; return d.d; }
 
-void fp_init(void)
-{
-    _asm {
-        push si
-        push di
-        xor bx, bx
-        call FPMATH                     /* function 0: initialise */
-        pop di
-        pop si
-    }
-    cw_tmp = 0x133F;                    /* extended precision, nearest, all masked */
-    _asm {
-        fldcw cw_tmp
-    }
-}
-
-/* s = 0.1 in extended precision */
-void fp_frac_start(EXT *sc)
-{
-    EXT far *p = sc;
-    _asm {
-        les bx, p
-        fld1
-        fidiv ten
-        fstp tbyte ptr es:[bx]
-        fwait
-    }
-}
-
-/* x + d*s rounded to double; s /= 10 */
+/* d digits after the point: the scale kept as 10, 100, ... (exact) */
+void fp_frac_start(EXT *sc) { put(sc, 10.0); }
 double fp_frac_digit(double x, int d, EXT *sc)
 {
-    EXT far *p = sc;
-    double r;
-    short dd = (short)d;
-    _asm {
-        les bx, p
-        fld tbyte ptr es:[bx]
-        fild dd
-        fmul st, st(1)
-        fadd x
-        fstp r
-        fidiv ten
-        fstp tbyte ptr es:[bx]
-        fwait
-    }
-    return r;
-}
-
-/* chop toward zero (rounding control 11) */
-#define CHOP_ON  _asm { fstcw cw_save } cw_tmp = cw_save | 0x0C00; _asm { fldcw cw_tmp }
-#define CHOP_OFF _asm { fldcw cw_save }
-
-/* (int)log10(a), a > 0: the logarithm rounded to double, then chopped
-   (observed: 1e-13 is shown in scientific notation) */
-int fp_ilog10(double a)
-{
-    short r;
-    double l;
-    _asm {
-        fldlg2
-        fld a
-        fyl2x
-        fstp l
-        fwait
-    }
-    CHOP_ON
-    _asm {
-        fld l
-        fistp r
-        fwait
-    }
-    CHOP_OFF
+    double s = get(sc), r = x + (double)d / s;
+    put(sc, s * 10.0);
     return r;
 }
 
 double fp_trunc(double x)
 {
-    double r;
-    CHOP_ON
-    _asm {
-        fld x
-        frndint
-        fstp r
-        fwait
-    }
-    CHOP_OFF
+    DBL d;
+    int e;
+    d.d = x;
+    e = (int)((d.w[0] >> 20) & 0x7FF) - 1023;
+    if (e < 0) return 0;
+    if (e >= 52) return x;
+    if (e <= 20) {
+        d.w[0] &= ~(0x000FFFFFUL >> e);
+        d.w[1] = 0;
+    } else
+        d.w[1] &= ~(0xFFFFFFFFUL >> (e - 20));
+    return d.d;
+}
+double fp_floor(double x) { double t = fp_trunc(x); return t > x ? t - 1 : t; }
+
+/* 10^n, n 0..400: from the exact powers, few roundings */
+static double pow10d(int n)
+{
+    static const double p1[] = { 1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12,
+                                 1e13, 1e14, 1e15, 1e16, 1e17, 1e18, 1e19, 1e20, 1e21, 1e22 };
+    static const double p2[] = { 1e16, 1e32, 1e64, 1e128, 1e256 };
+    double r = p1[n & 15];
+    int i;
+    for (i = 0, n >>= 4; n; n >>= 1, i++)
+        if (n & 1) r *= p2[i];
     return r;
 }
-
-double fp_floor(double x)
+/* a * 10^n with n of either sign and beyond the range of 10^|n| alone */
+static double scale10(double a, int n)
 {
-    double r;
-    _asm { fstcw cw_save }
-    cw_tmp = (cw_save & ~0x0C00) | 0x0400;
-    _asm {
-        fldcw cw_tmp
-        fld x
-        frndint
-        fstp r
-        fwait
-        fldcw cw_save
-    }
-    return r;
+    if (n > 300) { a *= 1e300; n -= 300; }
+    if (n < -300) { a /= 1e300; n += 300; }
+    return n < 0 ? a / pow10d(-n) : a * pow10d(n);
 }
 
-/* 10^n in extended precision, as n multiplications by 10 from 1 give it
-   (the display's and typed exponents' last bits depend on that). Every
-   32nd power is kept once computed, so that no more than 31
-   multiplications are left to do: under WIN87EM's emulator each one is
-   an interrupt, and 1e-300 took about 940 of them to show. */
-#define P10STEP 32
-static EXT p10[16];                     /* 10^0, 10^32, ... 10^480 */
-static int p10n;                        /* how many of them are known */
-
-static void pow10x(int n, EXT *out)
+int fp_ilog10(double a)
 {
-    EXT far *src;
-    EXT far *dst = out;
-    short k = (short)(n / P10STEP), rest = (short)(n % P10STEP);
-    if (k >= (int)(sizeof p10 / sizeof p10[0]))     /* not reached: |n| < 400 */
-        k = (short)(sizeof p10 / sizeof p10[0]) - 1, rest = (short)(n - k * P10STEP);
-    if (p10n == 0) {
-        src = &p10[0];
-        _asm {
-            les bx, src
-            fld1
-            fstp tbyte ptr es:[bx]
-            fwait
-        }
-        p10n = 1;
-    }
-    while (p10n <= k) {
-        EXT far *from = &p10[p10n - 1];
-        EXT far *to = &p10[p10n];
-        _asm {
-            les bx, from
-            fld tbyte ptr es:[bx]
-            mov cx, P10STEP
-        p10loop:
-            fimul ten
-            loop p10loop
-            les bx, to
-            fstp tbyte ptr es:[bx]
-            fwait
-        }
-        p10n++;
-    }
-    src = &p10[k];
-    _asm {
-        les bx, src
-        fld tbyte ptr es:[bx]
-        mov cx, rest
-        jcxz p10done
-    p10more:
-        fimul ten
-        loop p10more
-    p10done:
-        les bx, dst
-        fstp tbyte ptr es:[bx]
-        fwait
-    }
+    int e = (int)fp_trunc(fp_log10(a));         /* chopped, as the x87's */
+    int k;
+    /* the powers themselves exactly */
+    for (k = e - 1; k <= e + 1; k++)
+        if (scale10(1.0, k) == a) return k;
+    return e;
 }
 
-/* the decimal digits of round(a * 10^n) (a >= 0, nearest even, extended
-   precision); returns the number of digits (at least 1) */
 int fp_digits(double a, int n, char *out)
 {
-    unsigned short q[4];
-    unsigned short far *pq = q;
-    EXT pw;
-    EXT far *ppw = &pw;
-    char t[24];
+    double v = scale10(a, n), q;
+    char t[32];
     int k = 0, i;
-    pow10x(n < 0 ? -n : n, &pw);
-    _asm {
-        les bx, ppw
-        fld tbyte ptr es:[bx]
-        fld a
-        cmp n, 0
-        je nomul
-        js divide
-        fmul st, st(1)
-        jmp nomul
-    divide:
-        fdiv st, st(1)
-    nomul:
-        frndint
-        les bx, pq
-        fistp qword ptr es:[bx]
-        fstp st(0)
-        fwait
-    }
-    /* 64-bit integer to decimal: four digits at a time, dividing the
-       words by 10000 (the remainder stays below 10000, so each DIV's
-       quotient fits a word) */
-    for (;;) {
-        unsigned short rem = 0, w, d10k = 10000;
-        int z = 1;
-        for (i = 3; i >= 0; i--) {
-            w = q[i];
-            _asm {
-                mov dx, rem
-                mov ax, w
-                div d10k
-                mov w, ax
-                mov rem, dx
-            }
-            q[i] = w;
-            if (w)
-                z = 0;
+    q = fp_trunc(v);
+    if (v - q > 0.5 || (v - q == 0.5 && q - 2 * fp_trunc(q / 2) != 0)) q += 1;
+    do {
+        /* four digits at a time */
+        double h = fp_trunc(q / 10000.0);
+        long r = (long)(q - h * 10000.0);
+        if (r < 0) r += 10000, h -= 1;
+        for (i = 0; i < 4 && (h != 0 || r || i == 0); i++) {
+            t[k++] = (char)('0' + r % 10);
+            r /= 10;
         }
-        for (i = 0; i < 4 && (!z || rem || i == 0); i++) {
-            t[k++] = (char)('0' + rem % 10);
-            rem /= 10;
-        }
-        if (z)
-            break;
-    }
-    for (i = 0; i < k; i++)
-        out[i] = t[k - 1 - i];
+        q = h;
+    } while (q != 0 && k < 28);
+    for (i = 0; i < k; i++) out[i] = t[k - 1 - i];
     out[k] = 0;
     return k;
 }
 
 double fp_sqrt(double x)
 {
-    double r;
-    _asm {
-        fld x
-        fsqrt
-        fstp r
-        fwait
+    DBL d;
+    double r, e;
+    int i;
+    if (!(x > 0) || fp_isinf(x)) return x;
+    d.d = x;
+    d.w[0] = (d.w[0] >> 1) + 0x1FF80000UL;
+    r = d.d;
+    for (i = 0; i < 6; i++) {
+        e = 0.5 * (r + x / r);
+        if (e == r) break;
+        r = e;
     }
-    return r;
+    /* whole squares give whole roots */
+    e = fp_floor(r + 0.5);
+    return e * e == x ? e : r;
 }
 
 double fp_ln(double x)
 {
-    double r;
-    _asm {
-        fldln2
-        fld x
-        fyl2x
-        fstp r
-        fwait
-    }
-    return r;
+    DBL d;
+    long k;
+    double f, s, z, w, r;
+    d.d = x;
+    k = (long)(d.w[0] >> 20) - 1023;
+    if (k == -1023) { d.d = x * 18014398509481984.0; k = (long)(d.w[0] >> 20) - 1023 - 54; }
+    d.w[0] = (d.w[0] & 0xFFFFF) | 0x3FF00000UL;
+    if (d.d > 1.41421356237309504880) { d.d *= 0.5; k++; }
+    f = d.d - 1.0;
+    s = f / (2.0 + f);
+    z = s * s, w = z * z;
+    r = z * (6.666666666666735130e-01 + w * (2.857142874366239149e-01 + w * (1.818357216161805012e-01 + w * 1.479819860511658591e-01)))
+        + w * (3.999999999940941908e-01 + w * (2.222219843214978396e-01 + w * 1.531383769920937332e-01));
+    w = 0.5 * f * f;
+    return k * LN2HI - ((w - (s * (w + r) + k * LN2LO)) - f);
 }
-
 double fp_log10(double x)
 {
-    double r;
-    _asm {
-        fldlg2
-        fld x
-        fyl2x
-        fstp r
-        fwait
-    }
+    double r = fp_ln(x) * 4.34294481903251816668e-01, n = fp_floor(r + 0.5), d = r - n;
+    if (d < 0) d = -d;
+    if (d < 1e-13 && n > -300 && n < 300 && scale10(1.0, (int)n) == x) return n;
     return r;
 }
-
-/* 2^ST(0) in place (extended): split into integer and fraction (nearest),
-   F2XM1 on |f| <= 0.5 (a negative fraction through 1/2^-f), FSCALE.
-   Beyond +-2048 the result overflows or underflows a double anyway, and
-   it is taken as +-2048 first: WIN87EM's emulator scales by only the top
-   16 bits of a scale of 2^16 or more (observed: 2^100000 came out as 2
-   without a coprocessor, ARCHITECTURE.md 9.2 FSCALE) */
-#define POW2_ST                                                          \
-    _asm { fld st(0) }                                                   \
-    _asm { fabs }                                                        \
-    _asm { fcomp p2lim }                                                 \
-    _asm { fstsw sw }                                                    \
-    _asm { fwait }                                                       \
-    if (!(sw & 0x4500)) {               /* |x| > 2048 */                 \
-        _asm { ftst }                                                    \
-        _asm { fstsw sw }                                                \
-        _asm { fstp st(0) }                                              \
-        _asm { fld p2lim }                                               \
-        _asm { fwait }                                                   \
-        if (sw & 0x0100) {                                               \
-            _asm { fchs }                                                \
-        }                                                                \
-    }                                                                    \
-    _asm { fld st(0) }                                                   \
-    _asm { frndint }                    /* i z */                        \
-    _asm { fsub st(1), st }             /* i f */                        \
-    _asm { fxch st(1) }                 /* f i */                        \
-    _asm { ftst }                                                        \
-    _asm { fstsw sw }                                                    \
-    _asm { fwait }                                                       \
-    if (sw & 0x0100) {                  /* f < 0 */                      \
-        _asm { fchs }                                                    \
-        _asm { f2xm1 }                                                   \
-        _asm { fld1 }                                                    \
-        _asm { fadd st(1), st }                                          \
-        _asm { fdivrp st(1), st }                                        \
-    } else {                                                             \
-        _asm { f2xm1 }                                                   \
-        _asm { fld1 }                                                    \
-        _asm { faddp st(1), st }                                         \
-    }                                                                    \
-    _asm { fscale }                                                      \
-    _asm { fstp st(1) }
 
 double fp_exp(double x)
 {
-    double r;
-    unsigned short sw;
-    _asm {
-        fldl2e
-        fmul x
+    DBL d;
+    long k;
+    double hi, lo, r, t, c;
+    if (x > 709.782712893383973096) { d.w[0] = 0x7FF00000UL, d.w[1] = 0; return d.d; }
+    if (x < -745.13321910194110842) return 0;
+    k = (long)(x * 1.44269504088896338700 + (x < 0 ? -0.5 : 0.5));
+    hi = x - k * LN2HI, lo = k * LN2LO;
+    r = hi - lo;
+    t = r * r;
+    c = r - t * (1.66666666666666019037e-01 + t * (-2.77777777770155933842e-03 + t * (6.61375632143793436117e-05 + t * (-1.65339022054652515390e-06 + t * 4.13813679705723846039e-08))));
+    d.d = 1.0 - ((lo - (r * c) / (2.0 - c)) - hi);
+    if (k >= -1021) {
+        if (k == 1024) { d.d *= 2; k--; }
+        d.w[0] += (unsigned long)k << 20;
+        return d.d;
     }
-    POW2_ST
-    _asm {
-        fstp r
-        fwait
-    }
-    return r;
+    d.w[0] += (unsigned long)(k + 1000) << 20;
+    d.d *= 9.33263618503218878990e-302;
+    return d.d;
 }
 
+static double ipow(double b, long n)
+{
+    double r = 1;
+    for (; n; n >>= 1, b *= b)
+        if (n & 1) r *= b;
+    return r;
+}
 double fp_exp10(double x)
 {
-    double r;
-    unsigned short sw;
-    _asm {
-        fldl2t
-        fmul x
-    }
-    POW2_ST
-    _asm {
-        fstp r
-        fwait
-    }
-    return r;
+    double n = fp_trunc(x);
+    if (n == x && x >= -400 && x <= 400) return scale10(1.0, (int)x);
+    return fp_exp(x * 2.30258509299404568402);
 }
-
-/* x^y for x > 0 */
 double fp_pow(double x, double y)
 {
-    double r;
-    unsigned short sw;
-    _asm {
-        fld y
-        fld x
-        fyl2x
+    double n = fp_trunc(y);
+    if (n == y && y > -1024 && y < 1024) {
+        double r = ipow(x, (long)(y < 0 ? -y : y));
+        return y < 0 ? 1 / r : r;
     }
-    POW2_ST
-    _asm {
-        fstp r
-        fwait
-    }
-    return r;
+    return fp_exp(y * fp_ln(x));
 }
+double fp_pow10i(double m, int e) { return scale10(m, e); }
+double fp_pi(void) { return PI; }
 
-/* m * 10^e for the exponent of a typed number */
-double fp_pow10i(double m, int e)
+/* sin and cos on [-pi/4, pi/4] */
+static double ks(double x)
 {
-    double r;
-    EXT pw;
-    EXT far *ppw = &pw;
-    pow10x(e < 0 ? -e : e, &pw);
-    _asm {
-        les bx, ppw
-        fld tbyte ptr es:[bx]
-        fld m
-        mov ax, e
-        or ax, ax
-        js pdiv
-        fmulp st(1), st
-        jmp pend
-    pdiv:
-        fdivrp st(1), st
-    pend:
-        fstp r
-        fwait
-    }
-    return r;
+    double z = x * x;
+    return x + x * z * (-1.66666666666666324348e-01 + z * (8.33333333332248946124e-03 + z * (-1.98412698298579493134e-04 + z * (2.75573137070700676789e-06 + z * (-2.50507602534068634195e-08 + z * 1.58969099521155010221e-10)))));
 }
-
-double fp_pi(void)
+static double kc(double x)
 {
-    double r;
-    _asm {
-        fldpi
-        fstp r
-        fwait
-    }
-    return r;
+    double z = x * x;
+    return 1.0 - (0.5 * z - z * z * (4.16666666666666019037e-02 + z * (-1.38888888888741095749e-03 + z * (2.48015872894767294178e-05 + z * (-2.75573143513906633035e-07 + z * (2.08757232129817482790e-09 - z * 1.13596475577881948265e-11))))));
 }
-
-/* sin (0), cos (1), tan (2) of x in radians: FPREM by pi/4 in extended
-   precision, FPTAN on the reduced argument (0 <= r <= pi/4, the 287's
-   domain), then the octant's identities */
 static double trig(double x, int fn)
 {
-    double r;
-    unsigned short sw;
-    short oct;
-    int neg = 0;
-    double t, c, s;
-    if (x < 0) {
-        x = -x;
-        neg = fn != 1;
-    }
-    _asm {
-        fldpi
-        fld1
-        fadd st, st
-        fadd st, st                     /* 4 pi */
-        fdivp st(1), st                 /* pi/4 */
-        fld x
-    rem:
-        fprem
-        fstsw sw
-        fwait
-        mov ax, sw
-        test ax, 0400h                  /* C2: incomplete */
-        jnz rem
-        /* quotient bits: C0 = q2, C3 = q1, C1 = q0 */
-        xor dx, dx
-        test ax, 0200h
-        jz noq0
-        or dx, 1
-    noq0:
-        test ax, 4000h
-        jz noq1
-        or dx, 2
-    noq1:
-        test ax, 0100h
-        jz noq2
-        or dx, 4
-    noq2:
-        mov oct, dx
-        /* the 387 reduces with a 66-bit pi, 2^-64 below FLDPI's: add
-           q * 2^-66 where q is the whole quotient */
-        fld x
-        fsub st, st(1)                  /* x - r */
-        fdiv st, st(2)
-        frndint                         /* q */
-        fmul quarter_ulp
-        faddp st(1), st                 /* r corrected */
-        test dx, 1                      /* odd octant: pi/4 - r */
-        jz even
-        fld quarter_ulp
-        fsubp st(2), st                 /* pi/4 - 2^-66 */
-        fsubp st(1), st
-        jmp red
-    even:
-        fstp st(1)
-    red:
-        fptan                           /* x y: tan = y/x */
-        fdivp st(1), st
-        fstp r
-        fwait
-    }
-    t = r;                              /* tan of the reduced angle */
-    /* sin and cos of the reduced angle */
-    c = 1 / fp_sqrt(1 + t * t);
-    s = t * c;
-    switch (oct & 7) {
-    case 0: r = fn == 0 ? s : fn == 1 ? c : s / c; break;
-    case 1: r = fn == 0 ? c : fn == 1 ? s : c / s; break;
-    case 2: r = fn == 0 ? c : fn == 1 ? -s : -c / s; break;
-    case 3: r = fn == 0 ? s : fn == 1 ? -c : -s / c; break;
-    case 4: r = fn == 0 ? -s : fn == 1 ? -c : s / c; break;
-    case 5: r = fn == 0 ? -c : fn == 1 ? -s : c / s; break;
-    case 6: r = fn == 0 ? -c : fn == 1 ? s : -c / s; break;
-    default: r = fn == 0 ? -s : fn == 1 ? c : -s / c; break;
-    }
-    return neg ? -r : r;
+    /* x - q pi/2 with pi/2 in three parts */
+    double q = fp_floor(x * 6.36619772367581382433e-01 + 0.5), r, s, c;
+    int o;
+    r = ((x - q * 1.57079632673412561417e+00) - q * 6.07710050630396597660e-11) - q * 2.02226624879595063154e-21;
+    o = (int)(q - 4 * fp_floor(q / 4));
+    s = ks(r), c = kc(r);
+    if (o & 1) { double t = s; s = c; c = -t; }
+    if (o & 2) s = -s, c = -c;
+    return fn == 0 ? s : fn == 1 ? c : s / c;
 }
-
 double fp_sin(double x) { return trig(x, 0); }
 double fp_cos(double x) { return trig(x, 1); }
 double fp_tan(double x) { return trig(x, 2); }
 
-/* atan2 through FPATAN with 0 <= y <= x (the 287's domain) */
+static double at(double x)              /* 0 <= x <= 1 */
+{
+    double add = 0, z, w, s1, s2;
+    if (x >= 0.6875) add = 7.85398163397448278999e-01, x = (x - 1) / (x + 1);
+    else if (x >= 0.4375) add = 4.63647609000806093515e-01, x = (2 * x - 1) / (2 + x);
+    z = x * x, w = z * z;
+    s1 = z * (3.33333333333329318027e-01 + w * (1.42857142725034663711e-01 + w * (9.09088713343650656196e-02 + w * (6.66107313738753120669e-02 + w * (4.97687799461593236017e-02 + w * 1.62858201153657823623e-02)))));
+    s2 = w * (-1.99999999998764832476e-01 + w * (-1.11111104054623557880e-01 + w * (-7.69187620504482999495e-02 + w * (-5.83357013379057348645e-02 + w * -3.65315727442169155270e-02))));
+    return add + (x - x * (s1 + s2));
+}
 double fp_atan2(double y, double x)
 {
     double r, ay = y < 0 ? -y : y, ax = x < 0 ? -x : x;
-    int swap = ay > ax;
-    double a = swap ? ax : ay, b = swap ? ay : ax;
-    if (b == 0)
-        return 0;
-    _asm {
-        fld a
-        fld b
-        fpatan
-        fstp r
-        fwait
-    }
-    if (swap)
-        r = fp_pi() / 2 - r;
-    if (x < 0)
-        r = fp_pi() - r;
+    if (ay == 0 && ax == 0) return 0;
+    r = ay > ax ? PI / 2 - at(ax / ay) : at(ay / ax);
+    if (x < 0) r = PI - r;
     return y < 0 ? -r : r;
 }
 
-int fp_isinf(double x)
-{
-    unsigned short far *w = (unsigned short far *)&x;
-    return (w[3] & 0x7FF0) == 0x7FF0;
-}
+int fp_isinf(double x) { DBL d; d.d = x; return (d.w[0] & 0x7FF00000UL) == 0x7FF00000UL; }
 
-/* x - y * trunc(x / y), exact (FPREM) */
 double fp_fmod(double x, double y)
 {
-    double r;
-    unsigned short sw;
-    _asm {
-        fld y
-        fld x
-    mrem:
-        fprem
-        fstsw sw
-        fwait
-        test sw, 0400h
-        jnz mrem
-        fstp r
-        fstp st(0)
-        fwait
+    double a = x < 0 ? -x : x, b = y < 0 ? -y : y;
+    if (b == 0 || fp_isinf(a)) return 0;
+    while (a >= b) {
+        /* the largest b * 2^k <= a taken away: exact */
+        DBL p, q;
+        long k;
+        p.d = a, q.d = b;
+        k = (long)(p.w[0] >> 20) - (long)(q.w[0] >> 20);
+        if (k > 0) q.w[0] += (unsigned long)k << 20;
+        if (q.d > a) q.w[0] -= 0x100000UL;
+        a -= q.d;
     }
-    return r;
+    return x < 0 ? -a : a;
 }
 
-/* the low 32 bits of trunc(x) as two's complement (x within 2^63) */
 U32 fp_lowbits(double x)
 {
-    unsigned short q[4];
-    unsigned short far *pq = q;
-    CHOP_ON
-    _asm {
-        fld x
-        les bx, pq
-        fistp qword ptr es:[bx]
-        fwait
-    }
-    CHOP_OFF
-    return ((unsigned long)q[1] << 16) | q[0];
+    double a = fp_trunc(x < 0 ? -x : x), h = fp_floor(a / 4294967296.0);
+    unsigned long v = (unsigned long)(a - h * 4294967296.0);
+    return x < 0 ? 0UL - v : v;
 }

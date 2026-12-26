@@ -4,7 +4,10 @@
  */
 #include "gdi.h"
 
-extern void __cdecl __far gdi_append(const char __far *path, const char __far *buf, WORD len);
+static void gdi_append(const char *path, const char *buf, WORD len)
+{
+    OutputDebugString(buf);
+}
 
 static int log_on = -1;
 static WORD unimpl_seen[32];           /* bit per ordinal (0-511) */
@@ -48,30 +51,8 @@ void __cdecl __far gdi_unimpl(WORD ord)
     }
 }
 
-/* mem_copy and mem_set: forward string moves, words then the odd byte
-   (a byte loop with two far pointers reloads ES twice a byte; REP MOVSW
-   moves a word in 4 clocks on a 286). DS, the direction flag aside, is
-   kept; n = 0 does nothing (CX = 0). */
-void far_copy(void __far *d, const void __far *s, WORD n);
-#pragma aux far_copy = \
-    "push ds" "mov ds, dx" "cld" "shr cx, 1" "rep movsw" "adc cx, cx" \
-    "rep movsb" "pop ds" \
-    parm [es di] [dx si] [cx] modify exact [si di cx];
-
-void far_fill(void __far *d, BYTE v, WORD n);
-#pragma aux far_fill = \
-    "cld" "mov ah, al" "shr cx, 1" "rep stosw" "adc cx, cx" "rep stosb" \
-    parm [es di] [al] [cx] modify exact [di cx ah];
-
-void mem_copy(void __far *d, const void __far *s, WORD n)
-{
-    far_copy(d, s, n);
-}
-
-void mem_set(void __far *d, BYTE v, WORD n)
-{
-    far_fill(d, v, n);
-}
+void mem_copy(void __far *d, const void __far *s, WORD n) { memmove(d, s, (unsigned long)n); }
+void mem_set(void __far *d, BYTE v, WORD n) { memset(d, v, (unsigned long)n); }
 
 static int lower(int c)
 {
@@ -114,10 +95,3 @@ int mul_div(int a, int b, int c)
     return (int)((p + c / 2) / c);
 }
 
-void __far *mk_fp(WORD sel, WORD off)
-{
-    union { void __far *p; struct { WORD off, sel; } w; } u;
-    u.w.off = off;
-    u.w.sel = sel;
-    return u.p;
-}

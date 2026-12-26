@@ -1519,7 +1519,7 @@ typedef struct {
 static BYTE __far *ff_at(FILL *f, int x, int y)
 {
     DWORD off = (DWORD)(y - f->box.top) * f->rowb + ((WORD)(x - f->box.left) >> 3);
-    return MAKELP(SELECTOROF(f->mark) + (WORD)(off >> 16) * gdi_ahincr, (WORD)off);
+    return (BYTE *)f->mark + off;
 }
 
 static int ff_marked(FILL *f, int x, int y)

@@ -666,7 +666,7 @@ LRESULT CALLBACK _export TreeWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
             arena_free(&d->tarena);
             arena_free(&d->darena);
             SetWindowLong(w, 0, 0);
-            h = GlobalHandle(SELECTOROF(d));
+            h = GlobalHandlePtr(d);
             GlobalUnlock(h);
             GlobalFree(h);
         }

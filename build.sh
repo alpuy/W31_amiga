@@ -1,3 +1,3 @@
 #!/bin/bash
 P=/home/user/w31amiga/port
-exec /opt/m68k/bin/m68k-elf-gcc -mshort -m68020 -Os -ffreestanding -fno-builtin -funsigned-char -fno-strict-aliasing -fomit-frame-pointer -fno-common -std=gnu89 -include $P/include/compat.h -I$P/include -Wno-unknown-pragmas -Wno-attributes -Wno-discarded-qualifiers -Wno-multichar -Wno-pointer-sign -Wno-overflow -Wno-implicit-int -Wint-to-pointer-cast -Wpointer-to-int-cast -Wint-conversion -Wincompatible-pointer-types "$@"
+exec /opt/m68k/bin/m68k-elf-gcc -g -mshort -m68020 -msoft-float -Os -ffreestanding -fno-builtin -funsigned-char -fno-strict-aliasing -fomit-frame-pointer -fno-common -std=gnu89 -include $P/include/compat.h -I$P/include -Wno-unknown-pragmas -Wno-attributes -Wno-discarded-qualifiers -Wno-multichar -Wno-pointer-sign -Wno-overflow -Wno-implicit-int -Wint-to-pointer-cast -Wpointer-to-int-cast -Wint-conversion -Wincompatible-pointer-types "$@"

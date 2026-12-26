@@ -205,7 +205,7 @@ static HGLOBAL block_from_resource(const BYTE __far *p, WORD size, BOOL cursor)
         return 0;
     if (is_dib(p, cursor))
         return make_block(p, cursor);
-    n = (WORD)GlobalSize(GlobalHandle(FP_SEG(p)));
+    n = (WORD)GlobalSize(GlobalHandlePtr(p));
     /* the resource's own size is that of the DIB in the file; a block the
        DIB handler made (below) is in the device's format, which may be
        bigger (256 colours: a 32 x 32 icon of 16 colours takes 744 bytes in

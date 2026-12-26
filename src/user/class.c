@@ -401,8 +401,7 @@ void register_system_classes(void)
    4 USER's data segment, 5 the first class of the class list (ClassFirst,
    TOOLHELP); any other -1. The result in the low word, the high word 0.
    Requests 4 and 5 as Windows 3.1's (tests/toolhelp/thp.c, section c). */
-static WORD cur_ds(void);
-#pragma aux cur_ds = "mov ax, ds" value [ax];
+#define cur_ds() w68_ds
 
 DWORD WINAPI U_USERSEEUSERDO(WORD req, WORD p1, WORD p2, WORD p3)
 {

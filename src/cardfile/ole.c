@@ -96,9 +96,7 @@ static WORD ahincr(void)
 
 static char __far *huge_add(char __far *p, WORD n)
 {
-    DWORD off = (DWORD)OFFSETOF(p) + n;
-    WORD sel = SELECTOROF(p) + (WORD)(off >> 16) * ahincr();
-    return (char __far *)MAKELP(sel, (WORD)off);
+    return p + n;
 }
 
 /* the most to do at once from p: to the segment's end, at most 32K */

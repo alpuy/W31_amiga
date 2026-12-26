@@ -67,6 +67,7 @@
  * own topic.
  */
 #include "control.h"
+#include "dosapi.h"
 
 extern void FAR PASCAL DOS3Call(void);      /* KERNEL.102: INT 21h */
 extern int FAR PASCAL ShellAbout(HWND, LPCSTR, LPCSTR, HICON);  /* SHELL.22 */
@@ -311,35 +312,8 @@ static struct {
 
 static BOOL dos_find(const char FAR *spec, BOOL first)
 {
-    BOOL ok = FALSE;
-    WORD dseg = SELECTOROF(spec), doff = OFFSETOF(spec);
-    void FAR *pd = &dta;
-    WORD tseg = SELECTOROF(pd), toff = OFFSETOF(pd);
-    _asm {
-        push ds
-        mov dx, toff
-        mov ds, tseg
-        mov ah, 1Ah
-        call DOS3Call
-        pop ds
-        push ds
-        mov dx, doff
-        mov ds, dseg
-        xor cx, cx
-        mov ah, 4Eh
-        cmp first, 0
-        jne go
-        mov ah, 4Fh
-    go:
-        call DOS3Call
-        pop ds
-        mov ax, 1
-        jnc done
-        xor ax, ax
-    done:
-        mov ok, ax
-    }
-    return ok;
+    dos_setdta(&dta);
+    return (first ? dos_findfirst(spec, 0) : dos_findnext()) == 0;
 }
 
 static int dir_join(char *buf, int size, const char FAR *name)

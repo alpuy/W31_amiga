@@ -42,15 +42,7 @@ void hm_free(HMEM *m)
     m->size = 0;
 }
 
-BYTE FAR *hm_ptr(const HMEM *m, DWORD off)
-{
-    static WORD incr;
-    if (!HIWORD(off))                   /* the first 64K: no arithmetic */
-        return (BYTE FAR *)MAKELP(SELECTOROF(m->p), LOWORD(off));
-    if (!incr)
-        incr = ahincr();
-    return (BYTE FAR *)MAKELP(SELECTOROF(m->p) + HIWORD(off) * incr, LOWORD(off));
-}
+BYTE FAR *hm_ptr(const HMEM *m, DWORD off) { return (BYTE FAR *)m->p + off; }
 
 WORD hm_span(DWORD off, DWORD want)
 {
@@ -90,18 +82,15 @@ void hm_put(HMEM *m, DWORD off, const void FAR *src, DWORD n)
    byte loop through two far pointers reloads a segment register for
    every byte, slow in protected mode on an 80286); down: from the last
    byte backwards, for overlapping moves to higher addresses */
-static void fill(void FAR *d, WORD v, WORD n);
-#pragma aux fill = \
-    "mov ah, al" "shr cx, 1" "rep stosw" "adc cx, cx" "rep stosb" \
-    parm [es di] [ax] [cx] modify exact [ah cx di];
-static void move(void FAR *d, const void FAR *s, WORD n);
-#pragma aux move = \
-    "push ds" "mov ds, dx" "shr cx, 1" "rep movsw" "adc cx, cx" "rep movsb" "pop ds" \
-    parm [es di] [dx si] [cx] modify exact [cx si di];
-static void move_down(void FAR *dlast, const void FAR *slast, WORD n);
-#pragma aux move_down = \
-    "push ds" "mov ds, dx" "std" "rep movsb" "cld" "pop ds" \
-    parm [es di] [dx si] [cx] modify exact [cx si di];
+static void fill(void FAR *d, WORD v, WORD n) { memset(d, v & 0xFF, n); }
+static void move(void FAR *d, const void FAR *s, WORD n) { memcpy(d, s, n); }
+static void move_down(void FAR *dl, const void FAR *sl, WORD n)
+{
+    BYTE *d = dl;
+    const BYTE *s = sl;
+    while (n--)
+        *d-- = *s--;
+}
 
 /* overlapping moves within one block */
 void hm_move(HMEM *m, DWORD dst, DWORD src, DWORD n)

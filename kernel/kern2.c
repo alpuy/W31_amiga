@@ -224,16 +224,21 @@ static MOD *mod_new(LPCSTR path)
     *l = m;
     return m;
 }
+static void mod_gone2(MOD *m);
 static void mod_gone(MOD *m)
 {
-    MOD **l;
-    WORD i;
     TASK *t;
     for (t = tasks; t; t = t->next)     /* USER's DLL notification */
         if (t->signal && t->hq) {
             ((LONG (WINAPI *)(HANDLE, WORD, WORD, HINSTANCE, WORD))t->signal)(m->hmod, 0x80, 0, 0, 0);
             break;
         }
+    mod_gone2(m);
+}
+static void mod_gone2(MOD *m)
+{
+    MOD **l;
+    WORD i;
     for (i = 0; i < m->nres; i++)
         if (m->res[i].h)
             GlobalFree(m->res[i].h);
@@ -417,6 +422,22 @@ HRSRC k_nth_resource(HINSTANCE h, LPCSTR type, WORD n, WORD *id)
         }
     return 0;
 }
+/* another file's resources, without loading it: SHELL's ExtractIcon */
+HINSTANCE k_resfile(LPCSTR path)
+{
+    MOD *m = mod_new(path);
+    if (!m)
+        return 0;
+    m->name[0] = 0;
+    mod_resources(m);
+    if (!m->nres) {
+        mod_gone2(m);
+        return 0;
+    }
+    return m->hmod;
+}
+void k_resfile_free(HINSTANCE h) { MOD *m = mod_of(h); if (m && !m->name[0]) mod_gone2(m); }
+HGLOBAL WINAPI DirectResAlloc(HINSTANCE h, WORD t, WORD n) { return perm(n); }
 HGLOBAL WINAPI LoadResource(HINSTANCE h, HRSRC r)
 {
     MOD *m = mod_of(h);
@@ -674,10 +695,10 @@ void task_exit(int code)
     }
     k_files_close(h);
     g_task_gone(h);
-    if (t->ds)
-        GlobalFree(t->ds);
-    if (t->image)
+    if (t->image) {
+        g_ent(GlobalHandlePtr(t->image))->owner = 0;
         GlobalFree(GlobalHandlePtr(t->image));
+    }
     GlobalFree(t->hinst);
     ntask--;
     t->dead = 1;
@@ -817,7 +838,6 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
         mod_resources(m);
     }
     t->mod = m;
-    t->hinst = perm(16);
     t->hprev = prev;
     t->image = img;
     t->imgsize = size;
@@ -826,7 +846,8 @@ HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
     lstrcpyn(t->cmd, args ? args : "", sizeof t->cmd);
     lstrcpy(t->cwd, cur->cwd);
     /* its data segment: the local heap */
-    t->ds = GlobalAlloc(GMEM_SHARE | GMEM_ZEROINIT, a->heap ? a->heap : 4096);
+    t->ds = GlobalAlloc(GMEM_SHARE | GMEM_ZEROINIT, 0xFFF0L);
+    t->hinst = t->ds;
     lh_init(t->ds, 0, 0xFFFF);
     *a->ds = t->ds;
     *a->api = api_table;
@@ -1259,6 +1280,15 @@ WORD dos_findfirst(LPCSTR spec, WORD attr)
     else
         *b = 0;
     s->attr = attr;
+    if (attr == 8) {                    /* the volume's label */
+        s->h = 0;
+        if (dos_label(p[0] - 'A', dta->name) || !dta->name[0]) {
+            doserr = 18;
+            return 18;
+        }
+        dta->attr = 8;
+        return 0;
+    }
     s->h = sys->findfirst(p, &f);
     if (!s->h) {
         doserr = 18;
@@ -1564,7 +1594,7 @@ extern void WINAPI FinalUserInit(void);
 extern int WINAPI U_INITAPP(HINSTANCE);
 extern void gdi_setds(WORD, HINSTANCE), user_setds(WORD, HINSTANCE);
 extern void shell_setds(WORD, HINSTANCE), commdlg_setds(WORD, HINSTANCE);
-extern int disp_init(void);
+extern int shell_init(WORD), cd_libmain(HINSTANCE);
 
 void kernel_main(struct sysif *s, const char *shell)
 {
@@ -1577,7 +1607,7 @@ void kernel_main(struct sysif *s, const char *shell)
     boot.h = perm(16);
     mod_init();
     gdi_ds = g_alloc64(0xFFF0L), user_ds = g_alloc64(0xFFF0L);
-    shell_ds = GlobalAlloc(GMEM_ZEROINIT, 4096), commdlg_ds = GlobalAlloc(GMEM_ZEROINIT, 8192);
+    shell_ds = GlobalAlloc(GMEM_ZEROINIT, 0x8000L), commdlg_ds = GlobalAlloc(GMEM_ZEROINIT, 0x8000L);
     if (!user_ds || !commdlg_ds)
         k_fatal("not enough memory");
     lh_init(gdi_ds, 0, 0xFFFF), lh_init(user_ds, 0, 0xFFFF);
@@ -1590,6 +1620,8 @@ void kernel_main(struct sysif *s, const char *shell)
     k_log("USER\n");
     if (!user_init(lib_inst("USER")))
         k_fatal("USER");
+    shell_init(lib_inst("SHELL"));
+    cd_libmain(lib_inst("COMMDLG"));
     if (shell)
         lstrcpyn(sh, shell, sizeof sh);
     else

@@ -625,7 +625,7 @@ LPFONTINFO tt_info(XP xs)
     size = off;
     *(DWORD __far *)(q + 2) = size;
     fi->dfBitsOffset = bits;
-    fi->dfBitsPointer = MAKELP(SELECTOROF(q), OFFSETOF(q) + (WORD)bits);
+    fi->dfBitsPointer = (void *)((BYTE *)q + bits);
     tt_bc_put(bch);
     if (arena)
         arena_put();
@@ -782,7 +782,7 @@ BOOL tt_glyphs(XP xs, LPCSTR str, int n)
         if (!q)
             return FALSE;               /* (defensive: a moveable block's lock) */
         s->fi = fi = (LPFONTINFO)(q + 0x42);
-        fi->dfBitsPointer = MAKELP(SELECTOROF(q), OFFSETOF(q) + (WORD)fi->dfBitsOffset);
+        fi->dfBitsPointer = (void *)((BYTE *)q + fi->dfBitsOffset);
         if (!hn)
             return FALSE;               /* no room (tried again next time) */
         s->bits = 1;

@@ -27,7 +27,7 @@
 extern "C" {
 #endif
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 /* Device mode constants */
 #define DM_UPDATE           1
@@ -70,7 +70,7 @@ typedef DEVMODE         *PDEVMODE;
 typedef DEVMODE NEAR    *NPDEVMODE;
 typedef DEVMODE FAR     *LPDEVMODE;
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #ifdef __cplusplus
 } /* extern "C" */

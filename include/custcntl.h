@@ -23,7 +23,7 @@
     #include <windows.h>
 #endif
 
-#pragma pack( __push, 1 )
+#pragma pack( push, 1 )
 
 #ifdef __cplusplus
 extern "C" {
@@ -84,6 +84,6 @@ typedef UINT    (CALLBACK *LPFNIDTOSTR)( UINT, LPSTR, UINT );
 } /* extern "C" */
 #endif
 
-#pragma pack( __pop )
+#pragma pack( pop )
 
 #endif /* _INC_CUSTCNTL */

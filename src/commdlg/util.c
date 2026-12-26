@@ -63,8 +63,7 @@ LPVOID mem_alloc(DWORD n)
 
 static HGLOBAL handle_of(LPVOID p)
 {
-    DWORD h = GlobalHandle(SELECTOROF(p));
-    return (HGLOBAL)LOWORD(h);
+    return GlobalHandlePtr(p);
 }
 
 LPVOID mem_realloc(LPVOID p, DWORD n)
@@ -360,7 +359,7 @@ void state_set(HWND dlg, LPVOID st)
 {
     /* the property holds the block's selector (protected mode) or
        handle; the offset is always 0 (mem_alloc) */
-    SetProp(dlg, PROP_STATE, (HANDLE)SELECTOROF(st));
+    SetProp(dlg, PROP_STATE, (HANDLE)handle_of(st));
 }
 
 LPVOID state_get(HWND dlg)
@@ -399,192 +398,6 @@ LRESULT call_old(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 }
 
 /* ---- DOS ---- */
-
-static int last_dos_err;
-
-int dos_err(void)
-{
-    return last_dos_err;
-}
-
-int dos_getdrive(void)
-{
-    int d = 0;
-    _asm {
-        mov ah, 19h
-        int 21h
-        xor ah, ah
-        mov d, ax
-    }
-    return d;
-}
-
-void dos_setdrive(int d)
-{
-    _asm {
-        mov dl, byte ptr d
-        mov ah, 0Eh
-        int 21h
-    }
-}
-
-BOOL dos_chdir(LPCSTR path)
-{
-    int e = 0;
-    _asm {
-        push ds
-        lds dx, path
-        mov ah, 3Bh
-        int 21h
-        pop ds
-        jnc ok
-        mov e, ax
-    ok:
-    }
-    last_dos_err = e;
-    return e == 0;
-}
-
-BOOL dos_getcwd(int drive, LPSTR buf)
-{
-    int e = 0;
-    _asm {
-        push ds
-        push si
-        lds si, buf
-        mov dl, byte ptr drive
-        mov ah, 47h
-        int 21h
-        pop si
-        pop ds
-        jnc ok
-        mov e, ax
-    ok:
-    }
-    last_dos_err = e;
-    return e == 0;
-}
-
-int dos_findfirst(LPCSTR spec, int attr, LPVOID dta)
-{
-    int e = 0;
-    _asm {
-        push ds
-        lds dx, dta
-        mov ah, 1Ah
-        int 21h
-        pop ds
-        push ds
-        lds dx, spec
-        mov cx, attr
-        mov ah, 4Eh
-        int 21h
-        pop ds
-        jnc ok
-        mov e, ax
-    ok:
-    }
-    last_dos_err = e;
-    return e;
-}
-
-int dos_findnext(LPVOID dta)
-{
-    int e = 0;
-    _asm {
-        push ds
-        lds dx, dta
-        mov ah, 1Ah
-        int 21h
-        pop ds
-        mov ah, 4Fh
-        int 21h
-        jnc ok
-        mov e, ax
-    ok:
-    }
-    last_dos_err = e;
-    return e;
-}
-
-int dos_getattr(LPCSTR path)
-{
-    int e = 0, a = 0;
-    _asm {
-        push ds
-        lds dx, path
-        mov ax, 4300h
-        int 21h
-        pop ds
-        jnc ok
-        mov e, ax
-        jmp done
-    ok:
-        mov a, cx
-    done:
-    }
-    last_dos_err = e;
-    return e ? -1 : a;
-}
-
-/* create a new file (fails if it exists); closes it again */
-int dos_creat_new(LPCSTR path)
-{
-    int e = 0;
-    _asm {
-        push ds
-        lds dx, path
-        xor cx, cx
-        mov ah, 5Bh
-        int 21h
-        pop ds
-        jc bad
-        mov bx, ax
-        mov ah, 3Eh
-        int 21h
-        jmp done
-    bad:
-        mov e, ax
-    done:
-    }
-    last_dos_err = e;
-    return e;
-}
-
-void dos_delete(LPCSTR path)
-{
-    _asm {
-        push ds
-        lds dx, path
-        mov ah, 41h
-        int 21h
-        pop ds
-    }
-}
-
-/* open (mode: DOS access and sharing byte) and close again */
-int dos_open_test(LPCSTR path, int mode)
-{
-    int e = 0;
-    _asm {
-        push ds
-        lds dx, path
-        mov al, byte ptr mode
-        mov ah, 3Dh
-        int 21h
-        pop ds
-        jc bad
-        mov bx, ax
-        mov ah, 3Eh
-        int 21h
-        jmp done
-    bad:
-        mov e, ax
-    done:
-    }
-    last_dos_err = e;
-    return e;
-}
 
 /* is drive d (0 = A:) there? (IOCTL "is removable" answers for every
    drive that exists, 0Fh: invalid drive) */
