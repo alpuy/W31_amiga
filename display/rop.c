@@ -91,6 +91,40 @@ void rop_run(BYTE rop, BYTE __far *d, const BYTE *src, BYTE pat, WORD n, BYTE lm
     cnt = end - start;
     if (!cnt)
         return;
+    /* 32 bits at a time from the destination's first long on */
+    if (cnt >= 8 && src && rop != 0xCC && rop != 0xF0 && rop != 0x00 && rop != 0xFF && rop != 0xAA) {
+        DWORD t0, t1, y0, y1, sl, dl;
+        const BYTE *sp;
+        t0 = rop3_apply(rop, pat, 0, 0);
+        t1 = rop3_apply(rop, pat, 0xFF, 0);
+        y0 = t0 ^ rop3_apply(rop, pat, 0, 0xFF), y1 = t1 ^ rop3_apply(rop, pat, 0xFF, 0xFF);
+        while ((DWORD)(d + start) & 3) {
+            s = src[start], v = d[start];
+            d[start] = (BYTE)(((t1 ^ (v & y1)) & s) | ((t0 ^ (v & y0)) & ~s));
+            start++;
+        }
+        t0 |= t0 << 8, t0 |= t0 << 16, t1 |= t1 << 8, t1 |= t1 << 16;
+        y0 |= y0 << 8, y0 |= y0 << 16, y1 |= y1 << 8, y1 |= y1 << 16;
+        sp = src + start;
+        if (rop == 0x66)
+            for (; start + 4 <= end; start += 4, sp += 4) {
+                if ((sl = *(DWORD *)sp) != 0)
+                    *(DWORD *)(d + start) ^= sl;
+            }
+        else if (rop == 0x88)
+            for (; start + 4 <= end; start += 4, sp += 4) {
+                if ((sl = *(DWORD *)sp) != 0xFFFFFFFFUL)
+                    *(DWORD *)(d + start) &= sl;
+            }
+        else
+            for (; start + 4 <= end; start += 4, sp += 4) {
+                sl = *(DWORD *)sp, dl = *(DWORD *)(d + start);
+                *(DWORD *)(d + start) = ((t1 ^ (dl & y1)) & sl) | ((t0 ^ (dl & y0)) & ~sl);
+            }
+        cnt = end - start;
+        if (!cnt)
+            return;
+    }
     switch (rop) {
     case 0xCC:
         if (src)

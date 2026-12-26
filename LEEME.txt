@@ -55,10 +55,12 @@ PROGRAMAS Y JUEGOS DE AMIGA
   disco en DF0: y pulsa Return.
   Amiga Shell: un Shell de AmigaDOS. EndCLI vuelve a Windows.
 
-  Memoria: Windows usa como mucho 3 MB de Fast y 150 KB de Chip; el resto
+  Memoria: Windows usa como mucho 3 MB de Fast y 190 KB de Chip; el resto
   es para tus programas. Para darle menos o mas (en KB), en SYSTEM.INI:
       [Amiga]
       Memory=2000
+  El dibujo usa el blitter. Para comparar, o si algo se ve mal, puedes
+  apagarlo con Blitter=0 en esa misma seccion [Amiga].
   Un juego que necesite toda la memoria Chip, o que no funcione en un
   A1200, tampoco funcionara desde aqui.
 

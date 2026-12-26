@@ -21,6 +21,8 @@ x0=min(a for a,b in g);x1=max(a for a,b in g);y0=min(b for a,b in g);y1=max(b fo
 print(int(((x0+(x1-x0)*($1+.5)/8)-69)/1.04),int(((y0+(y1-y0)*($2+.5)/8)-53)/1.05))"; }
 # the tour of Windows as the Amiga's desktop, from power on, on the disk tools/hdf.sh makes
 cap(){ echo "$(echo "$(date +%s.%N) - $T0" | bc)|$1" >> $S/cap.txt; }
+# held longer: games that read the keyboard themselves miss short ones
+h(){ xdotool keydown $1; sleep .15; xdotool keyup $1; }
 fmenu(){ k F10; sleep .3; k Return; sleep .9; k $1; }
 rm -f $S/cap.txt
 cap "Encendido: Amiga 1200 (emulado) con el disco de Windows"
@@ -30,7 +32,7 @@ sleep 5; snap
 cap "Doble clic en un juego de Amiga: MeetBall"
 home; sleep 1; go 442 222; sleep .5; snap; dc; sleep 8; snap; k F1; sleep 13; snap
 cap "Al salir del juego se vuelve a Windows"
-k Escape; sleep 2.5; k Escape; sleep 1.5; k y; sleep 5; snap
+h Escape; sleep 3; h Escape; sleep 2; h y; sleep .5; h y; sleep 5; snap
 cap "Amiga Shell: AmigaDOS desde Windows"
 k Left Left Left Left Return; sleep 4; t 'echo "Hola desde AmigaDOS"'; k Return; sleep 1; t 'endcli'; sleep .5; snap; k Return; sleep 4
 cap "File Manager: un programa de Amiga con Intro"

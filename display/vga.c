@@ -89,6 +89,7 @@ int disp_init(void)
     gdiinfo.dpVertRes = (short)scr.height;
     k_screen_size(scr.width, scr.height);
     have_scr = 1;
+    bl_init();
     return 1;
 }
 

@@ -100,6 +100,7 @@ typedef PDEV __far *LPPDEV;
 typedef struct {
     BYTE planes;                        /* 1 or 4 */
     BYTE screen;                        /* the VGA's memory */
+    BYTE vid;                           /* the Amiga's screen (drawn as a memory bitmap) */
     short width, height;
     WORD wbytes;                        /* bytes in one plane's scan line */
     WORD sel, off;                      /* the bits' address, to compare */
@@ -136,13 +137,30 @@ void __cdecl __far int10(WORD ax, WORD bx, WORD cx, WORD dx);
 #define vga_sel 0
 
 /* surf.c */
-int surf_get(SURF *s, LPVOID dev);
+int surf_get(SURF *s, LPVOID dev);      /* the screen: ready for the processor */
+int surf_get_lazy(SURF *s, LPVOID dev); /* the caller does bl_sync() */
 BYTE __far *surf_line(SURF *s, int y, int plane);
 void scr_plane(int plane);              /* map mask and read map */
 void scr_reset(void);                   /* the VGA's registers as drawing expects */
 void scr_begin(int x0, int y0, int x1, int y1);
 void scr_end(void);
 int clip_rect(RECT *r, LPRECT clip, SURF *s);
+
+/* ablit.c: the blitter. 0: not done, the processor's work */
+#define BL_FILL 12                     /* the fewest words worth a blit */
+#define BL_COPY 2
+#define BL_COLOR 4
+#define BL_MONO 4
+#define BL_TEXT 4
+extern int bl_mode;
+void bl_init(void);
+void bl_sync(void);                     /* before the processor touches the screen */
+int bl_fill(int x, int y, int w, int h, BYTE rop, BYTE pat[4][8]);
+int bl_copy(int dx, int dy, int sx, int sy, int w, int h, BYTE rop, BYTE pat[4][8]);
+int bl_color(SURF *S, int sx, int sy, int dx, int dy, int w, int h, BYTE rop, BYTE pat[4][8]);
+int bl_mono(SURF *S, int sx, int sy, int dx, int dy, int w, int h, BYTE rop, BYTE pat[4][8], int fg, int bg);
+BYTE *bl_textbuf(int nb, int h);
+int bl_text(BYTE *m, int nb, int sx, int dx, int dy, int w, int h, int fg, int bg);
 
 /* rop.c */
 BYTE rop3_apply(BYTE rop, BYTE p, BYTE s, BYTE d);

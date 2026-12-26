@@ -18,7 +18,8 @@
 #define TROWB 132
 #define MAX_GRUN 256
 
-static BYTE tbuf[TROWB];
+static BYTE tbuf0[TROWB + 4];
+static BYTE *tbuf = tbuf0;
 
 typedef struct {
     DWORD goff;                         /* c->base + glyph offset in font */
@@ -233,6 +234,52 @@ static void build_row_fast(FONTCTX *c, int ng, int r, int nbuf)
     }
 }
 
+/* lines r0 on of the chunk's glyphs, rows of them, nbuf bytes each, into
+   box: a glyph's column of bytes at a time */
+#define TBOX 6000
+static BYTE tbox[TBOX + 4];
+static void build_box(FONTCTX *c, int ng, int r0, int rows, int nbuf, BYTE *box)
+{
+    int g, k, i, h = c->height;
+    memsetf(box, 0, (WORD)(rows * nbuf));
+    for (g = 0; g < ng; g++) {
+        GLYPH_RUN *gr = &grun[g];
+        int rel = gr->rel;
+        BYTE *gp = gr->p + r0;
+        for (k = gr->cols; k > 0; k--, rel += 8, gp += h) {
+            int idx = rel >> 3, sh = rel & 7;
+            BYTE m = k == 1 && (gr->w & 7) ? (BYTE)(0xFF << (8 - (gr->w & 7))) : 0xFF;
+            BYTE *q = box + idx, *s = gp;
+            WORD v;
+            if (idx < -1 || idx >= nbuf)
+                continue;
+            if (idx >= 0 && idx + 1 < nbuf) {
+                if (c->bold)
+                    for (i = rows; i > 0; i--, q += nbuf) {
+                        v = (WORD)((WORD)(*s++ & m) << 8) >> sh;
+                        *(WORD *)q |= v | v >> 1;
+                    }
+                else if (!sh)
+                    for (i = rows; i > 0; i--, q += nbuf)
+                        *q |= *s++ & m;
+                else
+                    for (i = rows; i > 0; i--, q += nbuf)
+                        *(WORD *)q |= (WORD)((WORD)(*s++ & m) << 8) >> sh;
+                continue;
+            }
+            for (i = rows; i > 0; i--, q += nbuf) {     /* over an end */
+                v = (WORD)((WORD)(*s++ & m) << 8) >> sh;
+                if (c->bold)
+                    v |= v >> 1;
+                if (idx >= 0)
+                    q[0] |= v >> 8;
+                else
+                    q[1] |= (BYTE)v;
+            }
+        }
+    }
+}
+
 /* the text colour where tbuf has 1 bits, within [x0, x1) of line y on screen
    using VGA Write Mode 3 (already configured by caller) */
 static void put_row_scr(int y, int x0, int x1, int bx0)
@@ -322,7 +369,7 @@ static DWORD text_out(LPVOID lpDev, short x, short y, LPRECT clip, LPCSTR s, sho
             total += c.bold;
         return MAKELONG((WORD)total, c.height);
     }
-    if (!surf_get(&D, lpDev))
+    if (!surf_get_lazy(&D, lpDev))
         return 0x80000000L;
     if (D.planes == 1) {
         fg = PC_MONO(dm->TextColor) * 15;
@@ -405,9 +452,34 @@ static DWORD text_out(LPVOID lpDev, short x, short y, LPRECT clip, LPCSTR s, sho
         pk_tbg = bg;
         if (dm->bkMode == OPAQUE && !pk_topq)
 #else
+        if (box.right - box.left <= (TROWB - 4) * 8) {
+            /* all the lines at once; on the screen the blitter colours them */
+            int bx0 = box.left & ~15, nbuf = ((box.right - 1) >> 4) * 2 + 2 - (bx0 >> 3), ng;
+            int rows = box.bottom - box.top;
+            if ((long)nbuf * rows <= TBOX && (ng = prep_chunk(&c, s, n, x, bx0, nbuf, widths, dm)) >= 0) {
+                BYTE *m = D.vid ? bl_textbuf(nbuf, rows) : 0;
+                build_box(&c, ng, box.top - y, rows, nbuf, tbox);
+                if (m) {
+                    memcpyf(m, tbox, nbuf * rows);
+                    if (bl_text(m, nbuf, box.left & 15, box.left, box.top, box.right - box.left, rows,
+                                fg, dm->bkMode == OPAQUE ? bg : -1))
+                        return 0;
+                }
+                if (dm->bkMode == OPAQUE)
+                    fill_solid(&D, box.left, box.top, box.right, box.bottom, 0xF0, bg, bg != 0);
+                if (D.vid)
+                    bl_sync();
+                for (r = 0, tbuf = tbox; r < rows; r++, tbuf += nbuf)
+                    put_row(&D, box.top + r, box.left, box.right, bx0, fg);
+                tbuf = tbuf0;
+                return 0;
+            }
+        }
         if (dm->bkMode == OPAQUE)
 #endif
             fill_solid(&D, box.left, box.top, box.right, box.bottom, 0xF0, bg, bg != 0);
+        if (D.vid)
+            bl_sync();
         if (D.screen && !PKC(D)) {
             outw(0x3C4, 0x0F02);                        /* map mask: all 4 planes */
             outw(0x3CE, (WORD)((fg & 15) << 8) | 0x00); /* set/reset: fg */

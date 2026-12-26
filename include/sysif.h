@@ -23,7 +23,18 @@ typedef struct {        /* find: one directory entry */
 typedef struct {
     unsigned char *planes;              /* line-interleaved, 4 planes */
     long width, height, rowbytes;       /* rowbytes: one plane's line */
+    unsigned char *chip;                /* memory the blitter reads, for its sources */
+    long chipsize;                      /* 0: no blitter */
 } SYSSCREEN;
+
+/* a blit: the blitter's registers in their order */
+typedef struct {
+    unsigned short con0, con1, afwm, alwm;
+    void *c, *b, *a, *d;
+    short cmod, bmod, amod, dmod;
+    unsigned short cdat, bdat, adat;
+    unsigned short h, w;                /* lines, words a line */
+} SYSBLIT;
 
 struct sysif {
     void *(*mem_pool)(unsigned long *size);         /* the one big pool */
@@ -59,6 +70,8 @@ struct sysif {
     long (*exec)(const char *path, const char *args, const char *dir); /* a native program; 0 ok */
     void (*exit)(long code);
     void (*flush)(void *p, unsigned long n);        /* code written: caches */
+    void (*blit)(const SYSBLIT *b, long n);         /* n blits; the last may still run */
+    void (*blit_wait)(void);
 };
 extern struct sysif *sys;
 #endif

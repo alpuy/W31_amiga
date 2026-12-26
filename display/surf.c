@@ -21,6 +21,14 @@
    something that is neither. */
 int surf_get(SURF *s, LPVOID dev)
 {
+    if (!surf_get_lazy(s, dev))
+        return 0;
+    if (s->vid)
+        bl_sync();
+    return 1;
+}
+int surf_get_lazy(SURF *s, LPVOID dev)
+{
     LPPBITMAP b = (LPPBITMAP)dev;
     if (!dev)
         return 0;
@@ -36,6 +44,7 @@ int surf_get(SURF *s, LPVOID dev)
         if (!enabled)
             return 0;
         s->planes = 4;
+        s->vid = 1;
         s->screen = 0;                  /* drawn as a memory bitmap */
         s->width = SCR_W;
         s->height = SCR_H;
@@ -48,7 +57,7 @@ int surf_get(SURF *s, LPVOID dev)
         s->fill = 0;
         return 1;
     }
-    s->screen = 0;
+    s->screen = s->vid = 0;
     s->planes = b->bmPlanes == 1 && b->bmBitsPixel == 1 ? 1 : 4;
     s->width = b->bmWidth;
     s->height = b->bmHeight;

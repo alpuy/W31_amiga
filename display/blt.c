@@ -59,8 +59,19 @@ static void fetch_raw(SURF *s, int y, int p, int off, int nb, BYTE *out)
        not on a byte boundary, spent most of its time on the checks) */
     if (idx >= 0 && lo + idx + nb <= lim) {
         const BYTE __far *q = l + idx;
+        i = 0;
+        if (nb >= 8) {
+            DWORD a = *(DWORD *)q, b;
+            int rs = 32 - sh;
+            for (; i + 8 <= nb; i += 4) {
+                q += 4;
+                b = *(DWORD *)q;
+                *(DWORD *)(out + i) = a << sh | b >> rs;
+                a = b;
+            }
+        }
         b0 = *q++;
-        for (i = 0; i < nb; i++) {
+        for (; i < nb; i++) {
             b1 = *q++;
             out[i] = (BYTE)((b0 << sh) | (b1 >> (8 - sh)));
             b0 = b1;
@@ -182,6 +193,15 @@ static void blt(SURF *D, int dx, int dy, SURF *S, int sx, int sy, int w, int h,
         if (scr_copy_aligned(dx, dy, sx, sy, w, h))
             return;
     }
+    if (D->vid) {
+        if (!S ? bl_fill(dx, dy, w, h, rop, pat)
+            : S->vid ? bl_copy(dx, dy, sx, sy, w, h, rop, pat)
+            : S->planes == 1 ? bl_mono(S, sx, sy, dx, dy, w, h, rop, pat, fgi, bgi)
+            : bl_color(S, sx, sy, dx, dy, w, h, rop, pat))
+            return;
+    }
+    if (D->vid || (S && S->vid))
+        bl_sync();
     /* wider than the buffers: in pieces, right to left when a source
        to the left on the same surface would be overwritten first */
     maxw = (ROWB - 1) * 8 - (dx & 7);
@@ -205,6 +225,52 @@ static void blt(SURF *D, int dx, int dy, SURF *S, int sx, int sy, int w, int h,
     if (S && S->sel == D->sel && S->off == D->off && S->screen == D->screen && dy > sy) {
         ystart = dy + h - 1;
         ystep = -1;
+    }
+    if (!S && (rop == 0xF0 || rop == 0x5A || rop == 0x55 || rop == 0 || rop == 0xFF)) {
+        /* fills and inversions: 32 bits at a time */
+        BYTE *l = surf_line(D, dy, 0) + x0;
+        int o = (int)((DWORD)l & 3) * 8 + (dx & 7), e = o + w - 1, k;
+        DWORD fm = 0xFFFFFFFFUL >> (o & 31), lm = 0xFFFFFFFFUL << (31 - (e & 31));
+        long nl = (e >> 5) - 1, step;
+        if (nl < 0)
+            fm &= lm;
+        if (!D->scanseg && !((D->wbytes) & 3)) {
+            step = (long)D->wbytes * D->planes;
+            for (p = 0; p < D->planes; p++) {
+                BYTE *q = (BYTE *)((DWORD)l & ~3UL) + p * (long)D->wbytes;
+                for (y = dy; y < dy + h; y++, q += step) {
+                    DWORD *a = (DWORD *)q, v = rop == 0x55 || rop == 0xFF ? 0xFF : rop && pat ? pat[p][y & 7] : 0;
+                    v |= v << 8, v |= v << 16;
+                    if (rop == 0x5A || rop == 0x55) {
+                        if (!v)
+                            continue;
+                        *a++ ^= fm;             /* (0 bits of a pattern: below) */
+                        if (v != 0xFFFFFFFFUL) {
+                            a[-1] ^= fm & ~v;
+                            for (k = 0; k < nl; k++)
+                                *a++ ^= v;
+                            if (nl >= 0)
+                                *a ^= lm & v;
+                            continue;
+                        }
+                        for (k = 0; k < nl; k++, a++)
+                            *a = ~*a;
+                        if (nl >= 0)
+                            *a ^= lm;
+                        continue;
+                    }
+                    *a = fm == 0xFFFFFFFFUL ? v : (*a & ~fm) | (v & fm);
+                    a++;
+                    for (k = (int)nl; k >= 4; k -= 4)
+                        a[0] = v, a[1] = v, a[2] = v, a[3] = v, a += 4;
+                    for (; k > 0; k--)
+                        *a++ = v;
+                    if (nl >= 0)
+                        *a = lm == 0xFFFFFFFFUL ? v : (*a & ~lm) | (v & lm);
+                }
+            }
+            return;
+        }
     }
     if (!S) {
         /* no source: hoist VGA plane loop outside scanlines */
@@ -341,9 +407,9 @@ WORD EXPORT BitBlt(LPVOID lpDst, short dx, short dy, LPVOID lpSrc, short sx, sho
     BYTE rop = (BYTE)(rop3 >> 16), pat[4][8];
     int hasS = uses_src(rop) != 0, scr;
     RECT r;
-    if (!surf_get(&D, lpDst))
+    if (!surf_get_lazy(&D, lpDst))
         return 0;
-    if (hasS && !surf_get(&S, lpSrc))
+    if (hasS && !surf_get_lazy(&S, lpSrc))
         return 0;
     if (w <= 0 || h <= 0)
         return 1;
@@ -430,7 +496,7 @@ WORD EXPORT FastBorder(LPRECT rc, short hw, short vh, DWORD rop3, LPVOID lpDev,
     BYTE rop = (BYTE)(rop3 >> 16), pat[4][8];
     RECT parts[4], all;
     int i;
-    if (!surf_get(&D, lpDev) || !rc)
+    if (!surf_get_lazy(&D, lpDev) || !rc)
         return 0;
     all = *rc;
     if (!clip_rect(&all, clip, &D))

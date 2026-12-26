@@ -20,6 +20,8 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt).
 - Requiere un A1200 (AGA) con Kickstart 3.0 o 3.1; se recomiendan 8 MB de Fast.
 - 15 programas recompilados para 68020: Program Manager, File Manager, Notepad,
   Write, Paintbrush, Calculator, Clock, Calendar, Cardfile...
+- Dibuja con el blitter (`display/ablit.c`): rellenos, tramas, copias, scroll,
+  mapas de bits y texto, mientras la CPU sigue trabajando.
 - Busca los programas y juegos de Amiga del disco, los pone en grupos con su
   icono y los lanza como el Workbench. Al cerrarlos vuelve a Windows.
 - No ejecuta los `.EXE` x86 de Windows.
@@ -55,3 +57,10 @@ ROM=kick31.rom tools/uae.sh "" 30   # prueba en FS-UAE
 | `hd/` | la unidad C: |
 
 Licencia: CC0, con las excepciones indicadas en [`LICENSES/`](LICENSES).
+
+## Pruebas del dibujo
+
+- `tools/drawtest.sh 40 3000`: el mismo dibujo aleatorio con blitter y sin él
+  debe dejar la misma pantalla (con `qemu-m68k` y un blitter emulado).
+- `tools/bench.sh NOMBRE MODO`: tiempos en FS-UAE con precisión de ciclos.
+  MODO es `Blitter=` de SYSTEM.INI: 0 sin blitter, 1 cuando compensa, 2 siempre.

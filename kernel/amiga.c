@@ -901,6 +901,9 @@ static void a_wait(long ms)
 
 /* ---- the screen ---- */
 static U32 rgb32[2 + 48];
+#define BLTCHIP 32768L
+static void *bltchip;
+static void a_blit_wait(void);
 static void a_palette(const U8 *p, long n)
 {
     long i;
@@ -918,7 +921,13 @@ static long a_screen(SYSSCREEN *s)
     static const U32 sprite[] = { 3UL << 16 | 17, 0, 0, 0, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0, 0, 0, 0 };
     U32 id = setting("DisplayID=", 16), port, m;
     int k = 0, i;
-    chip = AllocMem(SCRW / 8 * SCRH * 4 + 8, 0x10002UL);    /* MEMF_CHIP | MEMF_CLEAR */
+    /* AGA's 64-bit bitplane fetches (SetPatch's work, but it may not have
+       run): without them the display takes most of the chip memory's time */
+    call(Gfx, -888, 0xFFFFFFFFUL, 0, 0, 0, 0, 0, 0);        /* SetChipRev(SETCHIPREV_BEST) */
+    chip = AllocMem(SCRW / 8 * SCRH * 4 + 16, 0x10002UL);   /* MEMF_CHIP | MEMF_CLEAR */
+    if (B(Gfx, 236) & 1)                /* ChipRevBits0: blits of any size (ECS, AGA) */
+        bltchip = AllocMem(BLTCHIP, 2);
+    s->chip = bltchip, s->chipsize = bltchip ? BLTCHIP : 0;
     ptrchip = AllocMem(256, 0x10002UL);
     if (!chip || !ptrchip)
         return 0;
@@ -1122,12 +1131,43 @@ static long a_input(SYSEVENT *e)
 }
 
 static void a_flush(void *p, U32 n) { call(Exec, -642, n, 0x808, 0, 0, P(p), 0, 0); }
+/* The blitter's registers directly, between graphics.library's OwnBlitter
+   and DisownBlitter, as programs that share it do. */
+#define GFX0(off) do { register void *a6 __asm__("a6") = Gfx; \
+    __asm__ volatile("jsr %c1(%0)" : : "a"(a6), "i"(off) : "d0", "d1", "a0", "a1", "cc", "memory"); } while (0)
+#define CUSTOM(o) (0xDFF000UL + (o))
+static void a_blit_wait(void)
+{
+    (void)*(volatile U8 *)CUSTOM(2);    /* (the first reading can be too early) */
+    if (*(volatile U8 *)CUSTOM(2) & 0x40)
+        GFX0(-228);                     /* WaitBlit */
+}
+static void a_blit(const SYSBLIT *b, long n)
+{
+    GFX0(-456);                         /* OwnBlitter */
+    for (; n > 0; n--, b++) {
+        a_blit_wait();
+        *(volatile U32 *)CUSTOM(0x40) = *(const U32 *)&b->con0;
+        *(volatile U32 *)CUSTOM(0x44) = *(const U32 *)&b->afwm;
+        *(volatile U32 *)CUSTOM(0x48) = P(b->c);
+        *(volatile U32 *)CUSTOM(0x4C) = P(b->b);
+        *(volatile U32 *)CUSTOM(0x50) = P(b->a);
+        *(volatile U32 *)CUSTOM(0x54) = P(b->d);
+        *(volatile U32 *)CUSTOM(0x60) = *(const U32 *)&b->cmod;
+        *(volatile U32 *)CUSTOM(0x64) = *(const U32 *)&b->amod;
+        *(volatile U32 *)CUSTOM(0x70) = *(const U32 *)&b->cdat;
+        *(volatile U16 *)CUSTOM(0x74) = b->adat;
+        *(volatile U16 *)CUSTOM(0x5C) = b->h;
+        *(volatile U16 *)CUSTOM(0x5E) = b->w;       /* starts it */
+    }
+    GFX0(-462);                         /* DisownBlitter: it may still run */
+}
 static void a_exit(long c) { ami_done(); }
 
 static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_input, a_tochar, a_screen,
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
-    a_volume, a_exec, a_exit, a_flush };
+    a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait };
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { kernel_main(&S, 0); }
 
@@ -1170,6 +1210,10 @@ void ami_close(void)
     for (i = 0; i < NFIND; i++)
         if (fnd[i].lock)
             UnLock(fnd[i].lock);
+    if (bltchip) {
+        a_blit_wait();
+        FreeMem(bltchip, BLTCHIP);
+    }
     if (win) {
         call(Int, -60, 0, 0, 0, 0, P(win), 0, 0);       /* ClearPointer */
         call(Int, -72, 0, 0, 0, 0, P(win), 0, 0);       /* CloseWindow */
@@ -1184,7 +1228,7 @@ void ami_close(void)
         call(Int, -66, 0, 0, 0, 0, P(s), 0, 0);         /* CloseScreen */
     }
     if (chip)
-        FreeMem(chip, SCRW / 8 * SCRH * 4 + 8);
+        FreeMem(chip, SCRW / 8 * SCRH * 4 + 16);
     if (ptrchip)
         FreeMem(ptrchip, 256);
     if (pool)

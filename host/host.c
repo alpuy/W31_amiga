@@ -156,11 +156,49 @@ static long h_tochar(long s, long sh)
     if (s >= 'a' && s <= 'z' && (sh & 1)) return s - 32;
     return s >= 32 ? s : 0;
 }
-static unsigned char scrmem[480 * 320L];
+static unsigned char scrmem_[480 * 320L + 16], chipmem[32768];
+#define scrmem (scrmem_ + 8)
+/* the blitter, as the Hardware Reference Manual describes it: to test
+   display/ablit.c. A write outside the screen ends the run. */
+static void h_blit(const SYSBLIT *q, long n)
+{
+    for (; n-- > 0; q++) {
+        unsigned char *a = q->a, *b = q->b, *c = q->c, *d = q->d, *pend = 0;
+        long y, x, k, desc = q->con1 & 2, st = desc ? -2 : 2, sg = desc ? -1 : 1;
+        unsigned long pa = 0, pb = 0, va, vb, A, B, C, D, pv = 0;
+        int as = q->con0 >> 12, bs = q->con1 >> 12;
+        for (y = 0; y < q->h; y++) {
+            for (x = 0; x < q->w; x++) {
+                if (q->con0 & 0x800) va = *(unsigned short *)a, a += st; else va = q->adat;
+                if (q->con0 & 0x400) vb = *(unsigned short *)b, b += st; else vb = q->bdat;
+                if (q->con0 & 0x200) C = *(unsigned short *)c, c += st; else C = q->cdat;
+                if (x == 0) va &= q->afwm;
+                if (x == q->w - 1) va &= q->alwm;
+                if (desc) A = ((va << 16 | pa) << as) >> 16, B = ((vb << 16 | pb) << bs) >> 16;
+                else A = (pa << 16 | va) >> as, B = (pb << 16 | vb) >> bs;
+                if (!(q->con0 & 0x400)) B = vb;
+                A &= 0xFFFF, B &= 0xFFFF, pa = va, pb = vb;
+                for (D = 0, k = 0; k < 8; k++)
+                    if (q->con0 >> k & 1)
+                        D |= (k & 4 ? A : ~A) & (k & 2 ? B : ~B) & (k & 1 ? C : ~C);
+                if (pend) *(unsigned short *)pend = pv;         /* one word late */
+                pend = d, pv = D & 0xFFFF, d += st;
+                if (pend < scrmem || pend >= scrmem + 480 * 320L) {
+                    h_log("BLIT OUTSIDE\n");
+                    sc(1, 9, 0, 0, 0, 0);
+                }
+            }
+            a += sg * q->amod, b += sg * q->bmod, c += sg * q->cmod, d += sg * q->dmod;
+        }
+        if (pend) *(unsigned short *)pend = pv;
+    }
+}
+static void h_blit_wait(void) {}
 static long h_screen(SYSSCREEN *s)
 {
     planes = scrmem;
     s->planes = planes, s->width = 640, s->height = 480, s->rowbytes = 80;
+    s->chip = chipmem, s->chipsize = sizeof chipmem;
     return 1;
 }
 static void h_palette(const unsigned char *p, long n) { long i; for (i = 0; i < n * 3; i++) pal[i] = p[i]; }
@@ -268,6 +306,6 @@ static void h_flush(void *p, unsigned long n) {}
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }
