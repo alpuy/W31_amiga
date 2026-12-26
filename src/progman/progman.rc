@@ -1,0 +1,381 @@
+/*
+ * progman.rc - Program Manager resources.
+ *
+ * Menus, accelerators, and dialog layouts match Windows 3.1's Program
+ * Manager as observed (SNAP.EXE screenshots and window dumps). Dialog
+ * units follow from the observed pixel rectangles with the dialog font
+ * (8 pt MS Sans Serif: base units 7 x 13 at 96 dpi). Control IDs are the
+ * observed ones, and every dialog sits at (23, 20). Text that names
+ * Microsoft products, the copyright, and all artwork are our own.
+ */
+#include <windows.h>
+#include "progman.h"
+
+/* the stock icons, IDs 1..46 in index order (see progman.h). The 2.x
+   build carries them too: Windows 2.x's LoadIcon can't read them, but
+   Program Manager reads them itself (iconx.c), so Change Icon offers the
+   same set on 2.x and 3.x. */
+1  ICON "stock00.ico"
+2  ICON "stock01.ico"
+3  ICON "stock02.ico"
+4  ICON "stock03.ico"
+5  ICON "stock04.ico"
+6  ICON "stock05.ico"
+7  ICON "stock06.ico"
+8  ICON "stock07.ico"
+9  ICON "stock08.ico"
+10 ICON "stock09.ico"
+11 ICON "stock10.ico"
+12 ICON "stock11.ico"
+13 ICON "stock12.ico"
+14 ICON "stock13.ico"
+15 ICON "stock14.ico"
+16 ICON "stock15.ico"
+17 ICON "stock16.ico"
+18 ICON "stock17.ico"
+19 ICON "stock18.ico"
+20 ICON "stock19.ico"
+21 ICON "stock20.ico"
+22 ICON "stock21.ico"
+23 ICON "stock22.ico"
+24 ICON "stock23.ico"
+25 ICON "stock24.ico"
+26 ICON "stock25.ico"
+27 ICON "stock26.ico"
+28 ICON "stock27.ico"
+29 ICON "stock28.ico"
+30 ICON "stock29.ico"
+31 ICON "stock30.ico"
+32 ICON "stock31.ico"
+33 ICON "stock32.ico"
+34 ICON "stock33.ico"
+35 ICON "stock34.ico"
+36 ICON "stock35.ico"
+37 ICON "stock36.ico"
+38 ICON "stock37.ico"
+39 ICON "stock38.ico"
+40 ICON "stock39.ico"
+41 ICON "stock40.ico"
+42 ICON "stock41.ico"
+43 ICON "stock42.ico"
+44 ICON "stock43.ico"
+45 ICON "stock44.ico"
+46 ICON "stock45.ico"
+
+IDM_MAIN MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New...",                     IDM_NEW
+        MENUITEM "&Open\tEnter",                IDM_OPEN
+        MENUITEM "&Move...\tF7",                IDM_MOVE
+        MENUITEM "&Copy...\tF8",                IDM_COPY
+        MENUITEM "&Delete\tDel",                IDM_DELETE
+        MENUITEM "&Properties...\tAlt+Enter",   IDM_PROPERTIES
+        MENUITEM SEPARATOR
+        MENUITEM "&Run...",                     IDM_RUN
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit",                       IDM_EXIT
+    END
+    POPUP "&Options"
+    BEGIN
+        MENUITEM "&Auto Arrange",               IDM_AUTOARRANGE
+        MENUITEM "&Minimize on Use",            IDM_MINONRUN
+        MENUITEM "&Save Settings on Exit",      IDM_SAVESETTINGS
+    END
+    POPUP "&Window"
+    BEGIN
+        MENUITEM "&Cascade\tShift+F5",          IDM_CASCADE
+        MENUITEM "&Tile\tShift+F4",             IDM_TILE
+        MENUITEM "&Arrange Icons",              IDM_ARRANGE
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Contents",                   IDM_HELPCONTENTS
+        MENUITEM "&Search for Help on...",      IDM_HELPSEARCH
+        MENUITEM SEPARATOR
+        MENUITEM "&How to Use Help",            IDM_HELPHELP
+        MENUITEM "&w16 Tutorial",               IDM_TUTORIAL
+        MENUITEM SEPARATOR
+        MENUITEM "&About Program Manager...",   IDM_ABOUT
+    END
+END
+
+IDA_MAIN ACCELERATORS
+BEGIN
+    VK_F1,      IDM_HELPCONTENTS,   VIRTKEY
+    VK_RETURN,  IDM_OPEN,           VIRTKEY
+    VK_F7,      IDM_MOVE,           VIRTKEY
+    VK_F8,      IDM_COPY,           VIRTKEY
+    VK_DELETE,  IDM_DELETE,         VIRTKEY
+    VK_RETURN,  IDM_PROPERTIES,     VIRTKEY, ALT
+    VK_F5,      IDM_CASCADE,        VIRTKEY, SHIFT
+    VK_F4,      IDM_TILE,           VIRTKEY, SHIFT
+END
+
+STRINGTABLE
+BEGIN
+    IDS_APPNAME,        "Program Manager"
+    IDS_NOTYET,         "This command is not implemented yet."
+    IDS_EXECFAIL,       "Cannot run program or open document: %s"
+    IDS_EXIT,           "E&xit"
+    IDS_EXITWINDOWS,    "E&xit w16..."
+    IDS_DELETE,         "Delete"
+    IDS_DELITEM,        "Are you sure you want to delete the item '%s'?"
+    IDS_DELGROUP,       "Are you sure you want to delete the group '%s'?"
+    IDS_NOGROUP,        "There is no program group to add the item to."
+    IDS_HOTKEYNONE,     "None"
+    IDS_CANTWRITE,      "Cannot write the group file %s."
+    IDS_DLGFAIL,        "The dialog box could not be opened."
+    IDS_MOVETITLE,      "Move Program Item"
+    IDS_COPYTITLE,      "Copy Program Item:"
+    IDS_MOVELABEL,      "Move Program Item:"
+    IDS_COPYLABEL,      "Copy Program Item:"
+    IDS_NOICONS,        "%s contains no icons."
+    IDS_BROWSE,         "Browse"
+    IDS_FILTER_PROGRAMS, "Programs|*.exe;*.pif;*.com;*.bat|All Files (*.*)|*.*|"
+    IDS_FILTER_ICONS,   "Icon Files|*.ico;*.exe;*.dll|Programs (*.exe)|*.exe|Libraries (*.dll)|*.dll|Icons (*.ico)|*.ico|All Files (*.*)|*.*|"
+    IDS_FILENOTFOUND,   "%s\nFile not found."
+    IDS_ABOUTMEM,       "%s KB Free"
+    IDS_INVALIDPATH,    "Invalid Path"
+    IDS_NOASSOC,        "There is no association for %s."
+    IDS_EXECERROR,      "Application Execution Error"
+    IDS_EXECNOTFOUND,   "Cannot find file %s (or one of its components). Check to ensure the path and filename are correct and that all required libraries are available."
+    IDS_NOASSOCRUN,     "No application is associated with the specified file. Create an association by using File Manager."
+    IDS_EXECDENIED,     "Access to the specified device, path, or file is denied."
+    IDS_EXECWIN32,      "Cannot run %s. This 32-bit program requires Win32s, which is not installed."
+    IDS_GROUPERROR,     "Group File Error"
+    IDS_GROUPDAMAGED,   "Program-group file '%s' is invalid or damaged. Recreate the group."
+    IDS_GROUPMISSING,   "Cannot open program-group file '%s'.\nDo you want Program Manager to try to load it in the future?"
+    IDS_DUPKEYTITLE,    "Duplicate Shortcut Key"
+    IDS_DUPKEY,         "Item '%s' in group '%s'  is using the same shortcut key: Press OK to accept this or Cancel to select a new key."
+END
+
+/* New Program Object (observed: 162 x 63 units; IDs 99/116/117/1/2/126) */
+IDD_NEW DIALOG 23, 20, 162, 63
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "New Program Object"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    GROUPBOX        "New", IDC_STATIC, 9, 6, 95, 41, WS_GROUP
+    CONTROL         "Program &Group", IDC_NEWGROUP, "Button",
+                    PM_RADIO | WS_GROUP, 16, 16, 82, 12
+    CONTROL         "Program &Item", IDC_NEWITEM, "Button",
+                    PM_RADIO | WS_TABSTOP, 16, 29, 82, 12
+    DEFPUSHBUTTON   "OK", IDOK, 115, 6, 40, 14, WS_GROUP
+    PUSHBUTTON      "Cancel", IDCANCEL, 115, 23, 40, 14, WS_GROUP
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 115, 43, 40, 14, WS_GROUP
+END
+
+/* Program Group Properties (observed: 226 x 63 units at (23, 21)) */
+IDD_GROUPPROPS DIALOG 23, 21, 226, 63
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Program Group Properties"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    CONTROL         "&Description:", IDC_STATIC, "Static", SS_LEFT, 5, 9, 45, 10
+    EDITTEXT        IDC_DESC, 54, 7, 119, 12, ES_AUTOHSCROLL
+    CONTROL         "&Group File:", IDC_STATIC, "Static", SS_LEFT, 5, 24, 45, 10
+    EDITTEXT        IDC_GROUPFILE, 54, 22, 119, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    DEFPUSHBUTTON   "OK", IDOK, 180, 6, 40, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 180, 23, 40, 14
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 180, 43, 40, 14
+END
+
+#ifndef W16_WIN2
+/* Program Item Properties (observed: 251 x 97 units) */
+IDD_ITEMPROPS DIALOG 23, 20, 251, 97
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Program Item Properties"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    CONTROL         "&Description:", IDC_STATIC, "Static", SS_LEFT, 5, 10, 60, 10
+    EDITTEXT        IDC_DESC, 77, 6, 105, 12, ES_AUTOHSCROLL
+    CONTROL         "&Command Line:", IDC_STATIC, "Static", SS_LEFT, 5, 23, 67, 10
+    EDITTEXT        IDC_CMDLINE, 77, 20, 105, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "&Working Directory:", IDC_WORKDIR_LABEL, "Static", SS_LEFT, 5, 36, 71, 10
+    EDITTEXT        IDC_WORKDIR, 77, 34, 105, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "&Shortcut Key:", IDC_STATIC, "Static", SS_LEFT, 5, 50, 63, 10
+    CONTROL         "", IDC_HOTKEY, "pmhotkey", WS_BORDER | WS_TABSTOP, 77, 49, 105, 12
+    CONTROL         "&Run Minimized", IDC_ITEMMIN, "Button",
+                    PM_CHECK | WS_TABSTOP, 77, 65, 111, 12
+    DEFPUSHBUTTON   "OK", IDOK, 191, 6, 55, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 191, 23, 55, 14
+    PUSHBUTTON      "&Browse...", IDC_BROWSE, 191, 43, 55, 14
+    PUSHBUTTON      "Change &Icon...", IDC_CHANGEICON, 191, 60, 55, 14
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 191, 77, 55, 14
+    CONTROL         "", IDC_ITEMICON, "Static", SS_ICON, 24, 65, 18, 20
+END
+#else
+/* Windows 2.x: the system font is wider, so labels get more room */
+IDD_ITEMPROPS DIALOG 23, 20, 251, 97
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Program Item Properties"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    CONTROL         "&Description:", IDC_STATIC, "Static", SS_LEFT, 5, 10, 76, 10
+    EDITTEXT        IDC_DESC, 83, 6, 100, 12, ES_AUTOHSCROLL
+    CONTROL         "&Command Line:", IDC_STATIC, "Static", SS_LEFT, 5, 23, 76, 10
+    EDITTEXT        IDC_CMDLINE, 83, 20, 100, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "&Working Directory:", IDC_WORKDIR_LABEL, "Static", SS_LEFT, 5, 36, 76, 10
+    EDITTEXT        IDC_WORKDIR, 83, 34, 100, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "&Shortcut Key:", IDC_STATIC, "Static", SS_LEFT, 5, 50, 76, 10
+    CONTROL         "", IDC_HOTKEY, "pmhotkey", WS_BORDER | WS_TABSTOP, 83, 49, 100, 12
+    CONTROL         "&Run Minimized", IDC_ITEMMIN, "Button",
+                    PM_CHECK | WS_TABSTOP, 83, 65, 100, 12
+    DEFPUSHBUTTON   "OK", IDOK, 191, 6, 55, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 191, 23, 55, 14
+    PUSHBUTTON      "&Browse...", IDC_BROWSE, 191, 43, 55, 14
+    PUSHBUTTON      "Change &Icon...", IDC_CHANGEICON, 191, 60, 55, 14
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 191, 77, 55, 14
+    CONTROL         "", IDC_ITEMICON, "pmicon", 0, 24, 65, 18, 20
+END
+#endif
+
+/* observed: 210 x 81 units, controls 99/119/105/1/2/112/126 */
+IDD_RUN DIALOG 23, 20, 210, 81
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Run"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    LTEXT           "&Command Line:", 99, 3, 12, 60, 10, WS_GROUP
+    EDITTEXT        IDC_RUNCMD, 3, 23, 134, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "Run &Minimized", IDC_RUNMIN, "Button",
+                    PM_CHECK | WS_TABSTOP, 3, 42, 71, 12
+    DEFPUSHBUTTON   "OK", IDOK, 165, 6, 40, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 165, 23, 40, 14
+    PUSHBUTTON      "&Browse...", IDC_BROWSE, 165, 40, 40, 14
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 165, 61, 40, 14
+END
+
+/* The Windows 2.x build's About box (3.x uses SHELL's ShellAbout, as the
+   original does). Laid out after ShellAbout's: the program's name and
+   version, then the free memory. */
+#ifdef W16_WIN2
+IDD_ABOUT DIALOG 23, 20, 220, 96
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "About Program Manager"
+BEGIN
+    LTEXT           "w16 Program Manager", -1, 45, 8, 127, 10, SS_NOPREFIX
+    LTEXT           "Version 3.1", -1, 45, 18, 100, 10, SS_NOPREFIX
+    LTEXT           "A clean-room reimplementation, part of w16.", -1,
+                    45, 28, 145, 20, SS_NOPREFIX
+    LTEXT           "Windows 2.x", -1, 45, 56, 120, 10, SS_NOPREFIX
+    LTEXT           "Memory:", -1, 45, 66, 60, 10, SS_NOPREFIX
+    LTEXT           "", IDC_ABOUTMEM, 110, 66, 90, 10, SS_NOPREFIX
+    DEFPUSHBUTTON   "OK", IDOK, 177, 8, 36, 14
+END
+#endif
+
+/* Move/Copy Program Item (observed: 200 x 64 units, IDs 115/117/99/116/
+   99/118/1/2/126; caption and first label set by the program) */
+#ifndef W16_WIN2
+IDD_MOVECOPY DIALOG 23, 20, 200, 64
+#else
+IDD_MOVECOPY DIALOG 23, 20, 200, 90
+#endif
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Move Program Item"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    CONTROL         "Move Program Item:", IDC_MC_LABEL, "Static", SS_LEFT, 5, 3, 70, 10
+    CONTROL         "", IDC_MC_ITEM, "Static", SS_LEFTNOWORDWRAP | SS_NOPREFIX, 80, 3, 73, 10
+    CONTROL         "From Program Group:", IDC_STATIC, "Static", SS_LEFT, 5, 13, 74, 10
+    CONTROL         "", IDC_MC_GROUP, "Static", SS_LEFTNOWORDWRAP | SS_NOPREFIX, 80, 13, 73, 10
+    CONTROL         "&To Group:", IDC_STATIC, "Static", SS_LEFT, 5, 25, 45, 10
+#ifndef W16_WIN2
+    CONTROL         "", IDC_MC_TO, "ComboBox",
+                    CBS_DROPDOWNLIST | CBS_SORT | CBS_HASSTRINGS | WS_TABSTOP, 5, 37, 130, 60
+#else
+    CONTROL         "", IDC_MC_TO, "ListBox",
+                    LBS_SORT | WS_BORDER | WS_VSCROLL | WS_TABSTOP, 5, 37, 130, 48
+#endif
+    DEFPUSHBUTTON   "OK", IDOK, 154, 6, 40, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 154, 23, 40, 14
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 154, 44, 40, 14
+END
+
+/* Exit Windows (observed: a system-modal dialog in the dialog font,
+   centred on the screen; measured from screenshots, about 160 x 50
+   units). Shown when Program Manager is the shell. */
+IDD_EXITWIN DIALOG 0, 0, 160, 50
+STYLE DS_MODALFRAME | DS_SYSMODAL | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Exit w16"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    CONTROL         "", IDC_EXITICON, "Static", SS_ICON, 5, 5, 18, 20
+    CONTROL         "This will end your w16 session.", IDC_STATIC, "Static",
+                    SS_LEFT | SS_NOPREFIX, 30, 10, 125, 10
+    DEFPUSHBUTTON   "OK", IDOK, 30, 30, 40, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 90, 30, 40, 14
+END
+
+/* Change Icon (observed: 222 x 82 units, at screen 152,135 over the
+   item dialog; IDs 99/100/99/102/1/2/112/126; the list at 244,213 210x54;
+   the icon list is an owner-drawn, multi-column list box with a
+   horizontal scroll bar). Windows 2.x has neither owner-drawn nor
+   multi-column list boxes: its build uses its own icon strip, pmiconlist
+   (dialogs.c). */
+IDD_CHGICON DIALOG 25, 22, 222, 82
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Change Icon"
+#ifndef W16_WIN2
+FONT 8, "MS Sans Serif"
+#endif
+BEGIN
+    CONTROL         "&File Name:", IDC_STATIC, "Static", SS_LEFT, 5, 7, 43, 10
+    EDITTEXT        IDC_ICONFILE, 50, 6, 120, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "&Current Icon:", IDC_STATIC, "Static", SS_LEFT, 5, 22, 79, 10
+#ifndef W16_WIN2
+    CONTROL         "", IDC_ICONLIST, "ListBox",
+                    LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_NOINTEGRALHEIGHT | LBS_MULTICOLUMN |
+                    LBS_DISABLENOSCROLL | WS_BORDER | WS_HSCROLL | WS_TABSTOP, 50, 34, 119, 32
+#else
+    CONTROL         "", IDC_ICONLIST, "pmiconlist", WS_BORDER | WS_HSCROLL | WS_TABSTOP,
+                    50, 34, 119, 32
+#endif
+    DEFPUSHBUTTON   "OK", IDOK, 178, 6, 40, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 178, 23, 40, 14
+    PUSHBUTTON      "&Browse...", IDC_BROWSE, 178, 43, 40, 14
+    PUSHBUTTON      "&Help", IDC_HELPBTN, 178, 60, 40, 14
+END
+
+#ifdef W16_WIN2
+/* Browse, for Windows 2.x (no COMMDLG): COMMDLG's Open dialog as observed
+   on Windows 3.1 (its pixel layout halved into 2.x dialog units, and its
+   control IDs), with our own folder tree and drop-down lists. */
+IDD_BROWSE DIALOG 32, 10, 232, 113
+STYLE DS_MODALFRAME | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Browse"
+BEGIN
+    CONTROL         "File &Name:", 0x442, "Static", SS_LEFT, 6, 6, 80, 8
+    EDITTEXT        0x480, 5, 14, 80, 12, ES_AUTOHSCROLL | ES_OEMCONVERT
+    CONTROL         "", 0x460, "ListBox", LBS_SORT | LBS_NOTIFY | WS_VSCROLL | WS_BORDER |
+                    WS_TABSTOP, 5, 29, 80, 55
+    CONTROL         "&Directories:", -1, "Static", SS_LEFT, 97, 6, 80, 8
+    CONTROL         "", 0x440, "Static", SS_LEFT | SS_NOPREFIX, 97, 16, 80, 8
+    CONTROL         "", 0x461, "pmdirlist", WS_VSCROLL | WS_BORDER | WS_TABSTOP,
+                    96, 29, 82, 55
+    CONTROL         "List Files of &Type:", 0x441, "Static", SS_LEFT, 6, 87, 80, 8
+    CONTROL         "", 0x470, "pmcombo", WS_TABSTOP, 5, 96, 80, 12
+    CONTROL         "Dri&ves:", 0x443, "Static", SS_LEFT, 97, 87, 80, 8
+    CONTROL         "", 0x471, "pmcombo", CBS_OWNERDRAWFIXED | WS_TABSTOP, 96, 96, 82, 12
+    DEFPUSHBUTTON   "OK", IDOK, 184, 6, 44, 14
+    PUSHBUTTON      "Cancel", IDCANCEL, 184, 22, 44, 14
+    PUSHBUTTON      "&Help", 0x40E, 184, 40, 44, 14
+END
+#endif

@@ -1,0 +1,12 @@
+during GIMPLE pass: ivopts
+user/init.c: In function 'make_sysbrushes':
+user/init.c:123:6: internal compiler error: in immed_wide_int_const_1, at emit-rtl.cc:661
+  123 | void make_sysbrushes(void)
+      |      ^~~~~~~~~~~~~~~
+0x7fa2bbc2a1c9 __libc_start_call_main
+	../sysdeps/nptl/libc_start_call_main.h:58
+0x7fa2bbc2a28a __libc_start_main_impl
+	../csu/libc-start.c:360
+Please submit a full bug report, with preprocessed source (by using -freport-bug).
+Please include the complete backtrace with any bug report.
+See <file:///usr/share/doc/gcc-13/README.Bugs> for instructions.

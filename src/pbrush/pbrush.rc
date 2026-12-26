@@ -1,0 +1,229 @@
+/* pbrush.rc - w16 Paintbrush's resources: its icon (w16's own art,
+ * tools/mkpbicon.py), the menu PBRUSH2 and the accelerators as 3.1's
+ * Paintbrush shows them (PB1). */
+#include <windows.h>
+#include "pbrush.h"
+
+PBRUSH ICON pbrush.ico
+PBTOOLS BITMAP pbtools.bmp
+
+PBRUSH2 MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&New", CMD_NEW
+        MENUITEM "&Open...", CMD_OPEN
+        MENUITEM "&Save\tCtrl+S", CMD_SAVE
+        MENUITEM "Save &As...", CMD_SAVEAS
+        MENUITEM SEPARATOR
+        MENUITEM "Page Se&tup...", CMD_PAGESETUP
+        MENUITEM "&Print...", CMD_PRINT
+        MENUITEM "P&rint Setup...", CMD_PRINTSETUP
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit", CMD_EXIT
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Undo\tCtrl+Z", CMD_UNDO
+        MENUITEM SEPARATOR
+        MENUITEM "Cu&t\tCtrl+X", CMD_CUT, GRAYED
+        MENUITEM "&Copy\tCtrl+C", CMD_COPY, GRAYED
+        MENUITEM "&Paste\tCtrl+V", CMD_PASTE, GRAYED
+        MENUITEM SEPARATOR
+        MENUITEM "C&opy To...", CMD_COPYTO, GRAYED
+        MENUITEM "Paste &From...", CMD_PASTEFROM
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "Zoom &In\tCtrl+N", CMD_ZOOMIN
+        MENUITEM "Zoom &Out\tCtrl+O", CMD_ZOOMOUT
+        MENUITEM "&View Picture\tCtrl+P", CMD_VIEWPIC
+        MENUITEM SEPARATOR
+        MENUITEM "&Tools and Linesize", CMD_TOOLS
+        MENUITEM "&Palette", CMD_PALETTE
+        MENUITEM SEPARATOR
+        MENUITEM "&Cursor Position", CMD_CURSORPOS
+    END
+    POPUP "&Text"
+    BEGIN
+        MENUITEM "&Regular", CMD_REGULAR
+        MENUITEM SEPARATOR
+        MENUITEM "&Bold\tCtrl+B", CMD_BOLD
+        MENUITEM "&Italic\tCtrl+I", CMD_ITALIC
+        MENUITEM "&Underline\tCtrl+U", CMD_UNDERLINE
+        MENUITEM SEPARATOR
+        MENUITEM "&Outline", CMD_OUTLINE
+        MENUITEM "&Shadow", CMD_SHADOW
+        MENUITEM SEPARATOR
+        MENUITEM "&Fonts...", CMD_FONTS
+    END
+    POPUP "&Pick", GRAYED
+    BEGIN
+        MENUITEM "Flip &Horizontal", CMD_FLIPH
+        MENUITEM "Flip &Vertical", CMD_FLIPV
+        MENUITEM "&Inverse", CMD_INVERSE
+        MENUITEM SEPARATOR
+        MENUITEM "&Shrink + Grow", CMD_SHRINKGROW
+        MENUITEM "&Tilt", CMD_TILT
+        MENUITEM SEPARATOR
+        MENUITEM "&Clear", CMD_CLEAR
+    END
+    POPUP "&Options"
+    BEGIN
+        MENUITEM "&Image Attributes...", CMD_ATTRIBS
+        MENUITEM "&Brush Shapes...", CMD_BRUSHES
+        MENUITEM "&Edit Colors...", CMD_EDITCOLORS
+        MENUITEM "&Get Colors...", CMD_GETCOLORS
+        MENUITEM "&Save Colors...", CMD_SAVECOLORS
+        MENUITEM SEPARATOR
+        MENUITEM "&Omit Picture Format", CMD_OMITPIC
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&Contents", CMD_HELPINDEX
+        MENUITEM "&Search for Help On...", CMD_HELPSEARCH
+        MENUITEM "&How to Use Help", CMD_HELPHELP
+        MENUITEM SEPARATOR
+        MENUITEM "&About Paintbrush...", CMD_ABOUT
+    END
+END
+
+PBRUSH ACCELERATORS
+BEGIN
+    "^S", CMD_SAVE
+    "^Z", CMD_UNDO
+    VK_BACK, CMD_UNDO, VIRTKEY, ALT
+    "^X", CMD_CUT
+    "^C", CMD_COPY
+    "^V", CMD_PASTE
+    "^N", CMD_ZOOMIN
+    "^O", CMD_ZOOMOUT
+    "^P", CMD_VIEWPIC
+    "^B", CMD_BOLD
+    "^I", CMD_ITALIC
+    "^U", CMD_UNDERLINE
+    VK_F1, CMD_HELPINDEX, VIRTKEY
+END
+
+/* The Options dialogs and the cursor position window, laid out as 3.1's
+   Paintbrush's (PB2: their controls' places converted to dialog units,
+   MS Sans Serif 8 bold's base units 7 by 13; IDs and styles as shown). */
+ATTRIBS DIALOG 0, 0, 181, 119
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Image Attributes"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "&Width:", -1, 7, 21, 24, 9
+    EDITTEXT ID_WIDTH, 35, 21, 32, 12, ES_LEFT | WS_TABSTOP
+    LTEXT "&Height:", -1, 5, 45, 28, 9
+    EDITTEXT ID_HEIGHT, 35, 43, 32, 12, ES_LEFT | WS_TABSTOP
+    GROUPBOX "&Units", -1, 79, 10, 43, 55
+    CONTROL "in", ID_IN, "Button", BS_RADIOBUTTON | WS_TABSTOP | WS_GROUP, 87, 21, 28, 12
+    CONTROL "cm", ID_CM, "Button", BS_RADIOBUTTON, 87, 34, 27, 12
+    CONTROL "pels", ID_PELS, "Button", BS_RADIOBUTTON, 87, 50, 28, 12
+    GROUPBOX "C&olors", ID_COLORSGRP, 8, 69, 111, 43, WS_GROUP
+    CONTROL "Black and White", ID_BW, "Button", BS_RADIOBUTTON | WS_GROUP, 17, 82, 99, 12
+    CONTROL "Colors", ID_COLOR, "Button", BS_RADIOBUTTON | WS_TABSTOP, 17, 96, 37, 12
+    DEFPUSHBUTTON "OK", IDOK, 128, 3, 46, 16, WS_GROUP
+    PUSHBUTTON "Cancel", IDCANCEL, 128, 26, 46, 16, WS_GROUP
+    PUSHBUTTON "&Default", ID_DEFAULT, 128, 58, 46, 16, WS_GROUP
+END
+
+BRUSHES DIALOG 0, 0, 169, 74
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Brush Shapes"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "", ID_SHAPE0, "Button", BS_OWNERDRAW | WS_TABSTOP | WS_GROUP, 12, 13, 24, 24
+    CONTROL "", ID_SHAPE0 + 1, "Button", BS_OWNERDRAW, 36, 13, 24, 24
+    CONTROL "", ID_SHAPE0 + 2, "Button", BS_OWNERDRAW, 60, 13, 24, 24
+    CONTROL "", ID_SHAPE0 + 3, "Button", BS_OWNERDRAW, 84, 13, 24, 24
+    CONTROL "", ID_SHAPE0 + 4, "Button", BS_OWNERDRAW, 108, 13, 24, 24
+    CONTROL "", ID_SHAPE0 + 5, "Button", BS_OWNERDRAW, 132, 13, 24, 24
+    PUSHBUTTON "OK", IDOK, 13, 50, 46, 16, WS_GROUP
+    PUSHBUTTON "Cancel", IDCANCEL, 75, 50, 46, 16
+END
+
+EDITCOLORS DIALOG 0, 0, 205, 82
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Edit Colors"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "&Red", -1, 4, 7, 24, 9
+    SCROLLBAR ID_RBAR, 28, 7, 126, 12, WS_TABSTOP | WS_GROUP
+    LTEXT "&Green", -1, 4, 26, 24, 9
+    SCROLLBAR ID_GBAR, 28, 26, 126, 12, WS_TABSTOP
+    LTEXT "&Blue", -1, 4, 42, 24, 10
+    SCROLLBAR ID_BBAR, 28, 43, 126, 12, WS_TABSTOP
+    EDITTEXT ID_REDIT, 157, 7, 18, 12, ES_LEFT | WS_TABSTOP
+    EDITTEXT ID_GEDIT, 157, 26, 18, 12, ES_LEFT | WS_TABSTOP
+    EDITTEXT ID_BEDIT, 157, 43, 18, 12, ES_LEFT | WS_TABSTOP
+    CONTROL "", ID_SAMPLE, "Button", BS_OWNERDRAW, 177, 11, 24, 32
+    DEFPUSHBUTTON "OK", IDOK, 23, 61, 46, 16, WS_GROUP
+    PUSHBUTTON "Cancel", IDCANCEL, 79, 61, 46, 16, WS_GROUP
+    PUSHBUTTON "R&eset", ID_DEFAULT, 133, 61, 46, 16, WS_GROUP
+END
+
+CURSORPOS DIALOG 0, 0, 36, 8
+STYLE WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE
+FONT 8, "MS Sans Serif"
+BEGIN
+    RTEXT "", ID_XPOS, 0, 0, 16, 8
+    RTEXT ",", ID_COMMA, 16, 0, 4, 8
+    RTEXT "", ID_YPOS, 20, 0, 16, 8
+END
+
+/* Page Setup and Print, laid out as 3.1's (PB3: the places converted to
+   dialog units, the IDs and styles as shown); the printing dialog is
+   w16's own (UNVERIFIED 3.1's). */
+PAGESETUP DIALOG 0, 0, 186, 118
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Page Setup"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CONTROL "Margins", -1, "Button", BS_GROUPBOX, 4, 53, 126, 56
+    CONTROL "&Top:", 151, "Static", SS_LEFT, 7, 71, 18, 10
+    EDITTEXT 126, 27, 69, 32, 12, ES_LEFT | WS_TABSTOP
+    CONTROL "&Bottom:", 152, "Static", SS_LEFT, 63, 71, 28, 10
+    EDITTEXT 138, 93, 69, 32, 12, ES_LEFT | WS_TABSTOP
+    CONTROL "&Left:", 153, "Static", SS_LEFT, 7, 93, 20, 10
+    EDITTEXT 127, 27, 90, 32, 12, ES_LEFT | WS_TABSTOP
+    CONTROL "&Right:", 154, "Static", SS_LEFT, 63, 93, 28, 9
+    EDITTEXT 139, 93, 90, 32, 12, ES_LEFT | WS_TABSTOP
+    CONTROL "OK", IDOK, "Button", BS_DEFPUSHBUTTON | WS_TABSTOP, 135, 5, 46, 16
+    CONTROL "Cancel", IDCANCEL, "Button", BS_PUSHBUTTON | WS_TABSTOP, 135, 26, 46, 16
+    CONTROL "&Header:", 155, "Static", SS_LEFT, 4, 13, 32, 11
+    EDITTEXT 203, 39, 10, 50, 12, ES_LEFT | ES_AUTOHSCROLL | WS_TABSTOP
+    CONTROL "&Footer:", 156, "Static", SS_LEFT, 4, 32, 28, 10
+    EDITTEXT 204, 39, 31, 50, 12, ES_LEFT | ES_AUTOHSCROLL | WS_TABSTOP
+END
+
+PRINTDLG DIALOG 0, 0, 181, 101
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Print"
+FONT 8, "MS Sans Serif"
+BEGIN
+    LTEXT "&Number of copies:", -1, 7, 66, 67, 12
+    EDITTEXT 128, 75, 66, 20, 12, ES_LEFT | WS_TABSTOP
+    LTEXT "&Scaling:", -1, 107, 66, 36, 12
+    EDITTEXT 209, 144, 66, 25, 12, ES_LEFT | WS_TABSTOP
+    CONTROL "%", -1, "Static", SS_LEFT, 172, 66, 6, 12
+    CONTROL "&Use Printer Resolution", 205, "Button", BS_AUTOCHECKBOX | WS_TABSTOP | WS_GROUP, 7, 83, 91, 12
+    GROUPBOX "Quality", -1, 7, 7, 51, 51, WS_GROUP
+    CONTROL "&Draft", 129, "Button", BS_RADIOBUTTON, 13, 23, 40, 12
+    CONTROL "&Proof", 130, "Button", BS_RADIOBUTTON | WS_TABSTOP, 13, 40, 40, 12
+    GROUPBOX "Window", -1, 67, 7, 51, 51, WS_GROUP
+    CONTROL "&Whole", 131, "Button", BS_RADIOBUTTON | WS_TABSTOP, 73, 23, 40, 12
+    CONTROL "Pa&rtial", 132, "Button", BS_RADIOBUTTON, 73, 40, 40, 12
+    DEFPUSHBUTTON "OK", IDOK, 131, 5, 46, 16, WS_GROUP
+    PUSHBUTTON "Cancel", IDCANCEL, 131, 26, 46, 16, WS_GROUP
+END
+
+PRINTING DIALOG 0, 0, 140, 50
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU | WS_VISIBLE
+CAPTION "Paintbrush"
+FONT 8, "MS Sans Serif"
+BEGIN
+    CTEXT "Now printing the picture.", -1, 4, 8, 132, 10
+    DEFPUSHBUTTON "Cancel", IDCANCEL, 47, 28, 46, 16
+END

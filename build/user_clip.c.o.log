@@ -1,0 +1,12 @@
+during GIMPLE pass: ivopts
+user/clip.c: In function 'find_fmt':
+user/clip.c:45:17: internal compiler error: in immed_wide_int_const_1, at emit-rtl.cc:661
+   45 | static CLIPFMT *find_fmt(UINT fmt)
+      |                 ^~~~~~~~
+0x7f871a42a1c9 __libc_start_call_main
+	../sysdeps/nptl/libc_start_call_main.h:58
+0x7f871a42a28a __libc_start_main_impl
+	../csu/libc-start.c:360
+Please submit a full bug report, with preprocessed source (by using -freport-bug).
+Please include the complete backtrace with any bug report.
+See <file:///usr/share/doc/gcc-13/README.Bugs> for instructions.
