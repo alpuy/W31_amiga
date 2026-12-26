@@ -1289,27 +1289,21 @@ static void a_wait(long ms)
    each of those has a "cover", an empty window of ours in its place
    (a_cover). Where a layer goes, expose() sets the plane again and
    Windows paints. */
-#define NCOV 40
+#define NCOV 72
 static struct { U32 w; U16 key; short x, y, cx, cy; } cov[NCOV];
 static long ncov, covering;             /* covering: our own changes */
 static U32 bfhook[5];
 static struct { short x, y, x2, y2; } expq[12];
 static long nexp;
 static U8 *plane5;
-void exposed(U32 rp, U32 msg)           /* a backfill hook: any process, layers locked */
+static void expose_add(long x, long y, long x2, long y2)        /* Windows is to paint there */
 {
-    long x = (long)L(msg, 4) >> 16, y = (short)L(msg, 4), x2 = (long)L(msg, 8) >> 16, y2 = (short)L(msg, 8), i;
-    U32 r[15];
+    long i;
     if (x < 0) x = 0;
     if (y < 0) y = 0;
     if (x2 >= SCRW) x2 = SCRW - 1;
     if (y2 >= SCRH) y2 = SCRH - 1;
     if (x2 < x || y2 < y)
-        return;
-    r[0] = x, r[1] = y, r[2] = x, r[3] = y, r[4] = x2 - x + 1, r[5] = y2 - y + 1, r[6] = 0xFF, r[7] = 0x10;
-    r[8] = r[9] = L(rp, 4), r[10] = r[11] = r[12] = r[13] = 0, r[14] = P(Gfx);
-    orig(P(Gfx) - 30, r);               /* BltBitMap */
-    if (covering && P(FindTask(0)) == P(self))
         return;
     Forbid();
     for (i = 0; i < nexp && !(x <= expq[i].x2 && x2 >= expq[i].x - 1 && y <= expq[i].y2 && y2 >= expq[i].y - 1); i++)
@@ -1325,8 +1319,25 @@ void exposed(U32 rp, U32 msg)           /* a backfill hook: any process, layers 
         if (x2 >= expq[i].x2) expq[i].x2 = x2 + 1;
         if (y2 >= expq[i].y2) expq[i].y2 = y2 + 1;
     }
-    call(Exec, -324, 0x8000, 0, 0, 0, 0, P(self), 0);       /* Signal */
     Permit();
+}
+void exposed(U32 rp, U32 msg)           /* a backfill hook: any process, layers locked */
+{
+    long x = (long)L(msg, 4) >> 16, y = (short)L(msg, 4), x2 = (long)L(msg, 8) >> 16, y2 = (short)L(msg, 8), i;
+    U32 r[15];
+    if (x < 0) x = 0;
+    if (y < 0) y = 0;
+    if (x2 >= SCRW) x2 = SCRW - 1;
+    if (y2 >= SCRH) y2 = SCRH - 1;
+    if (x2 < x || y2 < y)
+        return;
+    r[0] = x, r[1] = y, r[2] = x, r[3] = y, r[4] = x2 - x + 1, r[5] = y2 - y + 1, r[6] = 0xFF, r[7] = 0x10;
+    r[8] = r[9] = L(rp, 4), r[10] = r[11] = r[12] = r[13] = 0, r[14] = P(Gfx);
+    orig(P(Gfx) - 30, r);               /* BltBitMap */
+    if (covering && P(FindTask(0)) == P(self))
+        return;
+    expose_add(x, y, x2, y2);
+    call(Exec, -324, 0x8000, 0, 0, 0, 0, P(self), 0);       /* Signal */
 }
 static U32 rgb32[2 + 48];
 #define BLTCHIP 32768L
@@ -1507,8 +1518,8 @@ static long wins_drop(U32 w);
 static void wins_poll(void)
 {
     static SYSWIN now[NWIN];
-    U32 o[60], first = 0, last = 0, lk;
-    long n = order(o, 60), i, k = 0, j;
+    U32 o[100], first = 0, last = 0, lk;
+    long n = order(o, 100), i, k = 0, j;
     lk = call(Int, -414, 0, 0, 0, 0, 0, 0, 0);
     for (i = 0; i < n && k < NWIN; i++) {
         SYSWIN *s = &now[k];
@@ -1529,6 +1540,8 @@ static void wins_poll(void)
         s->serial = w;
         s->x = W(w, 4), s->y = W(w, 6), s->cx = W(w, 8), s->cy = W(w, 10);
         s->active = L(Int, 52) == w;
+        s->left = B(w, 54), s->top = B(w, 55), s->right = B(w, 56), s->bottom = B(w, 57);
+        s->flags = (L(w, 24) & 2 ? 1 : 0) | (L(w, 24) & 1 ? 2 : 0);     /* DRAGBAR, SIZEGADGET */
         t = (const char *)L(w, 32);
         for (j = 0; t && t[j] && j < 63; j++)
             s->text[j] = t[j];
@@ -1614,8 +1627,9 @@ static long cov_find(const SYSCOVER *c)
 /* c: Windows' order, from the front. Intuition's made the same */
 static void a_cover(const SYSCOVER *c, long n)
 {
-    U32 act[60], o[60], w;
-    long i, j, k, m, na;
+    U32 act[100], o[100], w;
+    U16 shut[NCOV];                     /* closed only to open again: painted again too */
+    long i, j, k, m, na, nshut = 0;
     if (!win)
         return;
     a_blit_wait();
@@ -1626,7 +1640,7 @@ static void a_cover(const SYSCOVER *c, long n)
         if (k == n)
             cov_close(i);
     }
-    m = order(o, 60);
+    m = order(o, 100);
     for (i = na = 0; i < m; i++) {      /* those in the list */
         for (k = 0; k < n && c[k].serial != (long)o[i]; k++)
             ;
@@ -1650,17 +1664,26 @@ static void a_cover(const SYSCOVER *c, long n)
         for (; j >= 0; j--)
             for (i = 0; i < ncov; i++)
                 if (cov[i].w == act[j]) {
+                    shut[nshut++] = cov[i].key;
                     cov_close(i);
                     break;
                 }
         for (; k >= 0; k--) {
             if (!c[k].serial) {
                 cov_open(&c[k]);
+                for (i = 0; i < nshut && shut[i] != c[k].key; i++)
+                    ;
+                for (j = i < nshut ? k + 1 : n; j < n; j++)     /* over an Amiga window? */
+                    if (c[j].serial && c[j].x < c[k].x + c[k].cx && c[k].x < c[j].x + c[j].cx &&
+                        c[j].y < c[k].y + c[k].cy && c[k].y < c[j].y + c[j].cy) {
+                        expose_add(c[k].x, c[k].y, c[k].x + c[k].cx - 1, c[k].y + c[k].cy - 1);
+                        break;
+                    }
                 continue;
             }
             w = c[k].serial;
             for (i = 0; i < 12; i++) {
-                m = order(o, 60);
+                m = order(o, 100);
                 for (j = 0; j < m && o[j] != w; j++)
                     ;
                 if (j == m || !j)
@@ -1678,7 +1701,7 @@ static void a_cover(const SYSCOVER *c, long n)
             covered[k++].size = (long)c[i].cx << 16 | (U16)c[i].cy;
     for (; k < NWIN; k++)
         covered[k].w = 0;
-    m = order(o, 60);                   /* our doing, not the user's */
+    m = order(o, 100);                  /* our doing, not the user's */
     zfirst = m ? o[0] : 0, zlast = m ? o[m - 1] : 0;
     for (i = 0; i < nwins; i++)
         wins[i].z = 0;
@@ -2575,6 +2598,35 @@ static long wins_close(U32 w)           /* as its close gadget does */
         FreeMem(m, 100);
     return !done;
 }
+static long wins_box(U32 w, short *b)
+{
+    long i, lo, hi;
+    for (i = 0; i < nwins && wins[i].serial != (long)w; i++)
+        ;
+    if (i == nwins)
+        return 0;
+    for (i = 0; i < 2; i++) {
+        if (L(w, 24) & 1) {             /* its limits */
+            lo = (U16)W(w, 16 + 2 * i), hi = (U16)W(w, 20 + 2 * i);
+            if (hi && b[2 + i] > hi) b[2 + i] = hi;
+            if (b[2 + i] < lo) b[2 + i] = lo;
+        } else
+            b[2 + i] = W(w, 8 + 2 * i);
+        lo = (i ? SCRH : SCRW) - b[2 + i];
+        if (lo < 0) {
+            b[2 + i] += lo, lo = 0;
+            if (!(L(w, 24) & 1))
+                return 0;
+        }
+        if (b[i] > lo) b[i] = lo;
+        if (b[i] < 0) b[i] = 0;
+    }
+    if (b[0] != (short)W(w, 4) || b[1] != (short)W(w, 6) || b[2] != (short)W(w, 8) || b[3] != (short)W(w, 10)) {
+        call(Int, -486, b[0], b[1], b[2], b[3], w, 0, 0);       /* ChangeWindowBox */
+        hurry = 1;
+    }
+    return 1;
+}
 static long a_apps(long op, long n, void *p, long n2)
 {
     long i, r = 0;
@@ -2588,6 +2640,10 @@ static long a_apps(long op, long n, void *p, long n2)
     }
     if (op == AP_WCLOSE)
         return wins_close(n);
+    if (op == AP_WBOX)
+        return wins_box(n, p);
+    if (op == AP_FRONT && !n)           /* the keyboard is Windows' */
+        return call(Int, -450, 0, 0, 0, 0, P(win), 0, 0), 1;
     if (op == AP_FRONT && !apps_of(n)) {
         for (i = 0; i < nwins && wins[i].serial != n; i++)
             ;

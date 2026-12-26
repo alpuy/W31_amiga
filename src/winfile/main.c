@@ -15,6 +15,8 @@
  * directory's file count and bytes.
  */
 #include "winfile.h"
+#include "sysif.h"
+extern struct sysif *k_sys(void);
 #include "trash.h"
 #include "apps.h"
 
@@ -806,8 +808,58 @@ static BOOL tools_command(UINT id)
     return r;
 }
 
+/* the desktop's disks (progman/appicons.c): one opened, or files dropped on
+   it (their names, each with its 0) to be copied there */
+static void open_disk(int drive, HGLOBAL h)
+{
+    char dest[4], path[PATHLEN];
+    LPDIRWIN d = dirwin_of(active_dirwin());
+    if (!h) {
+        treewin_open_drive(drive);
+        return;
+    }
+    if (!d) {
+        treewin_open_drive(2);
+        d = dirwin_of(active_dirwin());
+    }
+    if (d && disk_ready(drive)) {
+        LPSTR p = (LPSTR)GlobalLock(h), list, o, q;
+        DWORD room = 1;
+        HGLOBAL g;
+        for (q = p; *q; q += s_len(q) + 1)
+            room += PATHLEN + 4;
+        list = o = (LPSTR)GlobalLock(g = GlobalAlloc(GMEM_MOVEABLE, room));
+        for (; list && *p; p += s_len(p) + 1) {
+            SYSFIND f;                  /* (they come with short names) */
+            int k;
+            s_cpy(path, p, sizeof path);
+            for (k = s_len(path); k && path[k - 1] != '\\'; k--)
+                ;
+            if (k_sys()->stat(path, &f) && k + s_len(f.real) < PATHLEN)
+                lstrcpy(path + k, f.real);
+            *o++ = '"';
+            lstrcpy(o, path);
+            o += s_len(o);
+            *o++ = '"', *o++ = ' ';
+        }
+        if (list) {
+            *o = 0;
+            wsprintf(dest, "%c:\\", drive + 'A');
+            file_transfer(d, list, dest, IDM_COPY);
+            GlobalUnlock(g);
+            GlobalFree(g);
+        }
+        GlobalUnlock(h);
+    }
+    GlobalFree(h);
+}
+
 LRESULT CALLBACK _export FrameWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
 {
+    if (msg >= 0xC000 && msg == RegisterWindowMessage("W31AmigaOpen")) {
+        open_disk((int)wp, (HGLOBAL)(WORD)lp);
+        return 0;
+    }
     if (msg >= 0xC000 && msg == apps_msg()) {
         apps_menu(w);
         return 0;
@@ -1001,7 +1053,6 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     MSG m;
     RECT r;
     int fshow = SW_SHOWNORMAL;
-    (void)cmd;
     if (prev) {
         /* one File Manager: bring the running one up */
         HWND w = FindWindow(cls_frame, NULL);
@@ -1029,9 +1080,10 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     accel = LoadAccelerators(inst, MAKEINTRESOURCE(g_wfw ? IDA_MAINWFW : IDA_MAIN));
     filter_thunk = MakeProcInstance((FARPROC)MessageFilter, inst);
     filter = SetWindowsHookEx(WH_MSGFILTER, (HOOKPROC)filter_thunk, inst, GetCurrentTask());
-    /* first start: the whole screen, not maximised (WF1) */
+    /* first start: the whole screen, not maximised (WF1), but for the
+       desktop's icons */
     if (!ini_frame(&r, &fshow))
-        SetRect(&r, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN));
+        SetRect(&r, 0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN) - 72);
     g_frame = CreateWindow(cls_frame, load_str(IDS_APPNAME),
                                WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN,
                                r.left, r.top, r.right - r.left, r.bottom - r.top,
@@ -1064,6 +1116,10 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         }
     }
     PostMessage(g_frame, apps_msg(), 0, 0);
+    while (*cmd == ' ')
+        cmd++;
+    if (*cmd && cmd[1] == ':')          /* a disk of the desktop's (progman/appicons.c) */
+        PostMessage(g_frame, RegisterWindowMessage("W31AmigaOpen"), (*cmd | 0x20) - 'a', 0);
     while (GetMessage(&m, NULL, 0, 0)) {
         if (TranslateMDISysAccel(g_mdi, &m))
             continue;

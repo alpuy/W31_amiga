@@ -10,6 +10,7 @@
  */
 #include "progman.h"
 #include "apps.h"
+void disks_update(void);
 void appicons_update(void);             /* appicons.c */
 void appwins_update(void);
 int appwins_count(void);
@@ -652,6 +653,10 @@ LRESULT CALLBACK __export FrameWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp
             appwins_update();
             return 0;
         }
+        if (wp == 2) {
+            disks_update();
+            return 0;
+        }
         appicons_update();
         apps_menu(hwnd);
         return 0;
@@ -938,6 +943,7 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
     load_groups();
     PostMessage(g_frame, apps_msg(), 0, 0);
     PostMessage(g_frame, apps_msg(), 1, 0);
+    PostMessage(g_frame, apps_msg(), 2, 0);
     if (!GetPrivateProfileInt(s_settings, "AmigaPrograms", 0, g_ini))
         PostMessage(g_frame, WM_COMMAND, IDM_AMIGA, 0);
 #ifndef W16_WIN2

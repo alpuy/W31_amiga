@@ -30,6 +30,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 - [x] Los programas de Amiga abren sus ventanas dentro de Windows, entre las
       suyas: se tapan, se mueven y se activan unas a otras, y salen en Task List
+- [x] Esas ventanas llevan el marco de Windows: título, menú de sistema,
+      minimizar, maximizar, mover y cambiar de tamaño
+- [x] Iconos de los discos en el escritorio: se abren con doble clic, copian lo
+      que se les suelta y recuerdan su sitio
 - [x] Vista de iconos en File Manager (`View > Icons`): los dibujos y los sitios
       de los `.info`, también los de color del 3.5/3.2; moverlos, ordenarlos y
       guardar su sitio (el Snapshot y el Clean Up del Workbench)
@@ -41,7 +45,9 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 ## Ventanas de Amiga dentro de Windows
 
 - [ ] Las que abren pantalla propia (juegos, Prefs/Pointer) salen aparte
-- [ ] El marco es el de Amiga, no el de Windows
+- [ ] Los botones que un programa añade a su barra de título quedan tapados por
+      la de Windows; sin sitio para el título, la ventana conserva su marco
+- [ ] Las barras de desplazamiento y el dibujo de dentro siguen siendo de Amiga
 - [ ] Con una ventana de Amiga activa, el teclado es suyo: Alt+Tab y Ctrl+Esc no
       llegan a Windows hasta pulsar en una de sus ventanas
 - [ ] Una ventana que crece mientras Windows dibuja puede quedar manchada
@@ -49,7 +55,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 ## Respecto al Workbench 3.1
 
-- [ ] Iconos de los discos en el escritorio y dejar archivos fuera (Leave Out)
+- [ ] Dejar archivos fuera, en el escritorio (Leave Out)
 - [ ] Crear el icono de un cajón nuevo o cambiar su dibujo desde Windows
 - [ ] Formatear discos duros y tarjetas; International y Directory Cache
 - [ ] Panel propio para impresora, puerto serie, modo de pantalla, overscan,
@@ -98,6 +104,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Umbrales del blitter con 68030 o superior
 - [ ] WHDLoad de verdad (solo probado con un programa que lo imita)
 - [ ] Un A1200 real
-- [ ] Pantalla gris al arrancar: 2 de unas 250 veces, solo vista en el emulador
-- [ ] Bloqueo al arrancar mientras busca programas: 1 vez en el emulador, sin
-      causa conocida; 12 arranques seguidos después fueron bien
+- [x] Pantalla gris al arrancar: la CPU está aún dentro de la ROM, antes de leer
+      el disco (visto con el depurador del emulador); no es del port
+- [ ] Bloqueo al arrancar mientras busca programas: 2 veces en el emulador, sin
+      causa conocida. Después, más de 60 arranques seguidos sin que se repita,
+      buena parte moviendo el ratón y tecleando durante la búsqueda

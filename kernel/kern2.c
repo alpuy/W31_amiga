@@ -572,6 +572,9 @@ void kernel_poll(void)
             HWND h = FindWindow("WFS_Frame", NULL);
             if (h)
                 PostMessage(h, 0x0034, 1, e.a);         /* WM_FILESYSCHANGE */
+            h = FindWindow("Progman", NULL);    /* the disks on the desktop */
+            if (h)
+                PostMessage(h, RegisterWindowMessage("W31AmigaApps"), 2, 0);
         } else if (e.type == SE_SOUND) {
             wave_event();
             snd_event();

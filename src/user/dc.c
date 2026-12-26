@@ -462,31 +462,60 @@ BOOL amiga_under(const RECT *rc)        /* one of them shows in rc */
     if (!amiga_were)
         return FALSE;
     for (s = PW(hwndDesktop)->hwndChild; s; s = PW(s)->hwndNext)
-        if ((PW(s)->exstyle & WS_EX_AMIGA) && (PW(s)->style & WS_VISIBLE) && IntersectRect(&t, &PW(s)->rcWindow, rc))
+        if ((PW(s)->exstyle & WS_EX_AMIGA) && (PW(s)->style & (WS_VISIBLE | WS_MINIMIZE)) == WS_VISIBLE && IntersectRect(&t, &PW(s)->rcWindow, rc))
             return TRUE;
     return FALSE;
 }
+#define MAXCOVER 72                     /* (the machine's NCOV) */
+static SYSCOVER acov[MAXCOVER], awas[MAXCOVER];
+static int nacov;
+static void cover_put(long serial, WORD key, int x, int y, int x2, int y2)
+{
+    SYSCOVER *c = &acov[nacov];
+    if (nacov == MAXCOVER || (!serial && (x2 <= x || y2 <= y || x2 <= 0 || y2 <= 0 ||
+                                          x >= sysmet[SM_CXSCREEN] || y >= sysmet[SM_CYSCREEN])))
+        return;
+    c->serial = serial, c->key = key;
+    c->x = x, c->y = y, c->cx = x2 - x, c->cy = y2 - y;
+    nacov++;
+}
 static void amiga_covers(void)
 {
-    static SYSCOVER c[40], was[40];
+    SYSCOVER *c = acov, *was = awas;
     static int nwas;
-    int n = 0, last = 0, i;
-    HWND s;
+    int n, last = 0, i, nmin = 0;
+    HWND s, min[16];
     if (!hwndDesktop)
         return;
-    for (s = PW(hwndDesktop)->hwndChild; s && n < 40; s = PW(s)->hwndNext) {
+    nacov = 0;
+    for (s = PW(hwndDesktop)->hwndChild; s && nacov < MAXCOVER; s = PW(s)->hwndNext) {
         PWND w = PW(s);
         if (!(w->style & WS_VISIBLE))
             continue;
-        c[n].serial = (w->exstyle & WS_EX_AMIGA) ? *(long __far *)WND_EXTRA(w) : 0;
-        c[n].key = (WORD)s;
-        c[n].x = w->rcWindow.left, c[n].y = w->rcWindow.top;
-        c[n].cx = w->rcWindow.right - w->rcWindow.left, c[n].cy = w->rcWindow.bottom - w->rcWindow.top;
-        n++;
-        if (w->exstyle & WS_EX_AMIGA)
-            last = n;
+        if ((w->exstyle & WS_EX_AMIGA) && !(w->style & WS_MINIMIZE)) {
+            SYSPLACE *p = (SYSPLACE *)WND_EXTRA(w);
+            RECT *o = &w->rcWindow, *k = &w->rcClient;
+            if (p->framed) {            /* the frame's four sides */
+                cover_put(0, s + 1, o->left, o->top, o->right, k->top);
+                cover_put(0, s + 2, o->left, k->top, k->left, k->bottom);
+                cover_put(0, s + 3, k->right, k->top, o->right, k->bottom);
+                cover_put(0, s + 4, o->left, k->bottom, o->right, o->bottom);
+            }
+            cover_put(p->serial, s, p->x, p->y, p->x + p->cx, p->y + p->cy);
+            last = nacov;
+            continue;
+        }
+        cover_put(0, s, w->rcWindow.left, w->rcWindow.top, w->rcWindow.right, w->rcWindow.bottom);
+        if ((w->exstyle & WS_EX_AMIGA) && nmin < 16)
+            min[nmin++] = s;
     }
-    n = last;
+    nacov = last;
+    for (i = 0; i < nmin; i++) {        /* minimised: at the very back, all hidden */
+        SYSPLACE *p = (SYSPLACE *)WND_EXTRA(PW(min[i]));
+        cover_put(0, min[i] + 5, p->x, p->y, p->x + p->cx, p->y + p->cy);
+        cover_put(p->serial, min[i], p->x, p->y, p->x + p->cx, p->y + p->cy);
+    }
+    n = nacov;
     amiga_were = n != 0;
     if (n == nwas) {
         for (i = 0; i < n; i++)

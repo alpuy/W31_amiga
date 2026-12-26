@@ -105,14 +105,22 @@ typedef struct {
 #define SE_WINS   9     /* AP_WINS: something has changed */
 #define AP_WINS   4     /* p: SYSWIN[n]; how many. From the front to the back */
 #define AP_WCLOSE 5     /* window n (its serial) asked to close; 0 done */
-#define WS_EX_AMIGA 0x40000000UL        /* a window of ours in such a one's place: its
-                                           serial in its first extra bytes */
+#define WS_EX_AMIGA 0x40000000UL        /* a window of ours in such a one's place; its
+                                           extra bytes: SYSPLACE */
+typedef struct {
+    long serial;
+    short x, y, cx, cy;                 /* the machine's window, frame and all */
+    long framed;                        /* ours has a frame: over it, but not the client area */
+} SYSPLACE;
+#define AP_WBOX   6     /* window n moved to p: short[4], x, y, cx, cy: as they will be */
 typedef struct {
     long serial;
     short x, y, cx, cy;
     short active;
     short z;            /* 1 it has come to the front, 2 gone to the back */
     long drop;          /* AP_SEND's serial for files dropped on it; 0 none */
+    short left, top, right, bottom;     /* its borders */
+    short flags;        /* 1 it can be moved, 2 sized */
     char text[64];
 } SYSWIN;
 /* the top-level windows from the first down to the last WS_EX_AMIGA one */

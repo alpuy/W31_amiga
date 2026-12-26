@@ -25,7 +25,8 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
   mapas de bits y texto, mientras la CPU sigue trabajando.
 - Busca los programas y juegos de Amiga del disco, los pone en grupos con su
   icono y los lanza como el Workbench. Sus ventanas salen dentro de Windows,
-  entre las demás; los que abren pantalla propia, a pantalla completa.
+  con su mismo marco; los que abren pantalla propia, a pantalla completa.
+- Los discos tienen su icono en el escritorio.
 - File Manager tiene vista de iconos, con los `.info` del Amiga. Los AppIcon,
   AppMenu y AppWindow de los programas funcionan.
 - File Manager muestra los nombres largos de Amiga, y los documentos se abren

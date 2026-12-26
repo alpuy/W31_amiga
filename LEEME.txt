@@ -76,9 +76,13 @@ PROGRAMAS Y JUEGOS DE AMIGA
 
 VENTANAS E ICONOS DE AMIGA
   Las ventanas de Amiga se mezclan con las de Windows: pulsa en una para
-  ponerla delante. Salen tambien en Task List (Ctrl+Esc), y End Task las
+  ponerla delante. Llevan el marco de Windows: se mueven, se minimizan, se
+  maximizan y se cierran igual. Salen tambien en Task List (Ctrl+Esc), y End Task las
   cierra. Mientras una esta activa, el teclado es suyo.
   Antes de salir de Windows hay que cerrarlas.
+  Cada disco tiene su icono en el escritorio: doble clic lo abre en File
+  Manager, y lo que sueltes encima se copia alli. Puedes moverlos. Para
+  quitarlos, AmigaDisks=0 en la seccion [Settings] de PROGMAN.INI.
   View > Icons, en File Manager: los iconos de Amiga con su dibujo y en su
   sitio. Arrastralos para moverlos; Save Icon Positions lo guarda en el
   disco y Arrange Icons los ordena.
