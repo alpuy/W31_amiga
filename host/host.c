@@ -379,7 +379,7 @@ static long h_icon(long set, const char *p, SYSICON *i)
     h_log(set ? "icon set " : "icon get "), h_log(one.tool), h_log(" "), h_log(one.comment), h_log("\n"), h_log(one.types), h_log("\n");
     return 0;
 }
-static long h_setting(long w, long a, long b) { return 0; }
+static long h_setting(long w, long a, long b) { return w == ST_MODE ? 1 : w == ST_LINES ? (b ? b : (a & 0xFFF) == 0 && a ? 240 : 480) : 0; }
 static long h_likeness(const char *a, const char *b) { h_log("likeness "), h_log(a), h_log(" > "), h_log(b), h_log("\n"); return 0; }
 static long h_setattr(const char *p, long a) { return 0; }
 /* a sound: only its time passes */

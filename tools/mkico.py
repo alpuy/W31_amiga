@@ -14,6 +14,11 @@ elif kind=='floppy':
 elif kind=='disk':
     box(1,10,31,24,K); box(2,11,30,23,G); box(2,11,30,12,W); box(2,11,3,23,W); box(3,22,30,23,D); box(29,12,30,23,D)
     box(5,15,20,16,D); box(5,17,20,18,D); box(5,19,20,20,D); box(24,18,27,20,K); box(25,18,27,19,10); box(2,24,32,25,D)
+elif kind=='screen':
+    box(2,3,30,25,K); box(3,4,29,24,G); box(3,4,29,5,W); box(3,4,4,24,W); box(5,6,27,21,K); box(6,7,26,20,B)
+    box(8,9,18,16,K); box(9,10,17,15,W); box(9,10,17,11,C); box(23,9,24,18,Y)      # a window, an arrow up and down
+    for i in range(3): box(23-i,9+i,24+i,10+i,Y); box(23-i,17-i,24+i,18-i,Y)
+    box(24,22,27,23,10); box(12,25,20,27,D); box(8,27,24,29,G); box(8,29,24,30,K)
 elif kind=='tool':
     box(2,5,30,28,K); box(3,6,29,27,W); box(3,6,29,11,B); box(3,11,29,12,K); box(4,7,8,10,G); box(5,8,7,9,K); box(24,7,28,10,G); box(25,8,27,9,K)
     for x,y,c in((6,15,C),(18,15,Y),(6,21,G),(18,21,C)): box(x,y,x+8,y+4,K); box(x+1,y+1,x+7,y+3,c)

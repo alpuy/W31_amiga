@@ -83,6 +83,10 @@ typedef struct {
 #define ST_KEYS  0      /* a: ms until a key repeats, b: ms between */
 #define ST_MOUSE 1      /* a: 1 fast 2 slower 4 slowest, b: accelerated */
 #define ST_TIME  2      /* a: seconds since 1978, b: 0 */
+#define ST_MODE  3      /* a: a screen mode (0 the usual): 1 it is there */
+#define ST_LINES 4      /* a: a mode, b: Lines= (0 none): the desktop's lines */
+#define ST_TEST  5      /* a, b as ST_LINES: a picture in that mode for 8 s; 0 done */
+#define EXIT_RESTART 0x42       /* exit(): start again (ExitWindows' EW_RESTARTWINDOWS) */
 
 /* sound(): one sound at a time, from memory that stays until it ends */
 #define SO_CAPS   0     /* 1: there is sound */

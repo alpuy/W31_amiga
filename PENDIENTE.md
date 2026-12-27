@@ -82,7 +82,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Modos sin entrelazado (`DisplayID` en SYSTEM.INI): 15 kHz con la pantalla
       desplazable, Multiscan y DblPAL
 - [x] Escritorio que cabe entero en 240p (232 líneas en NTSC, 256 en PAL)
-- [ ] Elegir el modo de pantalla desde el Panel de control
+- [x] Elegir el modo de pantalla desde el Panel de control (`Screen`), con
+      prueba de 8 segundos, reinicio de Windows y rescate con el botón derecho
 - [ ] Panel de control: Fonts, Ports y Printers; salvapantallas y fondos
 
 ## Workbench

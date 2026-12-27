@@ -11,7 +11,7 @@ python3 -I tools/mkres.py $W16/build/dos/CARDS.DLL hd/WINDOWS/CARDS.DLL
 python3 -I tools/mkres.py $W16/build/dos/MAIN.CPL $S/MAIN.CPL $W16/build/dos/SND.CPL
 python3 tools/mkwav.py hd/WINDOWS
 python3 tools/mkinfo.py hd/WINDOWS/TRASHCAN.INF trashcan
-for k in drawer tool project floppy disk; do python3 tools/mkico.py hd/WINDOWS/${k^^}.ICO $k; done
+for k in drawer tool project floppy disk screen; do python3 tools/mkico.py hd/WINDOWS/${k^^}.ICO $k; done
 cp $W16/assets/CONTROL.INI hd/WINDOWS/
 for g in MAIN ACCESSOR GAMES; do python3 $W16/tools/mkgrp.py -d $W16/build/dos progman/$g.txt hd/WINDOWS/$g.GRP; done
 printf '[Settings]\r\nWindow=40 8 600 400 1\r\ndisplay.drv=vga.drv\r\nOrder= 2 3 1\r\n\r\n[Groups]\r\nGroup1=C:\\WINDOWS\\MAIN.GRP\r\nGroup2=C:\\WINDOWS\\ACCESSOR.GRP\r\nGroup3=C:\\WINDOWS\\GAMES.GRP\r\n' > hd/WINDOWS/PROGMAN.INI

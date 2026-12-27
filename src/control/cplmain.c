@@ -27,14 +27,17 @@ UINT g_helpmsg;
 
 /* the applets that do something on the Amiga: Fonts, Ports, Printers and
    Network have nothing behind them */
-#define NAPPLETS 7
+#define NAPPLETS 8
 #define AP_SOUND 10                     /* cplsound.c */
+#define AP_SCREEN 11                    /* cplscreen.c */
+void screen_applet(HWND parent);
+void screen_inquire(LPNEWCPLINFO p);
 void sound_applet(HWND parent);
 void sound_inquire(LPNEWCPLINFO p);
-static const int which[NAPPLETS] = { AP_COLOR, AP_MOUSE, AP_DESKTOP, AP_KEYBOARD, AP_INTL, AP_DATETIME, AP_SOUND };
+static const int which[NAPPLETS] = { AP_COLOR, AP_MOUSE, AP_DESKTOP, AP_KEYBOARD, AP_INTL, AP_DATETIME, AP_SOUND, AP_SCREEN };
 static int applets = NAPPLETS;
 static const int name_ids[NAPPLETS] = {
-    IDS_NAME_COLOR, IDS_NAME_MOUSE, IDS_NAME_DESKTOP, IDS_NAME_KEYBOARD, IDS_NAME_INTL, IDS_NAME_DATETIME, 3201
+    IDS_NAME_COLOR, IDS_NAME_MOUSE, IDS_NAME_DESKTOP, IDS_NAME_KEYBOARD, IDS_NAME_INTL, IDS_NAME_DATETIME, 3201, 0
 };
 
 int cpl_dialog(HWND parent, int id, DLGPROC proc)
@@ -71,6 +74,9 @@ static void run(HWND parent, int applet)
         break;
     case AP_SOUND:
         sound_applet(parent);
+        break;
+    case AP_SCREEN:
+        screen_applet(parent);
         break;
     case AP_DATETIME:
         datetime_applet(parent);
@@ -111,6 +117,9 @@ LONG FAR PASCAL __loadds CPlApplet(HWND hwnd, UINT msg, LPARAM l1, LPARAM l2)
         if (which[i] == AP_SOUND) {
             k = 5121 - HC_COLOR;
             sound_inquire(p);
+        } else if (which[i] == AP_SCREEN) {
+            k = 0;
+            screen_inquire(p);
         } else if (which[i] != AP_MOUSE || !mouse_inquire(hwnd, p)) {
             p->hIcon = LoadIcon(g_hinst, MAKEINTRESOURCE(IDI_APPLET + which[i]));
             LoadString(g_hinst, name_ids[i], p->szName, sizeof p->szName);

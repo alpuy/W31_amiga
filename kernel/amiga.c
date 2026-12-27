@@ -26,8 +26,17 @@ __asm__(
 "	.globl ami_done\n"
 "ami_done:	move.l ami_sp,%sp\n"
 "	jsr ami_close\n"
-"	moveq #0,%d0\n"
-"	movem.l (%sp)+,%d2-%d7/%a2-%a6\n	rts\n"
+"	movea.l %d0,%a0\n	tst.l %d0\n"
+"	movem.l (%sp)+,%d2-%d7/%a2-%a6\n"
+"	bne.s 1f\n	rts\n1:	jmp (%a0)\n"
+/* Windows again: this runs from a piece of memory of its own. The program
+   goes, and the one just loaded starts in its place, called by who
+   called this one */
+"	.balign 4\n	.globl again_code\nagain_code:	move.l %a6,-(%sp)\n"
+"	movea.l again_data(%pc),%a6\n	move.l again_data+4(%pc),%d1\n	jsr -156(%a6)\n"        /* UnLoadSeg */
+"	movea.l %a6,%a1\n	movea.l 4.w,%a6\n	jsr -414(%a6)\n"           /* CloseLibrary */
+"	movea.l (%sp)+,%a6\n	movea.l again_data+8(%pc),%a0\n	moveq #0,%d0\n	jmp (%a0)\n"
+"	.balign 4\n	.globl again_data\nagain_data:	.long 0,0,0\n"
 "	.text\n"
 /* long lvo(base, offset, long r[10]): d0-d5, a0-a3 */
 "	.globl lvo\n"
@@ -1356,6 +1365,87 @@ static void a_palette(const U8 *p, long n)
     rgb32[1 + n * 3] = 0;
     call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(rgb32), 0);  /* LoadRGB32 */
 }
+/* the desktop's lines in mode id with Lines=m. A 15 kHz mode without
+   interlace (240p) gets a desktop that fits in it, 232 lines in NTSC (of
+   its 240 a monitor hides the first), 256 in PAL; Lines= is another height
+   (480: the whole one, scrolled with the pointer) */
+static long mode_lines(U32 *id, U32 m)
+{
+    if (m >= 200 && m <= 480) {
+        if (m < 350 && !*id)
+            *id = 0x8000;
+        return m;
+    }
+    if (*id == 0x8000 || *id == 0x19000 || *id == 0x29000)
+        return *id == 0x19000 || (*id == 0x8000 && !(W(Gfx, 206) & 4)) ? 232 : 256;
+    return 480;
+}
+/* NTSC: more lines than from the usual top to the frame's end; the screen
+   starts higher (below 0) if so it is all seen */
+static long mode_top(U32 id, long h)
+{
+    static short os[4];                 /* QueryOverscan: OSCAN_MAX */
+    long top = 0, i;
+    if (call(Int, -474, 3, 0, 0, 0, id ? id : 0x8004UL, P(os), 0) && h <= os[3] - os[1] + 1) {
+        top = os[3] + 1 - h;
+        if (h <= 232 || h > 240) {      /* (the first lines are not seen) */
+            i = os[1] + (h > 350 ? 16 : 8);
+            if (top < i)
+                top = i;
+        }
+    }
+    return top < 0 ? top : 0;
+}
+/* a picture in that mode for 8 seconds, or until the left button: what the
+   desktop's edges and letters will be like */
+static long mode_test(U32 id, U32 m)
+{
+    static const U32 col[] = { 4UL << 16, 0xC0C0C0C0UL, 0xC0C0C0C0UL, 0xC0C0C0C0UL, 0, 0, 0,
+        0xFFFFFFFFUL, 0xFFFFFFFFUL, 0xFFFFFFFFUL, 0, 0, 0x80808080UL, 0 };
+    static const char *const say[] = { "This is the screen mode you have chosen.",
+        "You should see a black line along all four edges.", "Windows comes back in 8 seconds, or when you click." };
+    U32 st[32], rp;
+    long h = mode_lines(&id, m), i, n, k = 0;
+    void *t;
+#define RECT_(x, y, x2, y2, c) call(Gfx, -342, c, 0, 0, 0, 0, rp, 0), call(Gfx, -306, x, y, x2, y2, 0, rp, 0)
+    st[k++] = 0x80000023UL, st[k++] = SCRW;
+    st[k++] = 0x80000024UL, st[k++] = h;
+    st[k++] = 0x80000025UL, st[k++] = 2;
+    st[k++] = 0x80000032UL, st[k++] = id ? id : 0x8004UL;
+    st[k++] = 0x80000034UL, st[k++] = 3;
+    st[k++] = 0x80000036UL, st[k++] = 0;
+    st[k++] = 0x80000038UL, st[k++] = 1;
+    st[k++] = 0x80000039UL, st[k++] = 1;
+    st[k++] = 0x8000002DUL, st[k++] = 0x000F;           /* SA_Type: CUSTOMSCREEN */
+    if ((n = mode_top(id, h)) != 0)
+        st[k++] = 0x80000022UL, st[k++] = (U32)n;
+    st[k] = 0;
+    t = (void *)call(Int, -612, 0, 0, 0, 0, 0, P(st), 0);
+    if (!t)
+        return 1;
+    rp = P(t) + 84;
+    call(Gfx, -882, 0, 0, 0, 0, P(t) + 44, P(col), 0);
+    RECT_(0, 0, SCRW - 1, h - 1, 1);
+    RECT_(1, 1, SCRW - 2, h - 2, 2);
+    RECT_(8, 8, SCRW - 9, h - 9, 0);
+    RECT_(60, h / 2 - 50, 579, h / 2 + 50, 1);
+    RECT_(61, h / 2 - 49, 578, h / 2 + 49, 2);
+    RECT_(61, h / 2 - 49, 578, h / 2 - 34, 3);
+    call(Gfx, -342, 1, 0, 0, 0, 0, rp, 0);
+    call(Gfx, -354, 0, 0, 0, 0, 0, rp, 0);              /* SetDrMd: JAM1 */
+    for (i = 0; i < 3; i++) {
+        n = len(say[i]);
+        call(Gfx, -240, 320 - (call(Gfx, -54, n, 0, 0, 0, P(say[i]), rp, 0) & 0xFFFF) / 2, h / 2 - 8 + i * 16, 0, 0, 0, rp, 0);
+        call(Gfx, -60, n, 0, 0, 0, P(say[i]), rp, 0);
+    }
+    for (i = 0; i < 80; i++) {
+        Delay(5);
+        if (i > 5 && !(*(volatile U8 *)0xBFE001UL & 0x40))
+            break;
+    }
+    call(Int, -66, 0, 0, 0, 0, P(t), 0, 0);
+    return 0;
+}
 static long a_screen(SYSSCREEN *s)
 {
     static U32 st[48], wt[32];
@@ -1369,17 +1459,10 @@ static long a_screen(SYSSCREEN *s)
     U32 id = setting("DisplayID=", 16), port, m;
     int again_ = 0;
     int k = 0, i;
-    /* a 15 kHz mode without interlace (240p): a desktop that fits in it,
-       232 lines in NTSC (of its 240 a monitor hides the first), 256 in PAL; Lines= another height (480: the
-       whole one, scrolled with the pointer) */
-    if (id == 0x8000 || id == 0x19000 || id == 0x29000)
-        scrh = id == 0x19000 || (id == 0x8000 && !(W(Gfx, 206) & 4)) ? 232 : 256;
     m = setting("Lines=", 10);
-    if (m >= 200 && m <= 480) {
-        scrh = m;
-        if (m < 350 && !id)
-            id = 0x8000;
-    }
+    if (!(*(volatile U16 *)0xDFF016UL & 0x400))
+        id = m = 0;                     /* the right mouse button: the usual mode, whatever was chosen */
+    scrh = mode_lines(&id, m);
     /* AGA's 64-bit bitplane fetches (SetPatch's work, but it may not have
        run): without them the display takes most of the chip memory's time */
     call(Gfx, -888, 0xFFFFFFFFUL, 0, 0, 0, 0, 0, 0);        /* SetChipRev(SETCHIPREV_BEST) */
@@ -1415,19 +1498,9 @@ again:
     st[k++] = 0x80000036UL, st[k++] = 0;            /* SA_ShowTitle */
     st[k++] = 0x80000038UL, st[k++] = 1;            /* SA_Quiet */
     st[k++] = 0x80000039UL, st[k++] = 1;            /* SA_AutoScroll: a mode of fewer lines follows the pointer */
-    {   /* NTSC: more lines than from the usual top to the frame's end; the
-           screen starts higher if so it is all seen */
-        static short os[4];             /* QueryOverscan: OSCAN_MAX */
-        long top = 0;
-        if (call(Int, -474, 3, 0, 0, 0, id ? id : 0x8004UL, P(os), 0) && SCRH <= os[3] - os[1] + 1) {
-            top = os[3] + 1 - SCRH;
-            if (scrh <= 232 || scrh > 240) {            /* (the first lines are not seen) */
-                i = os[1] + (scrh > 350 ? 16 : 8);
-                if (top < i)
-                    top = i;
-            }
-        }
-        if (top < 0)
+    {
+        long top = mode_top(id, SCRH);
+        if (top)
             st[k++] = 0x80000022UL, st[k++] = (U32)top; /* SA_Top */
     }
     st[k] = 0;
@@ -1952,7 +2025,8 @@ static void a_blit(const SYSBLIT *b, long n)
     }
     GFX0(-462);                         /* DisownBlitter: it may still run */
 }
-static void a_exit(long c) { ami_done(); }
+static long restart;
+static void a_exit(long c) { restart = c == EXIT_RESTART; ami_done(); }
 
 /* ---- a floppy drive's own work: trackdisk.device, with AmigaDOS kept
    away from the drive meanwhile ---- */
@@ -2798,6 +2872,12 @@ static U32 prefs0[58], prefs1[58];
 static long prefsset;
 static long a_setting(long what, long a, long b)
 {
+    if (what == ST_MODE)
+        return !a || !call(Gfx, -798, a, 0, 0, 0, 0, 0, 0);     /* ModeNotAvailable */
+    if (what == ST_LINES)
+        return mode_lines((U32 *)&a, b);
+    if (what == ST_TEST)
+        return mode_test(a, b);
     if (what == ST_TIME) {
         void *r;
         W(treq, 28) = 11;               /* TR_SETSYSTIME */
@@ -2833,6 +2913,7 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { apps_patch(); open_patch(); kernel_main(&S, 0); }
 
+static char again_name[140] = "PROGDIR:";
 U32 ami_init(void)
 {
     long l;
@@ -2851,6 +2932,18 @@ U32 ami_init(void)
     Key = OpenLib("keymap.library", 37);
     if (!Dos || !Int || !Gfx || !Key)
         return 0;
+    {   /* our file's name, to start again */
+        char n[108], *b = n, *c = n;
+        n[0] = 0;
+        if (wbmsg)
+            cpy(n, (char *)L(L(wbmsg, 36), 4));         /* sm_ArgList->wa_Name */
+        else
+            DOS(-576, n, 107, 0);                       /* GetProgramName */
+        for (; *c; c++)
+            if (*c == '/' || *c == ':')
+                b = c + 1;
+        cpy(again_name + 8, *b ? b : "Win");
+    }
     Icon = OpenLib("icon.library", 37);
     oldwp = L(self, 184);
     L(self, 184) = 0xFFFFFFFFUL;        /* no "Please insert" requesters */
@@ -2866,9 +2959,28 @@ U32 ami_init(void)
     stack = AllocMem(STACK, 1);
     return stack ? P(stack) + STACK - 16 : 0;
 }
-void ami_close(void)
+/* the program loaded once more, for whoever unloads us: what jumps to it */
+extern U32 again_code[], again_data[];
+static U32 load_again(void)
+{
+    U32 cli = L(self, 172) << 2, *where, *t, seg, i;
+    t = AllocMem(64, 1);                /* (stays: it cannot free itself) */
+    seg = t ? LoadSeg(again_name) : 0;
+    if (!seg)
+        return 0;
+    where = wbmsg ? (U32 *)(P(wbmsg) + 24) : (U32 *)(cli + 60);        /* sm_Segment, cli_Module */
+    for (i = 0; i < 16; i++)
+        t[i] = again_code[i];
+    i = again_data - again_code;
+    t[i] = P(Dos), t[i + 1] = *where, t[i + 2] = (seg << 2) + 4;
+    *where = seg;
+    call(Exec, -636, 0, 0, 0, 0, 0, 0, 0);      /* CacheClearU */
+    return P(t);
+}
+U32 ami_close(void)
 {
     int i;
+    U32 next = 0;
     if (Dos) {
         sstop();
         open_unpatch();
@@ -2931,9 +3043,17 @@ void ami_close(void)
     if (Key) CloseLib(Key);
     if (Gfx) CloseLib(Gfx);
     if (Int) CloseLib(Int);
+    if (restart && Dos)
+        next = load_again();
+    if (next) {
+        if (wbmsg)
+            PutMsg(P(self) + 92, wbmsg);        /* the next one's */
+        return next;
+    }
     if (Dos) CloseLib(Dos);
     if (wbmsg) {
         call(Exec, -132, 0, 0, 0, 0, 0, 0, 0);          /* Forbid: until we are gone */
         ReplyMsg(wbmsg);
     }
+    return 0;
 }
