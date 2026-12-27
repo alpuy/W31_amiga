@@ -1,0 +1,66 @@
+title: Paintbrush Help
+
+== contents : Paintbrush Help Contents : contents
+Paintbrush draws pictures. The tools are at the left, the width of the line below them and the colors at the bottom.
+* [Draw a picture](draw)
+* [The tools](tools)
+* [Colors](colors)
+* [Write in a picture](text)
+* [Cut, move and copy parts](parts)
+* [Look closer](zoom)
+* [Size of the picture](size)
+* [Files](files)
+
+== draw : Drawing a Picture : drawing;undo
+1. Click a color with the left button. The right button chooses the background.
+2. Click a width for the line.
+3. Click a [tool](tools).
+4. Hold down the button and drag in the picture.
+Undo, in the Edit menu, takes back what you did since you last chose a tool.
+
+== tools : The Tools : tools;brush;eraser;line;circle;airbrush
+* **Scissors** and **Pick** select [a part](parts): of any shape, or a rectangle.
+* **Airbrush** sprays dots.
+* **Text** [writes](text).
+* **Color Eraser** changes only the chosen color into the background color.
+* **Eraser** paints with the background color.
+* **Paint Roller** fills a closed area. A hole in its edge lets the paint out.
+* **Brush** draws freely. Brush Shapes, in the Options menu, changes its form.
+* **Curve**: draw a line and then pull it twice to bend it.
+* **Line** draws a straight line.
+* **Box, Rounded Box, Circle/Ellipse, Polygon** draw outlines. The filled ones are filled with the foreground color and
+ have a border of the background color.
+Hold down Shift for straight lines, squares and circles. Click the right button before you release the left one to cancel.
+
+== colors : Colors : colors;palette
+The left button chooses the foreground color and the right button the background.
+Edit Colors, in the Options menu, changes a color of the palette. Save Colors and Get Colors keep palettes in files.
+The screen shows 16 colors.
+
+== text : Writing in a Picture : text;fonts
+1. Choose the Text tool and click where the text begins.
+2. Type. The Text menu changes the letters: bold, italic, outline, shadow, or another font.
+You can change it with Backspace until you click elsewhere or choose another tool. After that it is part of the picture.
+
+== parts : Working With Parts : cut;copy;paste;flip;tilt;shrink
+Select a part with Scissors or Pick.
+* **Drag it** to move it. Hold down Shift to leave a copy behind.
+* **Drag with the right button** to put it down without its background.
+* **Cut, Copy, Paste** take it to another place or another program.
+* **Copy To** keeps it as a file, and **Paste From** brings one in.
+The Pick menu can flip it, change its colors to the opposite, shrink or grow it, or tilt it.
+
+== zoom : Looking Closer : zoom;view
+* **Zoom In** (Ctrl+N): click a place to see its dots large. The left button paints a dot and the right one clears it.
+* **Zoom Out** (Ctrl+O) goes back, or shows the whole of a large picture.
+* **View Picture** (Ctrl+P) fills the screen. Click to come back.
+* **Cursor Position** shows where the pointer is.
+
+== size : Size of the Picture : size;image attributes
+Image Attributes, in the Options menu, sets the width and the height and chooses colors or black and white. It is for
+ the next new picture. Large pictures need more memory.
+
+== files : Files : open;save;BMP;PCX
+Paintbrush opens and saves .BMP and .PCX files. Save As, under Save File as Type, chooses how many colors are kept.
+A .BMP of up to 16 colors in the WINDOWS directory can be your wallpaper: see Desktop in Control Panel.
+There is no printing yet.

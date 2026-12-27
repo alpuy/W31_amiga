@@ -24,6 +24,8 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
 
   O usa Windows31-boot.hdf, un disco de 60 MB que ya arranca en Windows,
   en un emulador o grabado en una tarjeta CF (borra la tarjeta entera).
+  Con la ROM 3.2 (o 3.1.4), copia tambien icon.library y workbench.library de
+  tu Workbench a LIBS: de ese disco: sin ellas no van los iconos de Amiga.
 
   Pantalla: 640x480 entrelazada, 16 colores, en PAL o NTSC, como arranque
   el Amiga. En NTSC, el borde de abajo aparece al llevar alli el puntero.
@@ -167,6 +169,9 @@ IMAGENES DE DISCO (ADF)
   para jugar. Para volver: saca el disquete y pulsa Ctrl+Amiga+Amiga.
   Disk > Write Image to Floppy graba cualquier .ADF en un disquete, y
   Disk > Save Floppy as Image guarda un disquete de Amiga como .ADF.
+  Un .ADZ (ADF comprimido) se abre igual: se descomprime a un .ADF en el mismo
+  sitio, y se usa ese. Hacen falta 880 KB libres. Los .DMS no se abren.
+  Disk > Create Blank Image crea un disco vacio, de 880 KB o 1,76 MB.
   No tengas metidos a la vez un disquete y su imagen: el Amiga los confunde.
 
 DISQUETES DE PC
@@ -201,10 +206,15 @@ PANEL DE CONTROL (grupo Main)
   y Screen (el modo de pantalla). Date/Time cambia el reloj del Amiga. El
   teclado y el raton del Amiga vuelven a como estaban al salir de Windows.
 
+AYUDA
+  F1, o el menu Help de cada programa. Los botones Help de los cuadros llevan
+  a su tema. Search busca por palabras, y puedes poner marcas y notas.
+  Tambien se abren otros archivos .HLP de Windows 3.0 y 3.1: doble clic.
+
 PROGRAMAS INCLUIDOS (compilados para 68020)
   Program Manager, File Manager, Notepad, Write, Paintbrush, Calculator,
   Clock, Calendar, Cardfile, Character Map, Task Manager, System Editor,
-  Klondike (solitario), Reversi, Sound Recorder, Control Panel y
+  Klondike (solitario), Reversi, Sound Recorder, Control Panel, Help y
   About.
   Notepad abre los textos de Amiga y los guarda como estaban.
   Los archivos .TXT .BMP .WRI .CRD y .CAL usan el formato del PC.
@@ -212,7 +222,7 @@ PROGRAMAS INCLUIDOS (compilados para 68020)
 LIMITES
   - NO ejecuta programas .EXE de Windows: son codigo x86. Solo los
     recompilados para este port y los programas nativos de Amiga.
-  - Faltan: ayuda (WinHelp), impresion, grabar sonido, MIDI, fuentes
+  - Faltan: impresion, grabar sonido, MIDI, fuentes
     TrueType, objetos OLE, red y ventana de MS-DOS.
   - Los textos estan en ingles.
   - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.

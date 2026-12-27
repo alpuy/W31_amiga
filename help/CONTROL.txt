@@ -1,0 +1,90 @@
+# numbers: src/control/maincpl.h, sound.h, src/scrnsave; 5000 + a menu command
+title: Control Panel Help
+
+== contents 5040 6001 : Control Panel Help Contents : contents
+Control Panel changes how your computer looks and works. Double-click an icon, or choose its name from the Settings menu.
+* [Color](color): the colors of windows and the desktop
+* [Mouse](mouse): its speed and its buttons
+* [Desktop](desktop): background, screen saver and spacing
+* [Keyboard](keyboard): how fast keys repeat
+* [International](intl): dates, numbers and money
+* [Date/Time](datetime): the Amiga's clock
+* [Sound](sound): the sounds of messages
+* [Screen](screen): the Amiga's screen mode
+The mouse and keyboard settings are used while this program runs. The Amiga's own come back when you leave.
+
+== color 5000 8027 8035 : Color : colors;color schemes
+1. Choose a scheme from the list. The picture shows how it will look.
+2. Choose OK.
+-- To make your own
+Choose Color Palette. Click a part of the picture, or choose its name, and then a color. Save Scheme keeps it under a name.
+-- Custom colors
+Define Custom Colors mixes a color. The screen has 16 colors: others are made of dots of two of them, and only the
+ 16 can be used for text.
+
+== mouse 5006 : Mouse : mouse;double-click
+* **Mouse Tracking Speed**: how far the pointer goes when you move the mouse.
+* **Double Click Speed**: how quickly the two clicks must follow. Try it on the TEST box, which changes color when it
+ takes your double-click.
+* **Swap Left/Right Buttons**: for the left hand. It works at once.
+
+== desktop 5008 8034 : Desktop : desktop;wallpaper;pattern;screen saver
+* **Pattern** covers the background with a small design. Edit Pattern changes it.
+* **Wallpaper** shows a picture. Center puts it once in the middle, Tile repeats it. Any .BMP file of up to 16 colors
+ in the WINDOWS directory can be used.
+* **Screen Saver** shows a moving picture after the minutes you give in Delay. Test shows it now, and Setup changes it.
+ It does not start while you use an Amiga program or game.
+* **Icon Spacing** is the room between icons, and **Wrap Title** writes long names on several lines.
+* **Granularity** makes windows move in steps, and **Border Width** sets the width of their frames.
+* **Cursor Blink Rate** is how fast the text cursor blinks.
+
+== saver 9002 9003 9001 9004 : Screen Saver Setup : screen saver;marquee;stars;mystify
+Setup is different for each screen saver: how many stars and how fast, the shapes and their colors, or the text of
+ Marquee with its letters and speed.
+Test, in Desktop, shows the result. Move the mouse or press a key to end it.
+
+== password 9000 : Screen Saver Password : password
+With Password Protected on, the screen saver asks for your password before it goes away. Set Password gives or changes it.
+Keep it in mind. It only keeps passers-by out: the Amiga can always be restarted.
+
+== keyboard 5005 : Keyboard : keyboard;repeat
+* **Delay Before First Repeat**: how long you hold a key before it repeats.
+* **Repeat Rate**: how fast it does.
+Try them in the Test box.
+
+== intl 5003 8015 8016 8017 8018 8703 : International : international;date format;currency
+Country sets everything at once: dates, times, money and numbers. Each Change button alters one of them.
+List Separator is the sign between the items of a list, and Measurement chooses inches or centimeters.
+The language of the menus does not change.
+
+== datetime 5007 : Date and Time : clock;date;time
+Click the part you want to change and type, or use the arrows. OK sets the Amiga's clock, and its battery backed-up clock
+ if it has one.
+
+== sound 5121 : Sound : sounds;volume
+1. Choose an event from the list at the left.
+2. Choose a sound file (.WAV) for it, or <none>.
+3. Test plays it.
+Without the mark in Enable System Sounds no event plays its sound. The volume is SoundVolume, from 0 to 64, in the section
+ [Amiga] of SYSTEM.INI.
+
+== screen 5122 : Screen : screen mode;resolution;interlace;PAL;NTSC
+1. Choose a mode. Only those that your Amiga has are listed, and a note says what each needs.
+2. Choose Test to see it for 8 seconds.
+3. Choose OK. Windows offers to restart itself to use it.
+-- Which one?
+* **On a television or a 15 kHz monitor**: the interlaced modes show the most and flicker. Those of 240p do not flicker,
+ and show a lower desktop.
+* **On a VGA monitor**: Multiscan, DblPAL or DblNTSC. Their files must be in DEVS:Monitors.
+-- If you see nothing
+Switch the Amiga off and on and hold down the right mouse button until the desktop appears. The interlaced mode is used
+ that time, and you can choose another.
+
+== other 5001 5002 5004 7002 8019 8033 8036 : Not Available : printers;fonts;ports
+This version has no printers, ports or TrueType fonts to set.
+
+== leave 5051 : Exit : exit
+Closes Control Panel. What you have changed stays.
+
+== helpmenu 5041 5033 5050 5052 7000 : Menus : Help menu
+The Settings menu has the same names as the icons. Help shows this file. With an icon selected, F1 tells about it.

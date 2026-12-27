@@ -1,0 +1,48 @@
+title: Calculator Help
+
+== contents : Calculator Help Contents : contents
+There are two calculators in one. The View menu changes between them.
+* [Standard calculator](standard)
+* [Scientific calculator](scientific)
+* [Other number systems](systems)
+* [Statistics](statistics)
+* [Keys](keys)
+Copy and Paste, in the Edit menu, exchange numbers with other programs.
+
+== standard : Standard Calculator : adding;memory;percent
+1. Type or click the first number.
+2. Choose + - * or /.
+3. Type the next number, and choose = when you are done.
+* **C** clears everything, **CE** the last number and **Back** the last digit.
+* **MS** keeps the number in memory, **MR** brings it back, **M+** adds to it and **MC** clears it. An M shows that
+ something is kept.
+* **sqrt** is the square root, **1/x** the inverse, and **%** takes a percentage: 200 + 10 % adds 20.
+
+== scientific : Scientific Calculator : functions;sine;logarithm;parentheses
+It multiplies and divides before it adds, and it has parentheses. Type the number first and then the function: 30 sin.
+* **Inv** gives the inverse of a function: the arc sine for sin. **Hyp** gives the hyperbolic one.
+* **Deg, Rad, Grad** choose how angles are measured.
+* **x^y** raises to a power, **n!** is the factorial, **PI** the number pi.
+* **ln** and **log** are the natural and the common logarithm.
+* **F-E** shows numbers with an exponent. **Exp** lets you type one.
+
+== systems : Other Number Systems : hexadecimal;binary;octal
+Choose Hex, Dec, Oct or Bin, and the number shown is converted.
+In all but Dec, Dword, Word and Byte choose how much of the number is shown: 32, 16 or 8 bits.
+And, Or, Xor, Not, Lsh and Mod work on whole numbers. Int removes the fraction.
+
+== statistics : Statistics : statistics;average;deviation
+1. Choose Sta in the scientific calculator. The Statistics Box opens.
+2. Type a number and choose Dat. Do so with each one.
+3. Choose Ave for the average, Sum for the sum or s for the standard deviation.
+
+== keys : Calculator Keys : keys
+* **0 to 9, + - * /**, and **Enter** or **=**
+* **Esc**: C. **Del**: CE. **Backspace**: Back.
+* **F9**: change the sign.
+* **@**: square root. **R**: 1/x. **%**: percent.
+* **Ctrl+M, Ctrl+R, Ctrl+P, Ctrl+L**: MS, MR, M+, MC.
+In the scientific calculator:
+* **S, O, T**: sin, cos, tan. **N, L**: ln, log. **P**: PI. **Y**: x^y. **!**: n!
+* **I, H**: Inv, Hyp. **( )**: parentheses.
+* **F5, F6, F7, F8**: Hex, Dec, Oct, Bin.

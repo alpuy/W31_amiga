@@ -1050,7 +1050,7 @@ BOOL WINAPI IsDialogMessage(HWND dlg, MSG __far *m)
          (m->wParam == VK_TAB && !(GetKeyState(VK_CONTROL) & 0x8000))) &&
         !edit_wants_return(m->hwnd, m->wParam != VK_RETURN))
         code &= ~DLGC_WANTALLKEYS;
-    if (code & DLGC_WANTMESSAGE) {
+    if ((code & DLGC_WANTMESSAGE) && m->message != WM_SYSCHAR) {       /* (Alt+letter: the port) */
         TranslateMessage(m);
         DispatchMessage(m);
         return TRUE;

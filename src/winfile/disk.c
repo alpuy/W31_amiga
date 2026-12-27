@@ -605,21 +605,28 @@ BOOL disk_image(int drive)
 static BOOL image_name(LPSTR file, LPCSTR title, BOOL save)
 {
     static OPENFILENAME of;
-    static const char filt[] = "Disk Images (*.ADF)\0*.ADF\0All Files (*.*)\0*.*\0";
+    static const char filt[] = "Disk Images (*.ADF;*.ADZ)\0*.ADF;*.ADZ\0All Files (*.*)\0*.*\0";
     LPBYTE b = (LPBYTE)&of;
     int i;
     for (i = 0; i < (int)sizeof of; i++)
         b[i] = 0;
     of.lStructSize = sizeof of;
     of.hwndOwner = g_frame;
-    of.lpstrFilter = filt;
+    of.lpstrFilter = save ? (LPCSTR)"Disk Images (*.ADF)\0*.ADF\0" : filt;
     of.nFilterIndex = 1;
     of.lpstrFile = file;
     of.nMaxFile = PATHLEN;
     of.lpstrTitle = title;
     of.lpstrDefExt = "adf";
     of.Flags = OFN_HIDEREADONLY | (save ? OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST : OFN_FILEMUSTEXIST);
-    return save ? GetSaveFileName(&of) : GetOpenFileName(&of);
+    if (!save)
+        return GetOpenFileName(&of);
+    if (!GetSaveFileName(&of))
+        return FALSE;
+    i = s_len(file);                    /* (what is made is an .ADF) */
+    if (i > 4 && !lstrcmpi(file + i - 4, ".adz"))
+        lstrcpy(file + i - 4, ".adf");
+    return TRUE;
 }
 
 /* the .ADF selected in the active window, or "" */
@@ -635,7 +642,7 @@ static void image_selected(LPSTR file)
     p = (LPCSTR)GlobalLock(h);
     if (p && next_name(&p, file, PATHLEN)) {
         n = s_len(file);
-        if (n < 5 || lstrcmpi(file + n - 4, ".adf"))
+        if (n < 5 || (lstrcmpi(file + n - 4, ".adf") && lstrcmpi(file + n - 4, ".adz")))
             file[0] = 0;
     }
     GlobalUnlock(h);
@@ -648,6 +655,16 @@ void disk_mount(void)
     image_selected(file);
     if (image_name(file, "Open Disk Image", FALSE))
         ShellExecute(g_frame, NULL, file, NULL, NULL, SW_SHOWNORMAL);
+}
+
+void disk_imgnew(void)
+{
+    static char file[PATHLEN];
+    lstrcpy(file, "blank.adf");
+    if (image_name(file, "Create Blank Image", TRUE)) {
+        ShellExecute(g_frame, "w31adf", file, NULL, NULL, AW_BLANK << 8);
+        refresh_all();
+    }
 }
 
 void disk_imgwrite(void)

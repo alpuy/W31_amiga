@@ -1,0 +1,11 @@
+title: Character Map Help
+
+== contents : Character Map Help : contents;special characters
+Character Map shows all the letters and signs of a font and takes those that you want to another program.
+1. Choose the font.
+2. Double-click a character, or click it and choose Select. It appears in Characters to Copy. Hold down the button on
+ a character to see it larger.
+3. Choose Copy.
+4. In the other program, choose Paste from the Edit menu. If other signs appear, give them the same font.
+-- With the keyboard
+The corner at the bottom says which keys type the character: Alt and the numbers of the numeric keypad.

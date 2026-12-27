@@ -1,0 +1,36 @@
+title: Cardfile Help
+
+== contents : Cardfile Help Contents : contents
+Cardfile keeps cards, such as addresses, sorted by the line at their top: the index line.
+* [Add and change cards](cards)
+* [Find a card](find)
+* [Put a picture on a card](pictures)
+* [Files](files)
+* [Keys](keys)
+
+== cards : Adding and Changing Cards : cards;index line;delete
+* **Add** (F7): type the index line, choose OK and write in the card.
+* **Index** (F6), in the Edit menu, or a double-click on the index line, changes that line. The card goes to its new place.
+* **Duplicate** makes a copy of the front card, and **Delete** removes it.
+* **Restore**, in the Edit menu, brings the front card back as it was before you changed it.
+List, in the View menu, shows only the index lines. Card shows the cards again.
+
+== find : Finding a Card : find;go to
+* Click the index line of any card that you see.
+* Type **Ctrl** and a letter to go to the first card that begins with it.
+* **Go To** (F4) looks in the index lines for what you type.
+* **Find** looks in the text of the cards, and F3 finds the next.
+
+== pictures : Pictures : pictures
+1. Copy a part of a picture in Paintbrush.
+2. In Cardfile, choose Picture from the Edit menu, and then Paste.
+Drag the picture to its place. Choose Text to write again.
+Linked and embedded objects are not available.
+
+== files : Files : open;save;merge
+Cardfile's files end in .CRD. Merge adds the cards of another file to this one. There is no printing yet.
+
+== keys : Cardfile Keys : keys
+* **Page Up, Page Down**: the card before or after.
+* **Ctrl+Home, Ctrl+End**: the first and the last.
+* **F3**: find next. **F4**: go to. **F6**: index. **F7**: add.

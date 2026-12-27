@@ -3348,9 +3348,9 @@ U32 ami_init(void)
                 b = c + 1;
         cpy(again_name + 8, *b ? b : "Win");
     }
-    Icon = OpenLib("icon.library", 37);
     oldwp = L(self, 184);
     L(self, 184) = 0xFFFFFFFFUL;        /* no "Please insert" requesters */
+    Icon = OpenLib("icon.library", 37);      /* (on the disk, not in the ROM, since 3.1.4) */
     tport = CreateMsgPort();
     treq = tport ? CreateIORequest(tport, 40) : 0;
     if (!treq || OpenDevice("timer.device", 1, treq))

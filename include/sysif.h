@@ -73,6 +73,7 @@ typedef struct {
 #define AW_BOOT     1   /* write one that cannot be opened: it starts by itself */
 #define AW_WRITE    2   /* write any */
 #define AW_READ     3   /* save the floppy as the file */
+#define AW_BLANK    4   /* make the file, an empty disk, and open it */
 #define DKE_NODRIVE (-1)
 #define DKE_NODISK  (-2)
 #define DKE_PROTECT (-3)

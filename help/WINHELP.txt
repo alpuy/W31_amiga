@@ -1,0 +1,50 @@
+title: How to Use Help
+
+== contents : How to Use Help : contents;help
+Help shows one topic at a time. To move the text, use the scroll bar or Page Up and Page Down.
+* [Go from topic to topic](jumps)
+* [Look for a topic](search)
+* [Go back](back)
+* [Mark a place and add notes](marks)
+* [Copy text](copy)
+* [Keys](keys)
+To get help in a program, choose Contents from its Help menu or press F1. Many boxes have a Help button that tells about
+ them.
+
+== jumps : Going From Topic to Topic : jumps;pop-ups
+* A [green text with a line](jumps2) goes to another topic. Click it.
+* A [green text with dots]{popup} opens a small window with a few words. Click again to close it.
+The pointer becomes a hand over both. With the keyboard, press Tab to go to the next one and Enter to choose it.
+The Contents button shows the first topic. Some files also have the buttons << and >> to read the topics in order.
+
+== jumps2 : You Have Jumped : jumps
+This is another topic. Choose the Back button to return.
+
+== popup : Pop-up : pop-ups
+This is a pop-up. Click anywhere to close it.
+
+== search : Looking for a Topic : search;words
+1. Choose the Search button.
+2. Type the beginning of a word, or select one from the list.
+3. Choose Show Topics, select a topic below and choose Go To.
+
+== back : Going Back : back;history
+The Back button shows the topic you saw before. The History button lists the last ones: double-click one to see it again.
+
+== marks : Bookmarks and Notes : bookmarks;annotate;notes
+* **Define**, in the Bookmark menu, gives the topic a name and adds it to that menu. Choose it there to come back.
+* **Annotate**, in the Edit menu, adds your own note. A paper clip shows that a topic has one: click it to read it.
+They are kept in files of their own. The help file does not change.
+
+== copy : Copying Text : copy;print
+Choose Copy from the Edit menu, select the part you want and choose Copy. Paste it in another program.
+There is no printing yet.
+
+== keys : Help Keys : keys
+* **Tab, Shift+Tab**: the next or the last green text.
+* **Enter**: choose it.
+* **Page Up, Page Down, Up, Down**: move the text.
+* **C, S, B, T** with **Alt**: Contents, Search, Back and History.
+* **F1**: this file.
+* **Alt+F4**: close Help.
+Always on Top, in the Help menu, keeps Help in front of the other windows.

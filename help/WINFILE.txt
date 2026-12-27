@@ -1,0 +1,174 @@
+# numbers: 5000 + the command (src/winfile/winfile.h)
+title: File Manager Help
+
+== contents 6101 : File Manager Help Contents : contents
+File Manager shows the files on your disks. You can open, copy, move, rename and delete them, and prepare floppy disks.
+-- How To...
+* [Find your way around the disks](drives)
+* [Open files and start programs](open)
+* [Copy and move files](copy)
+* [Delete files and get them back](delete)
+* [Rename files and make directories](rename)
+* [Find a file](search)
+* [Choose how files are shown](view)
+* [Work with Amiga icons](icons)
+* [Prepare, copy and name floppy disks](format)
+* [Exchange disks with a PC](pcdisks)
+* [Use disk images (.ADF and .ADZ)](images)
+-- Reference
+* [Properties of a file](properties)
+* [Connect documents with programs](associate)
+* [Options](options)
+* [Keys](keys)
+
+== drives 5251 5201 6003 6005 : Finding Your Way Around the Disks : drives;disks;directories;windows
+Each window shows a disk: the directories at the left, the files of the open one at the right. An Amiga drawer is a
+ directory.
+* Click a drive's letter to see that disk. Double-click it to open another window.
+* Click a directory to see its files. Double-click it to show or hide the directories in it.
+-- The letters
+* **A:** and **B:** are the floppy disk drives, DF0: and DF1:.
+* **C:** is the drawer this program is in.
+* **D:** is the disk your Amiga starts from, SYS:.
+* **E:** is the RAM Disk.
+* **F:** and on are your other disks and the disk images you have opened.
+F5 reads the disk again. When you change a floppy disk, its window follows by itself.
+
+== open 5101 5105 5102 : Opening Files : opening files;run;print
+Double-click a file, or select it and press Enter. A program starts; a document opens in the program that made it. Amiga
+ programs start as they would from the Workbench.
+You can also drag a document, or several, onto a program.
+Run, in the File menu, starts the program whose name you type.
+An .ADF or .ADZ file is [a disk image](images): it opens as if it were a floppy disk.
+
+== copy 5106 5107 : Copying and Moving Files : copying files;moving files;drag
+1. Select the files. Hold down Ctrl and click to add one, or Shift to select a row of them.
+2. Drag them to a directory or to a drive.
+On the same disk they are moved; to another disk they are copied. Hold down Ctrl to copy always, and Alt to move always.
+With the keyboard, press F7 to move or F8 to copy and type where to.
+A file's icon (.info), date, comment and protection go with it.
+
+== delete 5108 5119 : Deleting Files : deleting files;trash;undelete
+Select the files and press Del. From a hard disk they go to the Trash Can. From a floppy disk or the RAM Disk they are
+ deleted for good, and the message says so. Shift+Del always deletes for good.
+-- To get a file back
+1. Choose Trash Can (Undelete) from the File menu.
+2. Select the file and choose Restore.
+Empty, in the same window, removes everything and frees the space on the disk.
+A file that is Read Only cannot be deleted until you change its [properties](properties).
+
+== rename 5109 5111 : Renaming and Making Directories : renaming;create directory;names
+* **Rename** gives the selected file another name. Its icon is renamed too.
+* **Create Directory** makes a directory in the open one. With an Amiga icon gives it a drawer's icon, so that the
+ Workbench shows it.
+Names can have spaces and accents. On most Amiga disks a name can have 30 letters, with its extension.
+
+== search 5104 5116 : Finding a File : searching;select files
+1. Choose Search from the File menu.
+2. Type the name. An asterisk stands for any letters: *.txt finds every text file.
+3. Choose where to begin and whether to look in the directories below it.
+What is found is listed in a window. You can open, copy or delete it from there.
+Select Files, in the File menu, selects the files of the window whose names fit what you type.
+
+== view 5401 5402 5403 5404 5405 5406 5407 5409 5411 5412 5413 5414 : View Menu : view;sort;details
+* **Tree and Directory, Tree Only, Directory Only** choose the halves of the window.
+* **Split** moves the line between them.
+* **Name, All File Details, Partial Details** choose what is told of each file.
+* **Icons** shows [pictures](icons) instead.
+* **Sort by** orders the files by name, type, size or date.
+* **By File Type** hides the files you do not want to see. Show Hidden/System Files is here too.
+
+== icons 5410 5481 5482 5118 5120 : Amiga Icons : icons;tool types;leave out;.info
+**Icons**, in the View menu, shows each file with its picture, in the place it has on the Workbench.
+* Drag an icon to move it. Save Icon Positions writes the places to the disk.
+* Arrange Icons puts them in rows.
+**Amiga Icon Information**, in the File menu, shows a file's icon: its tool types, stack, default tool and comment. If a
+ file has no icon it can make one, and Picture gives it the picture of another file.
+**Leave Out on Desktop** puts the file's icon on the desktop. The file stays on its disk.
+
+== format 5203 5204 5202 5201 : Floppy Disks : format;label;copy disk;system disk
+**These commands, except Label Disk, remove everything on the disk they write to.**
+-- To prepare a disk
+1. Put it in the drive and choose Format Disk from the Disk menu.
+2. Choose its capacity: an Amiga disk, or a PC one.
+3. Type a name, if you want one, and choose OK.
+Quick Format is faster and does not look for damage. Use it for disks that you know are good. Make System Disk lets the
+ Amiga start from the disk; you must put an S:Startup-Sequence on it yourself.
+-- To copy a disk
+Choose Copy Disk. With one drive, you are asked to change the disks.
+-- To name a disk
+Choose Label Disk.
+
+== pcdisks : Exchanging Disks With a PC : PC disks;720 KB;CrossDOS
+Disks of 720 KB written by a PC work in A: and B: as Amiga disks do. To make one, choose Format Disk and the capacity
+ PC (720 KB).
+* Use DD disks. On an HD disk, cover the hole that has no tab.
+* **Before you take the disk out, wait until the drive's light is off.** The last of your work is written a few seconds
+ after you save it.
+* Disks of 1.44 MB need a high density drive. The Amiga 1200's is not one.
+* Amiga programs do not see these disks unless CrossDOS is active.
+
+== images 5207 5208 5209 5210 5211 : Disk Images : disk images;ADF;ADZ;blank disk
+An .ADF file holds a whole Amiga floppy disk. An .ADZ file is the same, compressed.
+* **To open one**, double-click it, or choose Open Disk Image from the Disk menu. It appears as another drive. What you
+ change in it is written to the file; make the file Read Only to prevent it.
+* **To close it**, choose Eject Disk Image.
+* **To make an empty one**, choose [Create Blank Image](blank).
+* **To write one to a floppy disk**, choose Write Image to Floppy. Everything on the floppy disk is lost.
+* **To keep a floppy disk as a file**, choose Save Floppy as Image.
+-- Compressed images
+An .ADZ file is first unpacked to an .ADF file beside it, and that one is opened. What you change goes to the .ADF
+ file. The .ADZ file stays as it was.
+-- Games that start by themselves
+Many games have no files that the Amiga can show, because they expect the computer to start from their disk. These cannot
+ be opened. File Manager offers to write them to a floppy disk instead, and then to restart the Amiga.
+-- Take care
+Do not have a floppy disk and its image open at the same time. The Amiga takes them for the same disk.
+
+== blank : Creating a Blank Image : blank image;create image
+1. Choose Create Blank Image from the Disk menu.
+2. Choose where to keep it and type a file name.
+3. Type the disk's name and choose its size: 880 KB, as an ordinary Amiga disk, or 1.76 MB.
+The image is made and opened as a new drive, ready for your files. One of 880 KB can be written to a DD floppy disk
+ later; one of 1.76 MB needs a high density drive.
+
+== properties 5110 : Properties : properties;protection;read only;attributes
+Select one or more files and press Alt+Enter. You see the file's size and date and the Amiga's protection bits. Read Only
+ keeps a file from being changed or deleted.
+With several files selected, a grey box leaves each file as it is.
+
+== associate 5103 : Associate : associate;documents
+Tells which program opens the files with an extension. Select a file, choose Associate from the File menu and choose the
+ program, or Browse to find another.
+
+== options 5501 5503 5504 5505 5510 5511 : Options Menu : options;confirmation;font
+* **Confirmation** chooses the questions you are asked before files are deleted or replaced.
+* **Font** changes the letters of the lists.
+* **Status Bar** shows the free space and the size of the selected files.
+* **Minimize on Use** makes File Manager an icon when you start a program.
+* **Save Settings on Exit** remembers the windows.
+
+== tree 5301 5302 5303 5304 : Tree Menu : tree;expand
+These commands show or hide the directories inside the selected one: one level, a whole branch, or all. A plus sign on a
+ directory means that there are more inside, if Indicate Expandable Branches is on.
+
+== window 6001 6002 6004 1000 : Window Menu : window
+Opens another window on the same disk, arranges the windows and reads the disk again. The names below are the windows
+ that are open.
+
+== helpmenu 6102 6103 5030 : Help Menu : Help menu
+Contents shows the list of topics, Search finds one by a word and How to Use Help explains Help itself.
+
+== leave 5115 : Exit : exit
+Closes File Manager.
+
+== keys : File Manager Keys : keys
+* **Tab**: go between the tree, the files and the drives.
+* **Ctrl+letter**: show that drive.
+* **Enter**: open.
+* **Backspace**: the directory above.
+* **Space** (after Shift+F8) selects files one by one.
+* **F5**: read the disk again.
+* **F7, F8, Del, Alt+Enter**: move, copy, delete, properties.
+* **Plus, minus, asterisk** in the tree: show or hide directories.
+* **Shift+F4, Shift+F5**: tile, cascade.

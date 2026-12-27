@@ -75,9 +75,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       disquete (con progreso y comprobando cada pista) y reinicia el Amiga
 - [ ] Arrancar un ADF así desde la memoria, sin disquete
 - [x] Grabar cualquier ADF en un disquete y guardar un disquete como ADF
-- [ ] Imágenes comprimidas (ADZ, DMS), crear un ADF vacío
+- [x] Abrir imágenes ADZ (se descomprimen al lado, como .ADF) y crear un ADF vacío
+- [ ] Imágenes DMS
 - [ ] Sacar ventanas fuera de la pantalla
-- [ ] Ayuda y textos en el idioma del sistema
+- [ ] Textos en el idioma del sistema
 
 ## Discos y Panel de control
 
@@ -112,7 +113,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Impresión
 - [ ] Sonido: escucharlo (solo se ha medido su duración y que Paula lee los
       datos), grabar, MIDI, MCI y Media Player
-- [ ] Ayuda (WinHelp)
+- [x] Ayuda: visor de archivos .HLP (de Windows 3.0 y 3.1) y textos propios de los
+      programas (`help/*.txt`, `tools/help.sh`). No imprime ni llama a DLL
 - [ ] Fuentes TrueType
 - [ ] Textos en español
 - [ ] Objetos OLE, red y ventana de MS-DOS

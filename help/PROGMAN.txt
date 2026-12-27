@@ -1,0 +1,155 @@
+# numbers: what Program Manager asks for (src/progman/help.c, progman.h)
+title: Program Manager Help
+
+== contents 5401 : Program Manager Help Contents : contents
+Program Manager starts with the Amiga and stays open while you work. Its group windows hold the icons of your
+ programs, and the desktop behind it shows your disks.
+-- How To...
+* [Start a program](start)
+* [Run Amiga programs and games](amiga)
+* [Arrange windows and icons](arrange)
+* [Add, change and delete items](items)
+* [Use the disks on the desktop](desktop)
+* [Leave files out on the desktop](leaveout)
+* [Throw files away and get them back](trash)
+* [Switch between programs](switch)
+* [Leave w16 or restart the Amiga](leave)
+-- Reference
+* [File menu](filemenu)
+* [Options menu](optionsmenu)
+* [Window menu](windowmenu)
+* [Keys](keys)
+
+== start 5102 8009 : Starting a Program : starting programs;run;programs
+Double-click the program's icon. Or select it with the arrow keys and press Enter.
+-- Without an icon
+1. Choose Run from the File menu.
+2. Type the program's name and, if you like, a document after it: notepad letter.txt. Browse lets you choose it from
+ a list.
+3. Choose OK.
+Programs for Amiga run too: see [Amiga Programs and Games](amiga). Programs written for Windows on a PC do not,
+ because they are made for another processor.
+-- Opening a document
+Drag a document from File Manager onto a program's icon, and the program opens it.
+
+== amiga : Amiga Programs and Games : Amiga programs;games;WHDLoad;Workbench
+Find Amiga Programs, in the File menu, looks for programs with an icon on your disks. It puts them in the groups Amiga
+ and Amiga Games. Choose it again when you have installed something new: the groups are made afresh.
+A program that opens its window on the Workbench shows it here, among the other windows. A program with a screen of its
+ own, as most games have, takes the whole screen. When it ends you are back here.
+Left Amiga+M switches between this screen and the Amiga's others.
+-- Games for WHDLoad
+WHDLoad must be installed in C:. If a game has options, such as endless lives, its window appears for a few seconds
+ before the game: click what you want. To have more time, raise ConfigDelay in the file S:WHDLoad.prefs. The number
+ is in fiftieths of a second.
+-- Games on a floppy disk
+Restart Amiga, in the group Amiga, starts the computer again so that a game can start from the disk in A:.
+A game in an .ADF file can be written to a floppy disk: see File Manager's Help.
+
+== arrange 5201 5301 5302 5303 5500 : Arranging Windows and Icons : arranging icons;windows;groups
+* **Move an icon** by dragging it. Drag it to another group window to move it there; hold down Ctrl to copy it.
+* **Open a group** by double-clicking its icon, or choose its name from the Window menu.
+* **Cascade** (Shift+F5) lays the group windows over each other so that every title shows.
+* **Tile** (Shift+F4) places them side by side.
+* **Arrange Icons** puts the icons of the active window in rows.
+* **Auto Arrange**, in the Options menu, does this each time you move an icon or change a window's size.
+
+== items 5101 5103 5104 5105 5106 8003 8005 8007 7004 7005 : Adding, Changing and Deleting Items : adding programs;properties;deleting items;groups
+-- To add a program
+1. Open the group it should go in.
+2. Choose New from the File menu, then Program Item.
+3. Fill in the box. Description is the name under the icon, Command Line the program, and Working Directory where it
+ looks for its files. Browse finds the program for you.
+You can also drag a program from File Manager to the group.
+-- To add a group
+Choose New from the File menu, then Program Group, and type its name.
+-- To change, move or delete an item
+Select it and choose from the File menu:
+* **Properties** (Alt+Enter) changes its name, command or [icon](icon).
+* **Move** (F7) and **Copy** (F8) take it to another group.
+* **Delete** (Del) removes the icon. The program itself stays on the disk.
+
+== icon 8006 7003 : Changing an Icon : icon;picture
+1. Select the item and choose Properties from the File menu.
+2. Choose Change Icon.
+3. Choose a picture and then OK. File Name can name another file: a program or an .ICO file.
+An Amiga program uses the picture of its own .info file. Amiga Icon Information, in the File menu, shows and changes
+ that file: its tool types, stack, default tool and comment.
+
+== browse 7001 7002 : Browse : browse
+Select the drive, the directory and then the file. List Files of Type chooses which files are shown: programs only, or
+ all.
+A: is the floppy disk drive DF0:, C: the drawer of this program, D: the disk your Amiga starts from, and E: the RAM
+ Disk. Your other disks follow from F: on.
+
+== desktop : Disks on the Desktop : disks;desktop;drives
+Every disk has an icon at the bottom of the screen. A floppy disk's icon comes when you put it in and goes when you
+ take it out.
+* Double-click a disk to see its files in File Manager.
+* Drag files from File Manager to a disk to copy them there.
+* Drag an icon to put it somewhere else.
+A disk image that you have opened has an icon too. Click it once and choose Eject Disk Image to close it.
+
+== leaveout : Leaving Files Out on the Desktop : leave out;put away;desktop
+Files, programs and drawers can lie on the desktop. They stay on their disk; the icon only points to them.
+* **To leave one out**, drag it from File Manager to the desktop, or select it there and choose Leave Out on Desktop
+ from the File menu.
+* **To open it**, double-click it.
+* **To give it files**, drop them on it: a program opens them, a drawer takes a copy.
+* **To copy the file**, drag its icon to a disk, a drawer or a File Manager window.
+* **To throw the file away**, drag its icon to the [Trash Can](trash).
+* **To put it away**, click it once and choose Put Away. Nothing is deleted.
+
+== trash : The Trash Can : trash;delete;undelete;restore
+What you delete from a hard disk goes to the Trash Can. Double-click it to see what is there.
+* **Restore** puts the selected files back where they were.
+* **Delete** removes them for good.
+* **Empty** removes everything.
+Files on floppy disks and on the RAM Disk do not go to the Trash Can: they are deleted at once, and a message says so.
+
+== switch : Switching Between Programs : switching;task list
+* **Alt+Tab** goes to the next program. Hold down Alt and press Tab again for the one after.
+* **Ctrl+Esc** shows the Task List: choose a program and then Switch To. End Task closes it.
+* A click on any window brings it to the front.
+A program that is an icon is still running: double-click it to open its window.
+
+== leave 5108 : Leaving : exit;restart;Workbench
+Choose Exit from the File menu. Windows asks you to save what you have not saved, closes and shows the Workbench. Close
+ the windows of Amiga programs first.
+To go straight to the Workbench when the Amiga starts, hold down the left mouse button. If a screen mode shows no
+ picture, hold down the right one: that time the safe mode is used.
+
+== filemenu : File Menu : File menu
+* **New** adds [an item or a group](items).
+* **Open** starts the selected item, or opens the group.
+* **Move, Copy, Delete, Properties** work on [the selected item](items).
+* **Amiga Icon Information** changes [an Amiga program's icon file](icon).
+* **Find Amiga Programs** makes the groups of [Amiga programs](amiga).
+* **Run** starts [a program without an icon](start).
+* **Exit** [leaves](leave).
+
+== optionsmenu 5202 5204 : Options Menu : Options menu;save settings
+* **Auto Arrange** keeps the icons in rows.
+* **Minimize on Use** makes Program Manager an icon when you start a program.
+* **Save Settings on Exit** remembers the windows and icons as they are when you leave.
+
+== windowmenu : Window Menu : Window menu
+* **Cascade, Tile, Arrange Icons** [arrange the windows](arrange).
+* The names below are your groups. Choose one to open it.
+
+== helpmenu 5402 5403 5404 5405 : Help Menu : Help menu
+* **Contents** shows the list of topics.
+* **Search for Help on** finds a topic by a word.
+* **How to Use Help** explains Help itself.
+* **About** tells the version and the free memory.
+
+== keys : Program Manager Keys : keys
+* **Arrow keys**: move among the icons.
+* **Enter**: start the selected item.
+* **Ctrl+Tab** or **Ctrl+F6**: the next group window.
+* **Shift+F4**: tile the windows.
+* **Shift+F5**: cascade the windows.
+* **Ctrl+F4**: close the group window.
+* **F7, F8, Del, Alt+Enter**: move, copy, delete, properties.
+* **F10**: the menu bar.
+The left Alt key is Alt. The right one types the Amiga keyboard's own symbols.

@@ -1,0 +1,71 @@
+title: Write Help
+
+== contents : Write Help Contents : contents
+Write makes letters and other documents, with letters of different kinds and sizes and with pictures.
+* [Write and change text](edit)
+* [Letters: bold, sizes, fonts](character)
+* [Paragraphs: alignment and indents](paragraph)
+* [Tabs, ruler, headers and margins](document)
+* [Pictures](pictures)
+* [Find and replace](find)
+* [Open, save and other files](files)
+* [Keys](keys)
+
+== edit : Writing and Changing Text : text;cut;copy;paste;undo
+Type without pressing Enter at the end of a line: Write goes on with the next. Press Enter to begin a new paragraph.
+-- To select
+* Drag over the text, or hold down Shift and use the arrow keys.
+* Double-click a word.
+* Click in the empty strip at the left for a line, and double-click there for a paragraph.
+-- To change
+Cut, Copy and Paste, in the Edit menu, move the selected text. Undo takes back the last thing you did.
+
+== character : Letters : bold;italic;underline;fonts;size
+Select the text first. If nothing is selected, the change is for what you type next.
+* **Bold, Italic, Underline**: Ctrl+B, Ctrl+I, Ctrl+U.
+* **Superscript, Subscript**: small letters above or below the line.
+* **Reduce Font, Enlarge Font**: the next size.
+* **Fonts**: choose the kind, the style and the size from lists.
+* **Regular** (F5): plain letters again.
+
+== paragraph : Paragraphs : paragraph;centering;spacing;indents
+These commands are for the paragraph the cursor is in, or for all those selected.
+* **Left, Centered, Right, Justified**: how the lines are placed.
+* **Single, 1 1/2, Double Space**: the room between lines.
+* **Indents**: how far the text is from the margins, and the first line.
+* **Normal**: back to a plain paragraph.
+
+== document : The Page : tabs;ruler;header;footer;margins;page
+* **Ruler On** shows a ruler with buttons for tabs, spacing and alignment. Click below it to set a tab, and drag the marks
+ of the indents.
+* **Tabs** sets tabs by their distance.
+* **Header** and **Footer** write what is on top and at the bottom of each page. Choose Return to Document when it is done.
+* **Page Layout** sets the margins and the first page's number.
+They are the same for the whole document.
+
+== pictures : Pictures : pictures;Paintbrush
+1. In Paintbrush, select a part of a picture and choose Copy from the Edit menu.
+2. In Write, put the cursor where you want it and choose Paste.
+Click the picture to select it. Move Picture and Size Picture, in the Edit menu, let you change it with the mouse or the
+ arrow keys. Click, or press Enter, when it is right.
+Linked and embedded objects are not available.
+
+== find : Finding and Replacing : find;replace;go to page
+* **Find** looks for a text from the cursor on. **Repeat Last Find** is F3.
+* **Replace** changes one text for another: Find Next shows each place and Replace changes it. Replace All changes them
+ all.
+* **Go To Page** (F4) works once the document is in pages: choose Repaginate from the File menu.
+
+== files : Files : open;save;Word;text files
+Write's own files end in .WRI. When you open a text file, Write asks whether to convert it: choose Convert if the text comes
+ from a PC, and No Conversion for a file that must stay as it is.
+Save As can write plain text; the styles are then lost.
+There is no printing yet.
+
+== keys : Write Keys : keys
+* **Home, End, Page Up, Page Down** and the arrows move the cursor; with **Shift** they select.
+* **Ctrl+Home, Ctrl+End**: beginning and end of the document.
+* **Ctrl+B, Ctrl+I, Ctrl+U**: bold, italic, underline. **F5**: regular.
+* **F3**: repeat the last find. **F4**: go to a page.
+* **Ctrl+Enter**: a new page.
+* **Ctrl+Z, Ctrl+X, Ctrl+C, Ctrl+V**: undo, cut, copy, paste.

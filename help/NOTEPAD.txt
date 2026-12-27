@@ -1,0 +1,50 @@
+title: Notepad Help
+
+== contents : Notepad Help Contents : contents
+Notepad writes and changes short texts, without styles.
+* [Open and save](files)
+* [Change text](edit)
+* [Find text](find)
+* [Keep a diary with the date](log)
+* [Texts of the Amiga](amiga)
+* [Keys](keys)
+
+== files : Opening and Saving : open;save;files
+* **New** begins an empty text.
+* **Open** shows the files. List Files of Type can show all, not only .TXT.
+* **Save** writes the text to its file. **Save As** asks for another name.
+You can also drag a file from File Manager to Notepad's window.
+Very long texts do not fit: use Write for them.
+
+== edit : Changing Text : cut;copy;paste;undo;word wrap
+Drag the mouse over text to select it, or hold down Shift and use the arrow keys. Then, in the Edit menu:
+* **Cut** and **Copy** put it on the Clipboard; **Paste** writes it where the cursor is, also in another program.
+* **Delete** removes it.
+* **Undo** takes back your last change.
+* **Select All** selects the whole text.
+* **Word Wrap** breaks long lines at the window's edge. The file does not change.
+
+== find : Finding Text : find;search
+1. Choose Find from the Search menu.
+2. Type the text. Match Case tells capitals from small letters.
+3. Choose Up or Down, and then Find Next.
+F3 finds the next one when the box is closed.
+
+== log : Date and Time : date;time;diary;.LOG
+Time/Date, in the Edit menu, or F5 writes the time and the date where the cursor is.
+For a diary, write .LOG, in capitals, at the very beginning of the first line and save the text. Each time you open it,
+ Notepad adds the time and the date at the end.
+
+== amiga : Texts of the Amiga : Amiga texts;Startup-Sequence
+Amiga programs end lines in another way than Windows does. Notepad opens both, and saves a text as it was. So you can
+ change S:User-Startup and other files of your Amiga with it.
+Keep a copy of files that the Amiga needs to start.
+
+== keys : Notepad Keys : keys
+* **Home, End**: the line's beginning and end.
+* **Ctrl+Home, Ctrl+End**: the text's.
+* **Page Up, Page Down**: a window up or down.
+* **Ctrl+Left, Ctrl+Right**: a word.
+* **Shift** with any of them selects.
+* **Ctrl+X, Ctrl+C, Ctrl+V, Ctrl+Z**: cut, copy, paste, undo.
+* **F3**: find next. **F5**: time and date.

@@ -118,7 +118,7 @@ LONG FAR PASCAL __loadds CPlApplet(HWND hwnd, UINT msg, LPARAM l1, LPARAM l2)
             k = 5121 - HC_COLOR;
             sound_inquire(p);
         } else if (which[i] == AP_SCREEN) {
-            k = 0;
+            k = 5122 - HC_COLOR;          /* CONTROL.HLP */
             screen_inquire(p);
         } else if (which[i] != AP_MOUSE || !mouse_inquire(hwnd, p)) {
             p->hIcon = LoadIcon(g_hinst, MAKEINTRESOURCE(IDI_APPLET + which[i]));

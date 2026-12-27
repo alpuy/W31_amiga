@@ -1,0 +1,29 @@
+title: Sound Recorder Help
+
+== contents : Sound Recorder Help Contents : contents
+Sound Recorder plays and changes sound files (.WAV).
+* [Play a sound](play)
+* [Join and mix sounds](mix)
+* [Change a sound](change)
+* [Save](files)
+It cannot record: the Amiga 1200 has no sound input.
+
+== play : Playing a Sound : play
+Choose Open from the File menu, or drag a file here from File Manager. The buttons go to the beginning, go to the end, play
+ and stop. Drag the scroll bar to hear from another place.
+The volume is SoundVolume, from 0 to 64, in the section [Amiga] of SYSTEM.INI.
+
+== mix : Joining and Mixing : insert;mix;paste
+Move to the place where the other sound should begin. Then, in the Edit menu:
+* **Insert File** puts it between, and the sound becomes longer.
+* **Mix with File** plays both together.
+* **Copy, Paste Insert, Paste Mix** do the same with the Clipboard.
+
+== change : Changing a Sound : effects;echo;speed;volume;delete
+* **Delete Before** and **Delete After Current Position** cut the ends off.
+* The Effects menu makes the sound louder or softer, faster or slower, adds an echo or plays it backwards.
+Revert, in the File menu, brings back the sound as it was last saved.
+
+== files : Saving : save
+Save writes the changes to the file, and Save As to another. To hear a sound at some event, choose it in Sound, in Control
+ Panel. Its file must be in the WINDOWS directory.

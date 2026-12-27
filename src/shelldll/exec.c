@@ -426,6 +426,12 @@ static void swap_program(JOB *j, const char *path)
 
 void adf_box(HWND owner, LPCSTR file, int mode, int drive);
 /* a disk image: into a drive, and File Manager shows it */
+static BOOL is_adz(LPCSTR f)
+{
+    int n = lstrlen(f);
+    return n > 4 && !lstrcmpi(f + n - 4, ".adz");
+}
+
 static UINT disk_image(HWND w, const char *file)
 {
     char t[300];
@@ -463,7 +469,13 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
     int r;
     UINT h;
     if (op && !lstrcmp(op, "w31adf")) {
-        adf_box(w, file, show >> 8, show & 1);
+        char f[260];
+        lstrcpyn(f, file, sizeof f);
+        if (show >> 8 == AW_BLANK) {
+            if (adf_blank(w, f))
+                disk_image(w, f);
+        } else if (show >> 8 == AW_READ || !is_adz(f) || adz_unpack(w, f))
+            adf_box(w, f, show >> 8, show & 1);
         return (HINSTANCE)33;
     }
     enter_dir(&c, dir);
@@ -472,8 +484,8 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
         leave_dir(&c);
         return (HINSTANCE)r;
     }
-    if (j.is_program == 2 && !lstrcmpi(j.ext, "adf")) {
-        h = disk_image(w, j.full);
+    if (j.is_program == 2 && (!lstrcmpi(j.ext, "adf") || is_adz(j.full))) {
+        h = !is_adz(j.full) || adz_unpack(w, j.full) ? disk_image(w, j.full) : 33;
         leave_dir(&c);
         return (HINSTANCE)h;
     }

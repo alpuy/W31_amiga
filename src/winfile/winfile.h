@@ -70,6 +70,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_EJECT           208
 #define IDM_IMGWRITE        209
 #define IDM_IMGREAD         210
+#define IDM_IMGNEW          211
 #define IDM_DISCONNECT      206
 #define IDM_DRIVESMORE      251
 #define IDM_CONNECTIONS     252         /* WfW's look, by the network driver (net.c) */

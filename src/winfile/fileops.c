@@ -1272,12 +1272,22 @@ BOOL CALLBACK _export RunDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     if (q)
                         c[--n] = 0;
                     img = FALSE;
-                    if (n > 4 && !lstrcmpi(c + n - 4, ".adf"))
+                    if (n > 4 && (!lstrcmpi(c + n - 4, ".adf") || !lstrcmpi(c + n - 4, ".adz")))
                         r = (UINT)ShellExecute(g_frame, NULL, c, NULL, NULL, SW_SHOWNORMAL), img = TRUE;
                     else {
                         if (q)
                             lstrcat(c, "\"");
                         r = WinExec(cmd, min ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL);
+                        if (r == 11) {  /* no program: a document */
+                            if (q)
+                                c[n] = 0;
+                            r = (UINT)ShellExecute(g_frame, NULL, c, NULL, NULL, min ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL);
+                        }
+                        if (r < 32) {
+                            char t[PATHLEN * 2 + 80];
+                            wsprintf(t, r == 31 ? "No program is associated with %s." : r == 2 || r == 3 ? "Cannot find %s." : "Cannot start %s.", (LPSTR)cmd);
+                            MessageBox(g_frame, t, "File Manager", MB_OK | MB_ICONEXCLAMATION);
+                        }
                     }
                 }
                 dos_chdir(was);

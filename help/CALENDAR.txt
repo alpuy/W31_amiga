@@ -1,0 +1,37 @@
+title: Calendar Help
+
+== contents : Calendar Help Contents : contents
+Calendar is an appointment book for each day and a calendar of the month.
+* [Write appointments](day)
+* [Go to another day](goto)
+* [See the month and mark days](month)
+* [Set an alarm](alarm)
+* [Change the hours](hours)
+* [Files](files)
+
+== day : Appointments : appointments
+Click beside an hour and type. Use Up and Down to go to other hours, or scroll. The box below the hours holds notes for the
+ day; press Tab to go to it and back.
+Remove, in the Edit menu, deletes the appointments of the days you give.
+
+== goto : Going to Another Day : dates;today
+* The arrows beside the date, or **Ctrl+PgUp** and **Ctrl+PgDn**, go to the day before or after.
+* **Today**, in the Show menu, comes back.
+* **Date** (F4) goes to the date you type.
+
+== month : The Month : month;marks
+Press F9 to see the month and F8 to see the day again. Double-clicking the date, or a day of the month, does the same.
+Mark (F6) puts signs on a day: for birthdays or holidays, for instance.
+
+== alarm : Alarms : alarm;bell
+1. Put the cursor at the hour and press F5. A bell appears beside it.
+2. Press F5 again to remove it.
+At that time a message appears. Calendar must be running, if only as an icon, with that file open.
+Controls, in the Alarm menu, can ring some minutes earlier or be silent.
+
+== hours : Changing the Hours : interval;special time
+Day Settings, in the Options menu, chooses 15, 30 or 60 minutes between lines, 12 or 24 hours, and the first hour shown.
+Special Time (F7) adds or removes a line for another time, such as 9:10.
+
+== files : Files : open;save
+Calendar's files end in .CAL. You can have one for each person or subject. There is no printing yet.
