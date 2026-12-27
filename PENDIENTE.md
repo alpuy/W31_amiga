@@ -61,7 +61,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] La papelera, en el escritorio
 - [x] Cajones nuevos con su icono; crear el icono de lo que no lo tiene y cambiar
       su dibujo por el de otro
-- [ ] Formatear discos duros y tarjetas; International y Directory Cache
+- [x] Formatear discos duros y tarjetas; International y Directory Cache
 - [ ] Panel propio para impresora, puerto serie, modo de pantalla, overscan,
       fuentes, puntero y teclado (los Prefs del Workbench se abren)
 - [x] Todos los bits de protección (HSPARWED), también de varios archivos a la vez
@@ -77,7 +77,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       escribir: `ADFDISK.EXE` es un dispositivo que imita a trackdisk
 - [x] Un ADF que arranca solo: explica por qué no se puede abrir, lo graba en un
       disquete (con progreso y comprobando cada pista) y reinicia el Amiga
-- [ ] Arrancar un ADF así desde la memoria, sin disquete
+- [x] Arrancar un ADF así desde la memoria, sin disquete (los que manejan la
+      unidad por su cuenta no pueden: se avisa cuando se nota en el arranque)
 - [x] Grabar cualquier ADF en un disquete y guardar un disquete como ADF
 - [x] Abrir imágenes ADZ (se descomprimen al lado, como .ADF) y crear un ADF vacío
 - [x] Imágenes DMS, también en dos archivos (código de xDMS)
@@ -92,8 +93,11 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       ver, abrir, guardar, borrar, renombrar, carpetas, nombres largos, formatear,
       copiar y poner nombre. Sin CrossDOS; si está activo, se usa el suyo
 - [x] Copiar un disquete con una sola unidad, cambiando los discos
-- [ ] Disquetes de Amiga de alta densidad (1,76 MB)
-- [ ] Los programas de Amiga no ven los disquetes de PC si no hay CrossDOS
+- [x] Disquetes de Amiga de alta densidad (1,76 MB): formatear, copiar, nombre,
+      guardar como imagen
+- [x] Los programas de Amiga ven los disquetes de PC como PC0: y PC1:, sin CrossDOS
+- [x] Filtro contra el parpadeo en los modos entrelazados (AGA), en `Screen`
+- [ ] Filtro: que siga puesto con ventanas de programas de Amiga abiertas
 - [x] Modos sin entrelazado (`DisplayID` en SYSTEM.INI): 15 kHz con la pantalla
       desplazable, Multiscan y DblPAL
 - [x] Escritorio que cabe entero en 240p (232 líneas en NTSC, 256 en PAL)
@@ -109,9 +113,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 ## Workbench
 
-- [ ] Sysedit y los argumentos de los programas de Windows siguen usando los
-      nombres acortados, como `CARTA~F3.TXT`; tambien las rutas de mas de 125
-      letras
+- [x] Nombres largos en Sysedit y en los argumentos de los programas de Windows,
+      y rutas de hasta 258 letras
 - [ ] Preferencias que no cubra el Panel de control (modelo de impresora, puerto serie...)
 - [ ] Formatear de verdad con el `Format` del Workbench desde Windows
 

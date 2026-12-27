@@ -77,6 +77,9 @@ Without the mark in Enable System Sounds no event plays its sound. The volume is
 * **On a television or a 15 kHz monitor**: the interlaced modes show the most and flicker. Those of 240p do not flicker,
  and show a lower desktop.
 * **On a VGA monitor**: Multiscan, DblPAL or DblNTSC. Their files must be in DEVS:Monitors.
+-- To reduce the flicker
+Reduce Flicker mixes each line of an interlaced mode with the next one. The picture is steadier and a little softer. It
+ needs the AGA chips of the Amiga 1200 and 4000. While an Amiga program has a window open, the picture is shown without it.
 -- If you see nothing
 Switch the Amiga off and on and hold down the right mouse button until the desktop appears. The interlaced mode is used
  that time, and you can choose another.

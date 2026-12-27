@@ -32,6 +32,10 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
   Para otro modo: Control Panel > Screen. Elige uno, pruebalo con Test (8
   segundos) y pulsa OK; Windows ofrece reiniciarse para usarlo. Solo salen
   los modos que tiene tu Amiga.
+  Reduce flicker, en ese mismo cuadro, calma el parpadeo de los modos
+  entrelazados: mezcla cada linea con la siguiente. La imagen queda algo mas
+  suave. Solo con AGA (A1200 y A4000). Se quita sola mientras un programa de
+  Amiga tiene una ventana abierta, y vuelve al cerrarla.
   Si despues no ves nada: apaga, enciende y manten pulsado el boton DERECHO
   del raton hasta que salga Windows. Usa el modo entrelazado esa vez, y
   puedes elegir otro. (El boton izquierdo es para ir al Workbench.)
@@ -170,6 +174,10 @@ IMAGENES DE DISCO (ADF)
   y te ofrece grabarlo en un disquete de verdad: mete uno DD en A: (se borra
   entero), pulsa Write y sigue la barra. Al acabar puedes reiniciar el Amiga
   para jugar. Para volver: saca el disquete y pulsa Ctrl+Amiga+Amiga.
+  Sin disquete: pulsa From Memory, o usa Disk > Start Amiga from Image. El
+  Amiga se reinicia con una copia en memoria. NO vale para los juegos que
+  manejan la unidad por su cuenta, que son muchos: esos necesitan disquete.
+  Lo que guarde el juego se pierde al reiniciar.
   Disk > Write Image to Floppy graba cualquier .ADF en un disquete, y
   Disk > Save Floppy as Image guarda un disquete de Amiga como .ADF.
   Un .ADZ (ADF comprimido) se abre igual: se descomprime a un .ADF en el mismo
@@ -186,7 +194,8 @@ DISQUETES DE PC
   Usa disquetes DD. Si es HD, tapa el agujero que no lleva pestana.
   Lo que guardas se acaba de escribir unos segundos despues: ANTES DE
   SACARLO, espera a que se apague la luz de la unidad.
-  Los programas de Amiga no los ven, salvo que tengas CrossDOS activo.
+  Los programas de Amiga los ven como PC0: (A:) y PC1: (B:), sin CrossDOS,
+  mientras Windows esta abierto.
 
 DISCOS E ICONOS DE AMIGA (File Manager)
   Al meter o cambiar un disquete, su ventana se actualiza sola.
@@ -194,6 +203,11 @@ DISCOS E ICONOS DE AMIGA (File Manager)
                            Quick Format solo escribe lo imprescindible.
                            Make System Disk lo hace arrancable; el
                            S:Startup-Sequence lo pones tu.
+                           Tambien los de alta densidad (1,76 MB).
+  Disk > Format Hard Disk or Card
+                           formatea un disco duro o una tarjeta. SE BORRA
+                           TODO. Un disco nuevo se prepara antes con
+                           HDToolBox. El que esta en uso no se deja.
   Disk > Copy Disk         copia de A: a B:, o con una sola unidad.
   Disk > Label Disk        cambia el nombre.
   El icono (.info) de un archivo va con el al copiarlo, moverlo,

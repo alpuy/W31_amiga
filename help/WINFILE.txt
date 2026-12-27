@@ -98,6 +98,11 @@ Quick Format is faster and does not look for damage. Use it for disks that you k
 Choose Copy Disk. With one drive, you are asked to change the disks.
 -- To name a disk
 Choose Label Disk.
+-- To format a hard disk or a memory card
+1. Choose Format Hard Disk or Card from the Disk menu.
+2. Choose the disk, type a name for it, choose a file system, and choose Format.
+**Everything on that disk is lost for ever.** Disks with files open, such as the one Windows is on, are not formatted. A
+ new disk has to be prepared with HDToolBox first.
 
 == pcdisks : Exchanging Disks With a PC : PC disks;720 KB;CrossDOS
 Disks of 720 KB written by a PC work in A: and B: as Amiga disks do. To make one, choose Format Disk and the capacity
@@ -106,7 +111,7 @@ Disks of 720 KB written by a PC work in A: and B: as Amiga disks do. To make one
 * **Before you take the disk out, wait until the drive's light is off.** The last of your work is written a few seconds
  after you save it.
 * Disks of 1.44 MB need a high density drive. The Amiga 1200's is not one.
-* Amiga programs do not see these disks unless CrossDOS is active.
+* Amiga programs see these disks as PC0: (drive A) and PC1: (drive B) while Windows is running.
 
 == images 5207 5208 5209 5210 5211 : Disk Images : disk images;ADF;ADZ;DMS;blank disk
 An .ADF file holds a whole Amiga floppy disk. .ADZ and .DMS files are the same, compressed.
@@ -122,7 +127,12 @@ An .ADZ or .DMS file is first unpacked to an .ADF file beside it, and that one i
 Some disks are in two .DMS files, one for each half: open the first, and choose the second when it is asked for.
 -- Games that start by themselves
 Many games have no files that the Amiga can show, because they expect the computer to start from their disk. These cannot
- be opened. File Manager offers to write them to a floppy disk instead, and then to restart the Amiga.
+ be opened. File Manager offers two ways to start them:
+* **Write** puts the image on a floppy disk, and then restarts the Amiga if you want.
+* **From Memory** restarts the Amiga with a copy of the image in memory, without a floppy disk. Start Amiga from Image, in
+ the Disk menu, does the same with any .ADF file of 880 KB.
+Many games work the floppy drive by themselves, and those cannot start from memory: they need a real floppy disk. What a
+ game saves is lost when the Amiga restarts. To come back to Windows, press Ctrl and both Amiga keys.
 -- Take care
 Do not have a floppy disk and its image open at the same time. The Amiga takes them for the same disk.
 
