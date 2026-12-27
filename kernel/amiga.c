@@ -72,11 +72,33 @@ extern void apphook(void);
 extern long lvo(void *base, long off, U32 *r);
 extern void ami_done(void);
 U32 ami_sp;
-static long call(void *b, long o, U32 d0, U32 d1, U32 d2, U32 d3, U32 a0, U32 a1, U32 a2)
+/* the last calls Windows' own process made, for watch() to tell: in memory
+   only, as writing them would change the times */
+#define NTRACE 128                      /* (a power of 2) */
+typedef struct { U32 from, base, d1, a0; short off; U16 beat, times; U16 done; } TRACE;
+static TRACE trace[NTRACE];
+static U32 ntrace;
+static volatile U16 beat;               /* watch()'s, 5 a second */
+static U32 traced;                      /* the process, 0 not yet */
+static long __attribute__((noinline)) call(void *b, long o, U32 d0, U32 d1, U32 d2, U32 d3, U32 a0, U32 a1, U32 a2)
 {
-    U32 r[10];
+    U32 r[10], from = (U32)__builtin_return_address(0);
+    TRACE *t = 0;
+    long v;
     r[0] = d0, r[1] = d1, r[2] = d2, r[3] = d3, r[4] = r[5] = 0, r[6] = a0, r[7] = a1, r[8] = a2, r[9] = 0;
-    return lvo(b, o, r);
+    /* (GetSysTime and GetMsg are most of them) */
+    if (traced && *(U32 *)(*(U32 *)4 + 276) == traced && o != -66 && o != -372) {
+        t = &trace[(ntrace - 1) & (NTRACE - 1)];
+        if (t->from != from || t->off != o || t->d1 != d1) {
+            t = &trace[ntrace++ & (NTRACE - 1)];
+            t->from = from, t->base = (U32)b, t->off = o, t->d1 = d1, t->times = 0;
+        }
+        t->a0 = a0, t->beat = beat, t->times++, t->done = 0;
+    }
+    v = lvo(b, o, r);
+    if (t)
+        t->done = 1;
+    return v;
 }
 static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer, *Icon;
 #define P(x) ((U32)(x))
@@ -180,6 +202,9 @@ static void lognum(const char *s, U32 v)
     a_log(s);
     a_log(p);
 }
+
+static volatile U16 alive;              /* the beat of the last look for input (watch.h) */
+static volatile U8 watchask;            /* Ctrl+Alt+Help */
 
 /* ---- drives: C: this program's directory, D: SYS:, E: RAM:, A: DF0:,
    F: and on the other volumes mounted at the start ---- */
@@ -387,6 +412,17 @@ static void drives(void)
 static U8 fibs[3][264] __attribute__((aligned(4)));
 /* X:\DIR\FILE as an AmigaDOS path; names with ~ are looked for */
 static char pb[2][400];
+/* The last names found, for 2 seconds: a program opens a file several times
+   over. A short name comes from the long one alone (dosname), so that an old
+   answer is never another file's */
+static struct { char dir[284], as[16], real[108]; U16 at; } known[4];
+static long known_at;
+static long same(const char *a, const char *b)
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
 static char *path(const char *p, int k)
 {
     char *o, *b = pb[k];
@@ -411,9 +447,17 @@ static char *path(const char *p, int k)
         if (!n)
             break;
         start = o;
-        if (tilde) {
-            long l = Lock(b);
+        if (tilde && n < 16) {
+            long l, j;
             char m[16];
+            for (j = 0; j < n; j++)
+                c[j] = up(c[j]);
+            for (j = 0; j < 4; j++)
+                if (known[j].as[0] && (U16)(beat - known[j].at) < 10 && same(known[j].as, c) && same(known[j].dir, b))
+                    break;
+            l = j < 4 ? 0 : Lock(b);
+            if (j < 4)
+                cpy(c, known[j].real);
             if (l) {
                 if (Examine(l, fibs[2]))
                     while (ExNext(l, fibs[2])) {
@@ -422,6 +466,9 @@ static char *path(const char *p, int k)
                         for (i = 0; m[i] && m[i] == up(c[i]); i++)
                             ;
                         if (!m[i] && !c[i]) {
+                            j = known_at++ & 3;
+                            if (o - b < 284)
+                                cpy(known[j].dir, b), cpy(known[j].as, c), cpy(known[j].real, (char *)fibs[2] + 8), known[j].at = beat;
                             cpy(c, (char *)fibs[2] + 8);
                             break;
                         }
@@ -533,6 +580,7 @@ static long a_seek(long h, long o, long w)
 }
 static long err(long ok)
 {
+    known[0].as[0] = known[1].as[0] = known[2].as[0] = known[3].as[0] = 0;      /* (deleted, renamed) */
     long e;
     if (ok)
         return 0;
@@ -2112,6 +2160,8 @@ void key_hook(U32 e)
         U32 a, c = W(e, 6), q = W(e, 8);
         if (B(e, 4) == 1 || B(e, 4) == 2)       /* a key, the mouse: ST_IDLE */
             inputs++;
+        if (B(e, 4) == 1 && c == 0x5F && (q & 0x38) > 8 && q & 8)      /* Ctrl+Alt+Help */
+            watchask = 1;
         if (B(e, 4) != 1 || !win)               /* IECLASS_RAWKEY */
             continue;
         a = L(Int, 52);
@@ -2174,6 +2224,7 @@ static void apps_replies(void);
 static void apps_poll(void);
 static long a_input(SYSEVENT *e)
 {
+    alive = beat;
     void *m;
     static long px = -1, py = -1;
     static U32 looked, wlook;
@@ -3674,8 +3725,9 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
     a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps, a_cover, a_printer };
+#include "watch.h"
 extern void kernel_main(struct sysif *s, const char *shell);
-void ami_run(void) { grab_start(); apps_patch(); open_patch(); kernel_main(&S, 0); }
+void ami_run(void) { watch_start(); grab_start(); apps_patch(); open_patch(); kernel_main(&S, 0); }
 
 static char again_name[140] = "PROGDIR:";
 U32 ami_init(void)
@@ -3746,6 +3798,7 @@ U32 ami_close(void)
     int i;
     U32 next = 0;
     if (Dos) {
+        watch_stop();
         sstop();
         open_unpatch();
         grab_stop();

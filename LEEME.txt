@@ -125,6 +125,8 @@ VENTANAS E ICONOS DE AMIGA
   View > Icons, en File Manager: los iconos de Amiga con su dibujo y en su
   sitio. Arrastralos para moverlos; Save Icon Positions lo guarda en el
   disco y Arrange Icons los ordena.
+  WINDOWS/AMIICONS.DAT guarda los iconos ya calculados, para ir mas rapido;
+  se puede borrar: se hace otra vez.
   Los programas que ponen un icono en el Workbench (AppIcon) lo ponen en
   el escritorio de Windows: doble clic, o suelta archivos encima. Lo que
   anaden al menu Tools del Workbench sale en el menu Tools de Program
@@ -246,6 +248,9 @@ LIMITES
     una maquina real.
 
 SI ALGO FALLA
+  Si se queda parado, espera medio minuto (o pulsa Ctrl+Alt+Help): deja en
+  HANG.TXT, en el cajon Windows31, donde se paro. Guardalo antes de volver a
+  probar mucho; sirve para encontrar el fallo.
   Crea un archivo vacio llamado DEBUG en el cajon Windows31: el port
   escribira lo que hace en w16.log, en el mismo cajon.
 

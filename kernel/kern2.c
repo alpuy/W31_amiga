@@ -809,6 +809,21 @@ FARPROC k_own_proc(FARPROC f)
     return f;
 }
 
+/* the n-th program, for the machine's side to say where it is (amiga.c's
+   watch): o its code, that's size, its stack, that's size, the stack
+   pointer it left, 1 the one running. @return its file's name, 0 no more */
+const char *k_task_at(long n, unsigned long *o)
+{
+    TASK *t;
+    for (t = tasks; t && n > 0; t = t->next)
+        n--;
+    if (!t)
+        return 0;
+    o[0] = (DWORD)t->image, o[1] = t->imgsize, o[2] = (DWORD)t->stack, o[3] = t->stacksize;
+    o[4] = (DWORD)t->sp, o[5] = t == cur;
+    return t->mod ? (const char *)t->mod->path : "";
+}
+
 static unsigned char *load_image(LPCSTR path, DWORD *size, int *err)
 {
     long h = sys->open(path, 0), n, i;

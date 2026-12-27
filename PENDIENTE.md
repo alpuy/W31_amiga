@@ -155,4 +155,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       equipo muy cargado), con el escritorio aún vacío; en 54 arranques
       seguidos con la misma carga tampoco se ha repetido. Una quinta (3.2,
       240p): parado justo tras crear el grupo "Amiga" vacío; en otros 18
-      arranques seguidos no se repitió
+      arranques seguidos no se repitió. Desde entonces un vigilante
+      (kernel/watch.h) deja en HANG.TXT qué hacía cada tarea si Windows pasa
+      30 s sin atender nada, o con Ctrl+Alt+Help; tools/hangmap.py lo lee.
+      Con él se vio que el primer arranque pasaba 32 s sin atender nada al
+      calcular los iconos (ahora 17-19 s): alguno de los "bloqueos" pudo ser eso
+- [x] Caché en disco de los iconos de Amiga calculados (WINDOWS/AMIICONS.DAT,
+      src/shelldll/iconcach.c): van por el contenido del .info

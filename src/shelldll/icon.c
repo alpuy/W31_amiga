@@ -205,48 +205,87 @@ static HICON of_points(HINSTANCE inst, const BYTE *c, int cx, int cy)
     return make_icon(img);
 }
 
+/* where each of cx points comes from in w: at[i] to at[i + 1], or one point
+   (dw of them from x0 on; -1 outside) */
+static void spans(int *from, int *to, long cx, long dw, long w)
+{
+    long i, x0 = (cx - dw) / 2;
+    for (i = 0; i < cx; i++) {
+        from[i] = to[i] = -1;
+        if (i >= x0 && i < x0 + dw) {
+            from[i] = (int)((i - x0) * w / dw), to[i] = (int)((i - x0 + 1) * w / dw);
+            if (to[i] <= from[i])
+                to[i] = from[i] + 1;
+        }
+    }
+}
+
 /* px: w x h points, each a number of VGA's colours or CLEAR; tall: lines
-   twice as high as a point is wide. rgb: averages instead of the commonest */
+   twice as high as a point is wide. rgb: averages instead of the commonest.
+   (an A1200 spent most of its first start here: nothing is worked out twice) */
 static void fit(const BYTE *px, long w, long ht, const BYTE *rgb, BYTE *o, long cx, long cy, long dw, long dh)
 {
-    long x, y, i, x0 = (cx - dw) / 2, y0 = (cy - dh) / 2;
-    for (y = 0; y < cy; y++)
+    static int sx[64], ex[64], sy[64], ey[64];
+    static DWORD seen[64];                      /* nearest()'s answers */
+    static BYTE is[64];
+    int x, y, i;
+    for (i = 0; i < 64; i++)
+        seen[i] = 0xFFFFFFFFUL;
+    spans(sx, ex, cx, dw, w);
+    spans(sy, ey, cy, dh, ht);
+    for (y = 0; y < cy; y++) {
+        const BYTE *line = sy[y] < 0 ? NULL : rgb ? rgb + sy[y] * w * 4 : px + sy[y] * w, *l;
+        int lines = ey[y] - sy[y], v, n;
         for (x = 0; x < cx; x++) {
-            int c = CLEAR;
-            if (x >= x0 && x < x0 + dw && y >= y0 && y < y0 + dh) {
-                long sx = (x - x0) * w / dw, ex = (x - x0 + 1) * w / dw, sy = (y - y0) * ht / dh, ey = (y - y0 + 1) * ht / dh, u, v;
-                if (ex <= sx) ex = sx + 1;
-                if (ey <= sy) ey = sy + 1;
+            BYTE c = CLEAR;
+            if (line && sx[x] >= 0) {
+                int wide = ex[x] - sx[x];
                 if (rgb) {
-                    long r = 0, g = 0, bl = 0, n = 0, all = 0;
-                    for (v = sy; v < ey; v++)
-                        for (u = sx; u < ex; u++, all++) {
-                            const BYTE *o = rgb + (v * w + u) * 4;
-                            if (o[3])
-                                r += o[0], g += o[1], bl += o[2], n++;
-                        }
-                    if (n * 2 >= all && n)
-                        c = nearest(r / n, g / n, bl / n);
+                    long r = 0, g = 0, bl = 0, k = 0;
+                    for (v = lines, l = line + sx[x] * 4; v; v--, l += w * 4) {
+                        const BYTE *q = l;
+                        for (n = wide; n; n--, q += 4)
+                            if (q[3])
+                                r += q[0], g += q[1], bl += q[2], k++;
+                    }
+                    if (k && k * 2 >= (long)lines * wide) {
+                        DWORD at;
+                        if (k > 1)
+                            r /= k, g /= k, bl /= k;
+                        at = (DWORD)r << 16 | (DWORD)g << 8 | (DWORD)bl;
+                        i = (int)((r >> 2 ^ g >> 1 ^ bl) & 63);
+                        if (seen[i] != at)
+                            seen[i] = at, is[i] = nearest(r, g, bl);
+                        c = is[i];
+                    }
                 } else {
                     BYTE cnt[17];
-                    int best = 0;
-                    for (i = 0; i < 17; i++)
-                        cnt[i] = 0;
-                    for (v = sy; v < ey; v++)
-                        for (u = sx; u < ex; u++) {
-                            int k = px[v * w + u];
-                            if (k == CLEAR)
-                                k = 16;
-                            if (cnt[k] < 250)
-                                cnt[k] += k == 0 ? 3 : k < 16 ? 2 : 1;  /* lines are not lost */
-                        }
-                    for (i = 0; i < 17; i++)
-                        if (cnt[i] > best)
-                            best = cnt[i], c = i == 16 ? CLEAR : (int)i;
+                    c = line[sx[x]];
+                    if (lines > 1 || wide > 1) {
+                        for (v = lines, l = line + sx[x]; v; v--, l += w)       /* all the same? */
+                            for (n = 0; n < wide; n++)
+                                if (l[n] != c)
+                                    goto count;
+                        goto done;
+count:
+                        for (i = 0; i < 17; i++)
+                            cnt[i] = 0;
+                        for (v = lines, l = line + sx[x]; v; v--, l += w)
+                            for (n = 0; n < wide; n++) {
+                                int k = l[n] == CLEAR ? 16 : l[n];
+                                if (cnt[k] < 250)
+                                    cnt[k] += k == 0 ? 3 : k < 16 ? 2 : 1;      /* lines are not lost */
+                            }
+                        for (i = 0, n = 0; i < 17; i++)
+                            if (cnt[i] > n)
+                                n = cnt[i], c = i == 16 ? CLEAR : (BYTE)i;
+                    }
                 }
             }
-            *o++ = (BYTE)c;
+done:
+            *o++ = c;
         }
+    }
 }
 
 /* Workbench's grey made grey; but around a picture that stands alone (a
@@ -254,9 +293,13 @@ static void fit(const BYTE *px, long w, long ht, const BYTE *rgb, BYTE *o, long 
 static void plate(BYTE *px, long w, long ht)
 {
     long i, more = 1;
-    for (i = 0; i < w * ht; i++)
-        if ((i < w || i >= w * (ht - 1) || i % w == 0 || i % w == w - 1) && px[i] != CLEAR)
-            break;
+    for (i = 0; i < w && px[i] == CLEAR && px[w * (ht - 1) + i] == CLEAR; i++)
+        ;
+    if (i == w)
+        for (i = 0; i < w * ht && px[i] == CLEAR && px[i + w - 1] == CLEAR; i += w)
+            ;
+    else
+        i = -1;
     if (i == w * ht) {
         for (i = 0; i < w * ht; i++)
             if (px[i] == CLEAR)
@@ -339,7 +382,8 @@ static BOOL unpack(const BYTE *p, long bytes, int packed, int depth, BYTE *o, lo
 {
     long at = 0, end = bytes * 8, i = 0;
 #define BITS(k, v) { int q_ = (k); long v_ = 0; if (at + q_ > end) return i >= n; \
-        for (; q_; q_--, at++) v_ = v_ << 1 | (p[at >> 3] >> (7 - (at & 7)) & 1); (v) = v_; }
+        { const BYTE *b_ = p + (at >> 3); int s_ = (int)(at & 7) + q_; WORD w_ = (WORD)(b_[0] << 8); \
+          if (s_ > 8) w_ |= b_[1]; v_ = (w_ >> (16 - s_)) & ((1 << q_) - 1); at += q_; } (v) = v_; }
     if (!packed) {
         for (; i < n; i++)
             BITS(8, o[i])
@@ -402,8 +446,8 @@ static HICON colour_icon(HINSTANCE inst, const BYTE *f, long n)
     return r;
 }
 
-/* a .info file in memory */
-HICON amiga_icon_mem(HINSTANCE inst, const BYTE *f, DWORD size)
+/* a .info file in memory, its icon worked out */
+static HICON make_amiga(HINSTANCE inst, const BYTE *f, DWORD size)
 {
     static const BYTE map[8] = { CLEAR, 0, 15, 4, 7, 8, 3, 9 };
     long at = 78, w, ht, d, rb, i, x, y, n = (long)size;
@@ -435,17 +479,41 @@ HICON amiga_icon_mem(HINSTANCE inst, const BYTE *f, DWORD size)
         return NULL;
     p += 20;
     px = (BYTE *)GlobalLock(g);
-    for (y = 0; y < ht; y++)
-        for (x = 0; x < w; x++) {
-            int c = 0;
-            for (i = 0; i < d; i++)
-                if (p[(i * ht + y) * rb + x / 8] & (0x80 >> (x & 7)))
-                    c |= 1 << i;
-            px[y * w + x] = map[c];
+    for (y = 0; y < ht; y++, p += rb) {
+        const BYTE *b0 = p, *b1 = d > 1 ? p + rb * ht : NULL, *b2 = d > 2 ? p + rb * ht * 2 : NULL;
+        BYTE *o = px + y * w;
+        WORD m = 0x80;
+        for (x = w; x; x--) {
+            int c = *b0 & m ? 1 : 0;
+            if (b1 && *b1 & m)
+                c |= 2;
+            if (b2 && *b2 & m)
+                c |= 4;
+            *o++ = map[c];
+            if (!(m >>= 1)) {
+                m = 0x80, b0++;
+                if (b1) b1++;
+                if (b2) b2++;
+            }
         }
+    }
     r = scaled(inst, px, w, ht, 1, NULL);
     GlobalUnlock(g);
     GlobalFree(g);
+    return r;
+}
+
+/* a .info file in memory */
+HICON icon_kept(HINSTANCE inst, const BYTE *f, long n);         /* iconcach.c */
+void icon_keep(HICON icon, const BYTE *f, long n);
+HICON amiga_icon_mem(HINSTANCE inst, const BYTE *f, DWORD size)
+{
+    HICON r;
+    if (size < 98 || *(WORD *)f != 0xE310)
+        return NULL;
+    r = icon_kept(inst, f, (long)size);
+    if (!r && (r = make_amiga(inst, f, size)) != NULL)
+        icon_keep(r, f, (long)size);
     return r;
 }
 
