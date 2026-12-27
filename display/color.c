@@ -264,7 +264,17 @@ static void align(BYTE rows[8], int ox, int oy)
 static void realize_brush(LBRUSH __far *lb, LPPBRUSH pb, LPVOID dev, DWORD org)
 {
     int ox = (short)LOWORD(org), oy = (short)HIWORD(org), p, y;
+    /* the last solid ones: windows' frames ask for the same few again and again */
+    static struct { DWORD c, org; PBRUSH b; } last[8];
+    static WORD used, next;
+    WORD i;
     (void)dev;
+    if (lb->lbStyle == BS_SOLID)
+        for (i = 0; i < used; i++)
+            if (last[i].c == lb->lbColor && last[i].org == org) {
+                memcpy(pb, &last[i].b, sizeof(PBRUSH));
+                return;
+            }
     memsetf(pb, 0, sizeof(PBRUSH));
     pb->style = lb->lbStyle;
     switch (lb->lbStyle) {
@@ -329,10 +339,21 @@ static void realize_brush(LBRUSH __far *lb, LPPBRUSH pb, LPVOID dev, DWORD org)
         break;
     }
     }
-    for (p = 0; p < 4; p++)
-        align(pb->color[p], ox, oy);
-    align(pb->mono, ox, oy);
-    align(pb->mask, ox, oy);
+    if ((ox | oy) & 7) {
+        for (p = 0; p < 4; p++)
+            align(pb->color[p], ox, oy);
+        align(pb->mono, ox, oy);
+        align(pb->mask, ox, oy);
+    }
+    if (lb->lbStyle == BS_SOLID) {
+        i = next;
+        next = (next + 1) & 7;
+        if (used < 8)
+            used++;
+        last[i].c = lb->lbColor;
+        last[i].org = org;
+        memcpy(&last[i].b, pb, sizeof(PBRUSH));
+    }
 }
 
 /* DWORD RealizeObject(lpDevice, wStyle, lpInObj, lpOutObj, lpTextXForm):

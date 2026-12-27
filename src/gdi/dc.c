@@ -167,6 +167,13 @@ LPVOID dc_pbrush(LPDC dc)
            a memory DC realized it again at its own origin) */
         if (!(b->wOrgLock & BRUSH_ORGLOCK) || (b->wOrgLock & BRUSH_ORGMEM) != kind)
             b->wOrgLock = BRUSH_ORGLOCK | kind | (dc->brushOrg.x & 7) | ((dc->brushOrg.y & 7) << 3);
+        if (dc->xPBrush && dc->lpPDevOfBrush == dc->lpPDevice) {
+            /* the same device's: the driver's block again, as large as before */
+            ((DRVREALIZE)dc->dev->fn[DRV_REALIZEOBJECT])(dc->lpPDevice, OBJ_BRUSH, &lb, xptr(dc->xPBrush),
+                MAKELP((b->wOrgLock >> 3) & 7, b->wOrgLock & 7));
+            dc->hPBrushOf = dc->hBrush;
+            return xptr(dc->xPBrush);
+        }
         phys_free(dc, &dc->xPBrush, OBJ_BRUSH);
         x = phys_realize(dc, OBJ_BRUSH, &lb, MAKELP((b->wOrgLock >> 3) & 7, b->wOrgLock & 7));
         dc->xPBrush = x;

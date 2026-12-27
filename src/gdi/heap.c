@@ -25,6 +25,7 @@
 
 static HGLOBAL xh[XH_MAX];              /* 0: a free slot */
 static WORD xsel[XH_MAX];
+static BYTE *xbase[XH_MAX];             /* where it is: only growing moves it */
 static WORD xfail[XH_MAX];              /* smallest size refused since the last free */
 static WORD xcount[XH_MAX];             /* blocks in use */
 static WORD nxh, xcur;
@@ -52,6 +53,7 @@ static int new_heap(void)
     }
     xh[i] = h;
     xsel[i] = heap_sel(h);
+    xbase[i] = MAKELP(xsel[i], 0);
     xfail[i] = 0xFFFF;
     xcount[i] = 0;
     if (i == nxh)
@@ -71,7 +73,7 @@ static XP try_heap(int i, WORD size)
     if (!xh[i] || size >= xfail[i])
         return 0;
     off = lh_alloc(xsel[i], LMEM_FIXED | LMEM_ZEROINIT, size);
-    xsel[i] = heap_sel(xh[i]);          /* growing may have moved it */
+    xbase[i] = MAKELP(xsel[i], 0);      /* growing may have moved it */
     if (!off) {
         xfail[i] = size;
         return 0;
@@ -123,7 +125,7 @@ XP xalloc(WORD size)
 void __far *xptr(XP p)
 {
     int i = heap_of(p);
-    return i < 0 ? (void __far *)0 : MAKELP(xsel[i], LOWORD(p));
+    return i < 0 ? (void __far *)0 : xbase[i] + LOWORD(p);
 }
 
 WORD xsize(XP p)
@@ -157,7 +159,7 @@ XP xrealloc(XP p, WORD size)
     if (i < 0 || size > 0xFF00)
         return 0;
     off = lh_realloc(xsel[i], LOWORD(p), size, LMEM_MOVEABLE);
-    xsel[i] = heap_sel(xh[i]);
+    xbase[i] = MAKELP(xsel[i], 0);
     if (off)
         return MAKELONG(off, i + 1);
     /* no room in that heap: elsewhere */

@@ -81,5 +81,6 @@ Licencia: CC0, con las excepciones indicadas en [`LICENSES/`](LICENSES).
   debe dejar la misma pantalla (con `qemu-m68k` y un blitter emulado).
 - `tools/clobber.py ELF`: busca un error de GCC 13 (usa un registro que una
   llamada ha borrado); `tools/build.sh` lo pasa solo.
+- `tools/stress.sh SEMILLAS`: regiones y memoria local al azar.
 - `tools/bench.sh NOMBRE MODO`: tiempos en FS-UAE con precisión de ciclos.
   MODO es `Blitter=` de SYSTEM.INI: 0 sin blitter, 1 cuando compensa, 2 siempre.

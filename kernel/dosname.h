@@ -7,6 +7,8 @@ static int dn_up(int c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
 static int dn_ok(int c)
 {
     const char *bad = " \"*+,./:;<=>?[\\]|";
+    if (((c | 32) >= 'a' && (c | 32) <= 'z') || (c >= '0' && c <= '9'))
+        return 1;
     if (c < 33 || c == 127)
         return 0;
     while (*bad)

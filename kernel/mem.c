@@ -334,12 +334,17 @@ void g_task_gone(HTASK t)
    header, WORD tag (0 free, 1 fixed, else the handle entry); data follow at
    +4. Fixed handles are offsets (multiples of 4); moveable ones point at a
    handle entry { WORD address; BYTE flags; BYTE locks } (2 mod 4). */
-typedef struct { WORD first, end, hfree, atoms, hint; } LHEAP;
-#define SEG(sel) ((unsigned char *)mk_fp(sel, 0))
+/* bin: free arenas by their size / 4, one each: what was just given back is
+   asked for again at once (GDI's regions and brushes), without the walk
+   from the first hole. An entry is always a free arena of that size */
+#define NBIN 65
+typedef struct { WORD first, end, hfree, atoms, hint, bin[NBIN]; } LHEAP;
+#define SEG(sel) ((sel) & 0x8000 ? gtab[H_IDX(sel)].p : (unsigned char *)((DWORD)(sel) << 16))
 #define W(b, o)  (*(WORD *)((b) + (WORD)(o)))
 #define LH(b)    ((LHEAP *)((b) + W(b, 6)))
 #define ASZ(b, a) W(b, a)
 #define ATAG(b, a) W(b, (a) + 2)
+#define UNBIN(b, h, a) do { WORD z_ = ASZ(b, a) >> 2; if (z_ < NBIN && (h)->bin[z_] == (a)) (h)->bin[z_] = 0; } while (0)
 
 BOOL lh_init(WORD sel, WORD start, WORD end)
 {
@@ -355,7 +360,8 @@ BOOL lh_init(WORD sel, WORD start, WORD end)
     start = (start + 3) & ~3;
     W(b, 6) = start;
     h = LH(b);
-    h->first = start + 12;
+    h->first = (start + sizeof(LHEAP) + 3) & ~3;
+    bzero_(h->bin, sizeof h->bin);
     h->end = (WORD)(end + 1L > 0xFFFCL ? 0xFFFC : (end + 1) & ~3);
     h->hfree = h->atoms = 0;
     h->hint = h->first;
@@ -389,8 +395,10 @@ static BOOL lh_grow(WORD sel, WORD need)
     ATAG(b, old) = 0;
     for (a = h->first; a != old && a + ASZ(b, a) != old; a += ASZ(b, a))
         ;
-    if (a != old && !ATAG(b, a))
+    if (a != old && !ATAG(b, a)) {
+        UNBIN(b, h, a);
         ASZ(b, a) += ASZ(b, old);
+    }
     return TRUE;
 }
 
@@ -406,18 +414,29 @@ static WORD lh_block(WORD sel, WORD n, WORD tag)      /* data offset */
         need = 8;
     for (tries = 0; tries < 2; tries++) {
         int seen = 0;
+        if ((need >> 2) < NBIN && (a = h->bin[need >> 2]) != 0) {
+            h->bin[need >> 2] = 0;
+            ATAG(b, a) = tag;
+            return a + 4;
+        }
         for (a = h->hint; a < h->end; a += z) {
             z = ASZ(b, a);
             if (!z)
                 k_fatal("local heap damaged");
             if (ATAG(b, a))
                 continue;
-            while (a + (DWORD)z < h->end && !ATAG(b, a + z))
-                z += ASZ(b, a + z);
-            ASZ(b, a) = z;
+            if (a + (DWORD)z < h->end && !ATAG(b, a + z)) {
+                UNBIN(b, h, a);
+                do {
+                    UNBIN(b, h, a + z);
+                    z += ASZ(b, a + z);
+                } while (a + (DWORD)z < h->end && !ATAG(b, a + z));
+                ASZ(b, a) = z;
+            }
             if (!seen)
                 seen = 1, h->hint = a;
             if (z >= need) {
+                UNBIN(b, h, a);
                 if (z >= need + 12) {
                     ASZ(b, a + need) = z - need;
                     ATAG(b, a + need) = 0;
@@ -491,7 +510,10 @@ WORD lh_alloc(WORD sel, UINT flags, UINT size)
 }
 static void lh_drop(unsigned char *b, WORD o)
 {
+    WORD z = ASZ(b, o - 4) >> 2;
     ATAG(b, o - 4) = 0;
+    if (z < NBIN)
+        LH(b)->bin[z] = o - 4;
     if (o - 4 < LH(b)->hint)
         LH(b)->hint = o - 4;
 }

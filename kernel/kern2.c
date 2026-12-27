@@ -29,9 +29,10 @@ void k_fatal(const char *s)
     sys->exit(20);
 }
 void WINAPI K_DIAGOUTPUT(LPCSTR s) { k_log(s); }
+static void res_close(void);
 void WINAPI K_FATALEXIT(int c) { k_logx("FatalExit ", c); sys->exit(20); }
 void WINAPI FatalExit(int c) { K_FATALEXIT(c); }
-void WINAPI K_EXITKERNEL(WORD c) { sys->exit(c & 0xFF); }
+void WINAPI K_EXITKERNEL(WORD c) { res_close(); sys->exit(c & 0xFF); }
 void WINAPI FatalAppExit(UINT a, LPCSTR s) { k_log(s); k_log("\n"); MessageBox(0, s, "Application Error", MB_ICONHAND | MB_SYSTEMMODAL); task_exit(255); }
 void WINAPI OutputDebugString(LPCSTR s) { k_log(s); }
 void WINAPI DebugBreak(void) {}
@@ -461,6 +462,24 @@ HINSTANCE k_resfile(LPCSTR path)
 }
 void k_resfile_free(HINSTANCE h) { MOD *m = mod_of(h); if (m && !m->name[0]) mod_gone2(m); }
 HGLOBAL WINAPI DirectResAlloc(HINSTANCE h, WORD t, WORD n) { return perm(n); }
+/* the program file resources were last read from: open until there is
+   nothing to do (a program starting reads dozens) */
+static long res_f = -1;
+static char res_path[200];
+static void res_close(void)
+{
+    if (res_f >= 0)
+        sys->close(res_f);
+    res_f = -1;
+}
+static long res_open(LPCSTR p)
+{
+    if (res_f >= 0 && !lstrcmp_exact(p, res_path))
+        return res_f;
+    res_close();
+    lstrcpyn(res_path, p, sizeof res_path);
+    return res_f = sys->open(p, 0);
+}
 HGLOBAL WINAPI LoadResource(HINSTANCE h, HRSRC r)
 {
     MOD *m = mod_of(h);
@@ -478,15 +497,13 @@ HGLOBAL WINAPI LoadResource(HINSTANCE h, HRSRC r)
     if (!e->h)
         return 0;
     p = g_ent(e->h)->p;
-    f = sys->open(m->path, 0);
+    f = res_open(m->path);
     if (f < 0 || sys->seek(f, m->resbase + e->off, 0) < 0 || sys->read(f, p, e->size) != e->size) {
-        if (f >= 0)
-            sys->close(f);
+        res_close();
         GlobalFree(e->h);
         e->h = 0;
         return 0;
     }
-    sys->close(f);
     g_ent(e->h)->res = 1;
     return e->h;
 }
@@ -658,6 +675,7 @@ void reschedule(void)
         t = ready();
         if (t)
             break;
+        res_close();
         sys->wait(timers_on ? 27 : 200);
     }
     switch_to(t);
@@ -736,7 +754,7 @@ void task_exit(int code)
     TASK *t = cur;
     HTASK h = t->h;
     if (t == &boot)
-        sys->exit(code);
+        res_close(), sys->exit(code);
     if (t->signal)
         ((LONG (WINAPI *)(HANDLE, WORD, WORD, HINSTANCE, WORD))t->signal)(h, 0x20, code, t->hinst, t->hq);
     if (t->mod && !--t->mod->ninst) {
@@ -756,7 +774,7 @@ void task_exit(int code)
     t->dead = 1;
     t->events = 0;
     if (!ntask)
-        sys->exit(0);
+        res_close(), sys->exit(0);
     for (;;)
         reschedule();
 }
@@ -1231,6 +1249,7 @@ HFILE WINAPI _lcreat(LPCSTR p, int attr)
     char b[200];
     long h;
     full_path(p, b);
+    res_close();
     h = sys->open(b, 3);
     doserr = h < 0 ? 5 : 0;
     return f_new(h);
@@ -1276,7 +1295,7 @@ HFILE WINAPI OpenFile(LPCSTR name, OFSTRUCT FAR *o, UINT mode)
     if (mode & OF_PARSE)
         return 0;
     if (mode & OF_DELETE)
-        return sys->unlink(p) ? -1 : 1;
+        return res_close(), sys->unlink(p) ? -1 : 1;
     h = sys->open(p, mode & OF_CREATE ? 3 : (mode & 3) == 0 ? 0 : 2);
     if (h < 0) {
         o->nErrCode = doserr = mode & OF_CREATE ? 5 : 2;
@@ -1467,8 +1486,8 @@ WORD k_getattr(LPCSTR name, SYSFIND *f)
     doserr = 2;
     return 0xFFFF;
 }
-WORD dos_unlink(LPCSTR n) { char p[200]; full_path(n, p); return doserr = (int)sys->unlink(p); }
-WORD dos_rename(LPCSTR a, LPCSTR b) { char p[200], q[200]; full_path(a, p); full_path(b, q); return doserr = (int)sys->rename(p, q); }
+WORD dos_unlink(LPCSTR n) { char p[200]; res_close(); full_path(n, p); return doserr = (int)sys->unlink(p); }
+WORD dos_rename(LPCSTR a, LPCSTR b) { char p[200], q[200]; res_close(); full_path(a, p); full_path(b, q); return doserr = (int)sys->rename(p, q); }
 WORD dos_mkdir(LPCSTR n) { char p[200]; full_path(n, p); return doserr = (int)sys->mkdir(p); }
 WORD dos_rmdir(LPCSTR n) { char p[200]; full_path(n, p); return doserr = (int)sys->rmdir(p); }
 void dos_now(long t[7]) { sys->gettime(t); }

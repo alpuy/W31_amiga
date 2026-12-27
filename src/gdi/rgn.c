@@ -274,6 +274,23 @@ static int combine(HRGN dst, HRGN ha, HRGN hb, LPRGN rb, int mode)
     b = hb ? rgn_ptr(hb) : rb;
     if (!a || !b)
         return ERROR;
+    /* what windows ask for most, without the sweep: two rectangles' common
+       part, and a rectangle that changes nothing or leaves nothing */
+    if (b->n == 1 && a->n && (mode == RGN_AND || mode == RGN_DIFF)) {
+        const RECT *q = b->r, *p = &a->box;
+        int apart = q->left >= p->right || q->right <= p->left || q->top >= p->bottom || q->bottom <= p->top;
+        int over = q->left <= p->left && q->right >= p->right && q->top <= p->top && q->bottom >= p->bottom;
+        if (mode == RGN_AND ? apart : over) {
+            rgn_set_rect(dst, 0, 0, 0, 0);
+            return rgn_complexity(rgn_ptr(dst));
+        }
+        if (mode == RGN_AND ? over : apart)
+            return rgn_copy(dst, ha);
+        if (mode == RGN_AND && a->n == 1) {
+            rgn_set_rect(dst, max(p->left, q->left), max(p->top, q->top), min(p->right, q->right), min(p->bottom, q->bottom));
+            return rgn_complexity(rgn_ptr(dst));
+        }
+    }
     cap = a->n + b->n + 8;
     if (cap > 0x1000)
         cap = 0x1000;

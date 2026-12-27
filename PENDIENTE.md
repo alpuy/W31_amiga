@@ -107,7 +107,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 ## Velocidad y pruebas
 
-- [ ] Write tarda unos 8 s en abrirse en un A1200 sin acelerar
+- [x] Abrir programas más rápido. En un A1200 sin acelerar, desde Program
+      Manager: Write 4,0 -> 3,1 s, Notepad 3,6 -> 2,7 s, File Manager 5,8 ->
+      4,9 s; Program Manager al arrancar, 9,8 -> 7,7 s (los 8 s que se
+      anotaron para Write no se han podido repetir)
 - [ ] Umbrales del blitter con 68030 o superior
 - [ ] WHDLoad de verdad (solo probado con un programa que lo imita)
 - [ ] Un A1200 real
