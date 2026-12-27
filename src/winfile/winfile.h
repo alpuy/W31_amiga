@@ -71,6 +71,7 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_IMGWRITE        209
 #define IDM_IMGREAD         210
 #define IDM_IMGNEW          211
+#define IDM_FMTHARD         212
 #define IDM_DISCONNECT      206
 #define IDM_DRIVESMORE      251
 #define IDM_CONNECTIONS     252         /* WfW's look, by the network driver (net.c) */
@@ -561,6 +562,7 @@ void  undelete_free(void);
 void  disk_copy(void);
 void  disk_label(void);
 void  disk_format(void);
+void  disk_fmthard(void);
 void  disk_sysdisk(void);
 void  disk_select(void);
 void  disk_mount(void);

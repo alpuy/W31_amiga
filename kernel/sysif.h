@@ -60,7 +60,7 @@ typedef struct {
 #define DK_READ     2   /* arg track, buf */
 #define DK_WRITE    3   /* arg track, buf (NULL: empty): formats, and reads it back */
 #define DK_CLOSE    4
-#define DK_INIT     5   /* arg 0 OFS, 1 FFS; buf the name: an empty disk */
+#define DK_INIT     5   /* arg 0 OFS, 1 FFS, 3 and 5 FFS International and Directory Cache; buf the name: an empty disk */
 #define DK_BOOT     6   /* the disk can start an Amiga */
 #define DK_LABEL    7   /* buf: the new name */
 #define DK_NAME     8   /* buf (32): the whole name */
@@ -74,6 +74,16 @@ typedef struct {
 #define AW_WRITE    2   /* write any */
 #define AW_READ     3   /* save the floppy as the file */
 #define AW_BLANK    4   /* make the file, an empty disk, and open it */
+/* a partition of a hard disk or a card. disk(DK_PART, 0, n, p): the n-th, 1,
+   or 0 no more. disk(DK_PARTFMT, 0, the file system, p): p has its dev and the
+   new name in vol; all that it has is lost */
+#define DK_PART     13
+#define DK_PARTFMT  14
+typedef struct {
+    char dev[32], vol[32];              /* "DH1:"; the volume's name, "" none it knows */
+    unsigned long kb, used, dostype;    /* DOS type: 'DOS\\3' */
+    short inuse;                        /* the system's, Windows', or with files open */
+} SYSPART;
 #define DKE_NODRIVE (-1)
 #define DKE_NODISK  (-2)
 #define DKE_PROTECT (-3)

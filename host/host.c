@@ -385,7 +385,11 @@ static long h_volume(long d, char *l, unsigned long *t, unsigned long *f)
 static long h_exec(const char *p, const char *a, const char *d) { long f = h_open(p, 0); unsigned long w = 0; if (f >= 0) { h_read(f, &w, 4); h_close(f); } if (w != 0x3F3) return 11; h_log("exec "); h_log(p); h_log(" "); h_log(a); h_log("\n"); return 0; }
 static void h_exit(long c) { sc(1, c, 0, 0, 0, 0); }
 static void h_flush(void *p, unsigned long n) {}
-static long h_disk(long op, long d, long a, void *b) { return op == DK_STATE || op == DK_IMAGE ? 0 : DKE_NODRIVE; }
+static long h_disk(long op, long d, long a, void *b)
+{
+    static const SYSPART pt[3] = { { "DH0:", "System", 512000, 100000, 0x444F5303, 1 }, { "DH1:", "Work", 1024000, 24000, 0x444F5303, 0 }, { "PDH2:", "", 2048000, 0, 0x50465303, 0 } };
+    if (op == DK_PART) { if (a > 2) return 0; *(SYSPART *)b = pt[a]; return 1; }
+    if (op == DK_PARTFMT) { h_log("format "), h_log(((SYSPART *)b)->dev), h_log(((SYSPART *)b)->vol), k_logx(" type ", a); return 0; } return op == DK_STATE || op == DK_IMAGE ? 0 : DKE_NODRIVE; }
 /* one icon for tests: kept while it runs */
 static long h_icon(long set, const char *p, SYSICON *i)
 {

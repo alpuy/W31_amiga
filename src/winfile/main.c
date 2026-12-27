@@ -459,6 +459,7 @@ static void init_menu(HMENU m, int pos)
         }
     } else if (pos == MENU_DISK) {
         if (GetMenuState(m, IDM_MOUNT, MF_BYCOMMAND) == (UINT)-1) {
+            InsertMenu(m, IDM_SYSDISK, MF_BYCOMMAND | MF_STRING, IDM_FMTHARD, "Format &Hard Disk or Card...");
             InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_MOUNT, "&Open Disk Image...");
             InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_EJECT, "&Eject Disk Image");
             InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_IMGNEW, "Create &Blank Image...");
@@ -676,6 +677,9 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
     case IDM_SYSDISK:
         disk_sysdisk();
         return 0;
+    case IDM_FMTHARD:
+        disk_fmthard();
+        break;
     case IDM_MOUNT:
         disk_mount();
         return 0;

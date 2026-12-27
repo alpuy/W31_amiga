@@ -2650,6 +2650,109 @@ static long eject(long d)
     }
     return r;
 }
+/* ---- partitions: AmigaDOS's devices that are neither floppies nor ours ---- */
+static void bstr(char *o, U32 b, long max)
+{
+    const U8 *s = (const U8 *)(b << 2);
+    long i, n = b ? s[0] : 0;
+    for (i = 0; i < n && i < max - 1; i++)
+        o[i] = s[1 + i];
+    o[i] = 0;
+}
+/* the n-th, or the one called dev */
+static long part(long n, SYSPART *p, const char *dev)
+{
+    U32 d = LockDosList(4 | 1), e = d, *v, task = 0, st;
+    char x[40];
+    long r = 0, i;
+    while (!r && (e = NextDosEntry(e, 4)) != 0) {
+        st = L(e, 28);
+        if (st < 64 || st & 0xC0000000UL || !call(Exec, -534, 0, 0, 0, 0, 0, st << 2, 0))       /* TypeOfMem: no FileSysStartupMsg */
+            continue;
+        if (!L(st << 2, 4) || !L(st << 2, 8))
+            continue;
+        bstr(x, L(st << 2, 4), 40);
+        v = (U32 *)(L(st << 2, 8) << 2);
+        if (same_name(x, "trackdisk.device") || same_name(x, "adfdisk.device") || same_name(x, "mfm.device") || same_name(x, "w31pc.device") ||
+            v[0] < 16 || v[0] > 64 || !v[1] || !v[3] || !v[5] || v[10] < v[9])
+            continue;
+        bstr(p->dev, L(e, 40), 31);
+        if (dev ? !same_name(dev, p->dev) : n--)
+            continue;
+        p->kb = (v[10] - v[9] + 1) * v[3] * v[5] / 2 * (v[1] >> 7);     /* (blocks of 512 or more) */
+        p->dostype = v[16], p->vol[0] = 0, p->used = 0, p->inuse = 0;
+        task = L(e, 8);
+        r = 1;
+    }
+    UnLockDosList(4 | 1);
+    if (!r)
+        return 0;
+    if (task) {
+        U32 mine[3];
+        for (i = 0; i < 3; i++)
+            mine[i] = locktask(i == 0 ? "SYS:" : i == 1 ? "PROGDIR:" : drv[2]);
+        for (i = 0; i < 3; i++)
+            if (mine[i] == task)
+                p->inuse = 1;
+        for (d = LockDosList(8 | 1), e = d; (e = NextDosEntry(e, 8)) != 0; )
+            if (L(e, 8) == task) {
+                bstr(p->vol, L(e, 40), 31);
+                if (L(e, 28))           /* its locks and open files */
+                    p->inuse = 1;
+            }
+        UnLockDosList(8 | 1);
+        if (p->vol[0]) {
+            static U32 info[9] __attribute__((aligned(4)));
+            char *o = cpy(x, p->dev);
+            o[0] = ':', o[1] = 0;
+            i = Lock(x);
+            if (i) {
+                if (DOS(-114, i, info, 0))      /* Info */
+                    p->used = (info[4] + 1) / 2 * (info[5] / 512 ? info[5] / 512 : 1);
+                UnLock(i);
+            }
+        }
+    }
+    for (i = 0; p->dev[i]; i++)
+        ;
+    p->dev[i] = ':', p->dev[i + 1] = 0;
+    return 1;
+}
+static long partfmt(long type, SYSPART *p)
+{
+    static SYSPART now;
+    char dev[34];
+    long i, e;
+    cpy(dev, p->dev);
+    for (i = 0; dev[i] && dev[i] != ':'; i++)
+        ;
+    dev[i] = 0;
+    if (!part(0, &now, dev))
+        return DKE_NODRIVE;
+    if (now.inuse)
+        return DKE_INUSE;
+    if ((now.dostype ^ type) & 0xFFFFFF00UL)            /* another file system's */
+        type = now.dostype;
+    dev[i] = ':', dev[i + 1] = 0;
+    if (!Inhibit(dev, -1))
+        return derr();
+    e = DOS(-714, dev, p->vol, type) ? 0 : derr();      /* Format */
+    Inhibit(dev, 0);
+    if (!e) {
+        for (i = 0; i < 20; i++) {      /* it has been read again */
+            long l = Lock(dev);
+            if (l) {
+                UnLock(l);
+                break;
+            }
+            Delay(5);
+        }
+        e = i < 20 ? 0 : DKE_ERROR;
+    }
+    volsum = 0;
+    volumes_poll();
+    return e;
+}
 static long a_disk(long op, long d, long arg, void *buf)
 {
     static const U32 boot[] = {         /* ours: finds dos.library and starts it */
@@ -2671,6 +2774,10 @@ static long a_disk(long op, long d, long arg, void *buf)
                 return i;
         return DKE_NODRIVE;
     }
+    if (op == DK_PART)
+        return part(arg, buf, 0);
+    if (op == DK_PARTFMT)
+        return partfmt(arg, buf);
     if (d < 0 || d >= NDRV || !on[d])
         return DKE_NODRIVE;
     if (op == DK_IMAGE)

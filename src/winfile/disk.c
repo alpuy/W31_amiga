@@ -365,6 +365,8 @@ static void fill_caps(HWND h)
     SendDlgItemMessage(h, IDD_CAPACITY, CB_RESETCONTENT, 0, 0);
     SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"Amiga (FFS)");
     SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"Amiga (OFS, 1.3)");
+    SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"Amiga (International)");
+    SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"Amiga (Dir Cache)");
     SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"PC (720 KB)");
     SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"PC (1.44 MB)");
     SendDlgItemMessage(h, IDD_CAPACITY, CB_SETCURSEL, 0, 0);
@@ -413,7 +415,7 @@ BOOL CALLBACK _export FormatDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     disk_drive = (t[i - 1] | 0x20) - 'a';
             }
             i = (unsigned)SendDlgItemMessage(h, IDD_CAPACITY, CB_GETCURSEL, 0, 0);
-            fmt_ffs = i != 1, fmt_pc = i == 2 ? 9 : i == 3 ? 18 : 0;
+            fmt_ffs = i == 0 ? 1 : i == 2 ? 3 : i == 3 ? 5 : 0, fmt_pc = i == 4 ? 9 : i == 5 ? 18 : 0;
             GetDlgItemText(h, IDD_LABEL, fmt_label, sizeof fmt_label);
             if (!good_name(fmt_label)) {
                 bad_name();
@@ -460,6 +462,154 @@ void disk_format(void)
 {
     disk_drive = floppy();
     run_dialog("DLG_FORMAT", (FARPROC)FormatDlgProc);
+}
+
+/* ---- Format Hard Disk or Card: a partition, as the Workbench's Quick
+   Format does it. Not those the system, Windows or a program use ---- */
+#define ID_PARTS 101
+#define ID_PNAME 102
+#define ID_PFS   103
+#define DOSTYPE(n) (0x444F5300L + (n))
+static SYSPART part;
+static const struct { BYTE n; LPCSTR name; } fs[] = {
+    { 3, "FFS International (recommended)" }, { 5, "FFS with Directory Cache" }, { 7, "FFS with long names" }, { 1, "FFS, as before 3.0" } };
+
+static void part_size(LPSTR o, DWORD kb)
+{
+    if (kb < 10240)
+        wsprintf(o, "%lu KB", kb);
+    else if (kb < 10240000L)
+        wsprintf(o, "%lu MB", (kb + 512) / 1024);
+    else
+        wsprintf(o, "%lu GB", (kb + 524288L) / 1048576L);
+}
+/* the one selected into part */
+static BOOL part_get(HWND h)
+{
+    int i = (int)SendDlgItemMessage(h, ID_PARTS, LB_GETCURSEL, 0, 0);
+    return i >= 0 && k_sys()->disk(DK_PART, 0, i, &part) == 1;
+}
+static void part_fs(HWND h)             /* the file systems it can have */
+{
+    int i, k;
+    SendDlgItemMessage(h, ID_PFS, CB_RESETCONTENT, 0, 0);
+    if (!part_get(h))
+        return;
+    if ((part.dostype ^ DOSTYPE(0)) & 0xFFFFFF00L) {
+        char t[40];
+        wsprintf(t, "%c%c%c %d (its own)", (int)(part.dostype >> 24 & 127), (int)(part.dostype >> 16 & 127), (int)(part.dostype >> 8 & 127), (int)(part.dostype & 255));
+        SendDlgItemMessage(h, ID_PFS, CB_ADDSTRING, 0, (LPARAM)(LPSTR)t);
+        SendDlgItemMessage(h, ID_PFS, CB_SETITEMDATA, 0, part.dostype);
+    } else
+        for (i = 0; i < 4; i++)
+            if (fs[i].n != 7 || (part.dostype & 255) >= 6) {    /* (only 3.1.4 and later have it) */
+                k = (int)SendDlgItemMessage(h, ID_PFS, CB_ADDSTRING, 0, (LPARAM)fs[i].name);
+                SendDlgItemMessage(h, ID_PFS, CB_SETITEMDATA, k, DOSTYPE(fs[i].n));
+                if (fs[i].n == (part.dostype & 255))
+                    SendDlgItemMessage(h, ID_PFS, CB_SETCURSEL, k, 0);
+            }
+    if ((int)SendDlgItemMessage(h, ID_PFS, CB_GETCURSEL, 0, 0) < 0)
+        SendDlgItemMessage(h, ID_PFS, CB_SETCURSEL, 0, 0);
+    SetDlgItemText(h, ID_PNAME, part.vol);
+}
+static void part_list(HWND h)
+{
+    int i;
+    char t[120], s[20], u[20];
+    SendDlgItemMessage(h, ID_PARTS, LB_RESETCONTENT, 0, 0);
+    for (i = 0; i < 40 && k_sys()->disk(DK_PART, 0, i, &part) == 1; i++) {
+        part_size(s, part.kb), part_size(u, part.used);
+        if (part.vol[0])
+            wsprintf(t, "%s  %s, %s, %s used%s", (LPSTR)part.dev, (LPSTR)part.vol, (LPSTR)s, (LPSTR)u, (LPSTR)(part.inuse ? " (in use)" : ""));
+        else
+            wsprintf(t, "%s  not formatted, or empty, %s", (LPSTR)part.dev, (LPSTR)s);
+        SendDlgItemMessage(h, ID_PARTS, LB_ADDSTRING, 0, (LPARAM)(LPSTR)t);
+    }
+}
+BOOL CALLBACK _export FmtHardProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
+{
+    char t[400], name[32], s[20];
+    int i;
+    long e;
+    switch (msg) {
+    case WM_INITDIALOG:
+        SendDlgItemMessage(h, ID_PNAME, EM_LIMITTEXT, NAMELEN, 0);
+        part_list(h);
+        return TRUE;
+    case WM_COMMAND:
+        switch (wp) {
+        case ID_PARTS:
+            if (HIWORD(lp) == LBN_SELCHANGE)
+                part_fs(h);
+            return TRUE;
+        case IDCANCEL:
+            EndDialog(h, 0);
+            return TRUE;
+        case IDOK:
+            if (!part_get(h)) {
+                MessageBox(h, "Select the disk to be formatted first.", "Format Hard Disk", MB_OK | MB_ICONEXCLAMATION);
+                return TRUE;
+            }
+            if (part.inuse) {
+                wsprintf(t, "%s cannot be formatted now: the system, Windows or a program is using it.", (LPSTR)part.dev);
+                MessageBox(h, t, "Format Hard Disk", MB_OK | MB_ICONSTOP);
+                return TRUE;
+            }
+            GetDlgItemText(h, ID_PNAME, name, sizeof name);
+            if (!name[0] || !good_name(name)) {
+                MessageBox(h, "Type a name for the disk: up to 30 characters, but not : or /", "Format Hard Disk", MB_OK | MB_ICONEXCLAMATION);
+                SetFocus(GetDlgItem(h, ID_PNAME));
+                return TRUE;
+            }
+            part_size(s, part.kb);
+            if (part.vol[0])
+                i = wsprintf(t, "ALL the files in \"%s\" (%s %s, ", (LPSTR)part.vol, (LPSTR)part.dev, (LPSTR)s), part_size(s, part.used),
+                    wsprintf(t + i, "%s used) will be lost, for ever.", (LPSTR)s);
+            else
+                wsprintf(t, "ALL that there may be in %s (%s) will be lost, for ever.", (LPSTR)part.dev, (LPSTR)s);
+            lstrcat(t, "\n\nAre you sure that you want to format it?");
+            if (MessageBox(h, t, "Confirm Format Hard Disk", MB_YESNO | MB_DEFBUTTON2 | MB_ICONSTOP) != IDYES)
+                return TRUE;
+            i = (int)SendDlgItemMessage(h, ID_PFS, CB_GETCURSEL, 0, 0);
+            lstrcpy(part.vol, name);
+            SetCursor(LoadCursor(NULL, IDC_WAIT));
+            e = k_sys()->disk(DK_PARTFMT, 0, SendDlgItemMessage(h, ID_PFS, CB_GETITEMDATA, i, 0), &part);
+            SetCursor(LoadCursor(NULL, IDC_ARROW));
+            for (i = 0; i < 26; i++)
+                drive_forget(i);
+            drives_scan();
+            refresh_all();
+            bars_drives();
+            wsprintf(t, !e ? "%s is formatted, and empty." : e == DKE_INUSE ? "%s is in use: it has not been formatted." :
+                     e == DKE_PROTECT ? "%s is write-protected: it has not been formatted." : e == DKE_NODISK ? "There is no disk or card in %s." :
+                     "%s could not be formatted.", (LPSTR)part.dev);
+            MessageBox(h, t, "Format Hard Disk", MB_OK | (e ? MB_ICONSTOP : MB_ICONINFORMATION));
+            part_list(h);
+            return TRUE;
+        }
+    }
+    return FALSE;
+}
+void disk_fmthard(void)
+{
+    HGLOBAL t = GlobalAlloc(GMEM_MOVEABLE, sizeof dm_buf);
+    if (!t)
+        return;
+    dm_begin("Format Hard Disk or Card", 230, 140);
+    DM_LABEL("&Disk:", 6, 6, 60);
+    dm_item(0x83, "", ID_PARTS, WS_BORDER | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY, 6, 17, 168, 50);
+    DM_LABEL("&Name:", 6, 72, 44);
+    DM_EDIT(ID_PNAME, 52, 70, 122);
+    DM_LABEL("&File system:", 6, 88, 44);
+    dm_item(0x85, "", ID_PFS, WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 52, 86, 122, 60);
+    dm_item(0x82, "Everything on the disk is lost. New disks have to be prepared with HDToolBox first. Disks with files open are not formatted.",
+            -1, SS_LEFT | SS_NOPREFIX, 6, 106, 216, 28);
+    dm_item(0x80, "Format", IDOK, BS_PUSHBUTTON | WS_TABSTOP, 182, 17, 42, 14);
+    dm_item(0x80, "Cancel", IDCANCEL, BS_DEFPUSHBUTTON | WS_TABSTOP, 182, 35, 42, 14);
+    hmemcpy(GlobalLock(t), dm_buf, sizeof dm_buf);
+    GlobalUnlock(t);
+    DialogBoxIndirect(g_hinst, t, g_frame, (DLGPROC)FmtHardProc);
+    GlobalFree(t);
 }
 
 /* ---- Make System Disk: the disk starts an Amiga (AmigaDOS's Install) ---- */
