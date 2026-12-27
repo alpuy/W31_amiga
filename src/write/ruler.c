@@ -39,18 +39,20 @@
  * with the cell sizes of the original's resources 102 and 202.
  */
 #include "write.h"
+#include "low.h"
 
-#define RL_H        39
+static HBITMAP low_it(HBITMAP h, int m) { return LOWSCR ? low_bitmap(h, 1, m) : h; }
+#define RL_H        (LOWSCR ? 25 : 39)
 #define RL_X0       19
 #define RL_BTNY     1
 #define RL_BTNW     22
-#define RL_BTNH     15
-#define RL_SCALE    17                  /* the scale's top row */
-#define RL_BASE     26
-#define RL_MARKY    27
-#define RL_MARKH    11
+#define RL_BTNH     (LOWSCR ? 10 : 15)
+#define RL_SCALE    (LOWSCR ? 12 : 17)                  /* the scale's top row */
+#define RL_BASE     (LOWSCR ? 17 : 26)
+#define RL_MARKY    (LOWSCR ? 18 : 27)
+#define RL_MARKH    (LOWSCR ? 6 : 11)
 #define RL_MARKW    12
-#define RL_BOTTOM   38
+#define RL_BOTTOM   (LOWSCR ? 24 : 38)
 #define IDB_BUTTONS 102
 #define IDB_MARKS   202
 
@@ -162,11 +164,11 @@ static void scale(HDC dc, int right)
             /* halves of a centimetre, each a whole number of pixels (WR26
                S4: 19 at 96 dpi, the 4 cm tick 152 pixels in) */
             x = RL_X0 + (int)(k * MulDiv(rdpi, 50, 254));
-            top = k % 2 ? RL_SCALE + 4 : RL_SCALE;
+            top = k % 2 ? RL_SCALE + LOWH(4) : RL_SCALE;
         } else {
             x = px(k * 180);
-            top = k % 8 == 0 ? RL_SCALE : k % 4 == 0 ? RL_SCALE + 2 :
-                  k % 2 == 0 ? RL_SCALE + 4 : RL_SCALE + 6;
+            top = k % 8 == 0 ? RL_SCALE : k % 4 == 0 ? RL_SCALE + LOWH(2) :
+                  k % 2 == 0 ? RL_SCALE + LOWH(4) : RL_SCALE + LOWH(6);
         }
         if (x >= right)
             break;
@@ -522,9 +524,9 @@ void ruler_toggle(void)
         g_ruler = NULL;
     } else {
         if (!bmButtons)
-            bmButtons = LoadBitmap(g_hinst, MAKEINTRESOURCE(IDB_BUTTONS));
+            bmButtons = low_it(LoadBitmap(g_hinst, MAKEINTRESOURCE(IDB_BUTTONS)), RL_BTNH);
         if (!bmMarks)
-            bmMarks = LoadBitmap(g_hinst, MAKEINTRESOURCE(IDB_MARKS));
+            bmMarks = low_it(LoadBitmap(g_hinst, MAKEINTRESOURCE(IDB_MARKS)), RL_MARKH);
         m_set(&shown, 0xFF, sizeof shown);
         g_ruler = CreateWindow("MSWRITE_RULER", NULL, WS_CHILD | WS_CLIPSIBLINGS,
                                0, 0, 0, RL_H, g_frame, NULL, g_hinst, NULL);

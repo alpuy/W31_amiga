@@ -22,6 +22,7 @@
  * was measured on the screen (VGA); see the drawing code.
  */
 #include "maincpl.h"
+#include "low.h"
 
 #define NCOLORS 21
 
@@ -156,9 +157,23 @@ static void fill_done(void)
     fill_br = NULL;
 }
 
+/* while the sample is drawn on a screen of 240 lines: its rows go with the
+   height of the text */
+static BOOL squash;
+
+static void sq(int *t, int *b)
+{
+    if (!squash)
+        return;
+    *t = LOWL(*t), *b = LOWL(*b);
+    if (*b <= *t)
+        *b = *t + 1;
+}
+
 static void fill(HDC dc, int l, int t, int r, int b, COLORREF c)
 {
     RECT rc;
+    sq(&t, &b);
     SetRect(&rc, l, t, r, b);
     FillRect(dc, &rc, brush(c));
 }
@@ -167,7 +182,9 @@ static void fill(HDC dc, int l, int t, int r, int b, COLORREF c)
 static void frame(HDC dc, int l, int t, int r, int b, COLORREF c)
 {
     RECT rc;
-    SetRect(&rc, l, t, r + 1, b + 1);
+    b++;
+    sq(&t, &b);
+    SetRect(&rc, l, t, r + 1, b);
     FrameRect(dc, &rc, brush(c));
 }
 
@@ -179,6 +196,7 @@ static void text_in(HDC dc, int l, int t, int r, int b, UINT fmt, int ids, COLOR
     char s[40];
     RECT rc;
     LoadString(g_hinst, ids, s, sizeof s);
+    sq(&t, &b);
     SetRect(&rc, l, t, r, b);
     SetTextColor(dc, fg);
     SetBkMode(dc, TRANSPARENT);
@@ -231,6 +249,12 @@ static void draw_sample(HDC dc, RECT *rc)
     HFONT old = SelectObject(dc, GetStockObject(SYSTEM_FONT));
     SetViewportOrg(dc, x, y);
     fill(dc, 0, 0, rc->right - rc->left, rc->bottom - rc->top, cur[S_DESKTOP]);
+    {   /* the control may be narrower than the picture */
+        HRGN rg = CreateRectRgn(x, y, rc->right, rc->bottom);
+        SelectClipRgn(dc, rg);
+        DeleteObject(rg);
+    }
+    squash = LOWSCR;
 
     /* the inactive window: frame, caption, menu bar line, client */
     sample_frame(dc, 9, 9, 223, 165, cur[S_INACTBORDER]);
@@ -293,6 +317,8 @@ static void draw_sample(HDC dc, RECT *rc)
     text_in(dc, 136, 129, 192, 155, DT_CENTER | DT_VCENTER | DT_SINGLELINE, IDS_SAMPLE_OK,
             cur[S_BTNTEXT]);
 
+    squash = FALSE;
+    SelectClipRgn(dc, NULL);
     SetViewportOrg(dc, 0, 0);
     SelectObject(dc, old);
 }
@@ -301,13 +327,16 @@ static void draw_sample(HDC dc, RECT *rc)
    every 29 across and 22 down; the selected one framed twice, one pixel
    further out ---- */
 
+/* (27: with this MS Sans Serif the statics are 222 wide) */
+#define CELL_STEP 27
+
 /* cell k of a grid whose control's top left (in the dialog) is o */
 static void cell_at(POINT o, int k, RECT *r)
 {
-    r->left = o.x + 3 + (k % 8) * 29;
-    r->top = o.y + 3 + (k / 8) * 22;
-    r->right = r->left + 24;
-    r->bottom = r->top + 17;
+    r->left = o.x + 3 + (k % 8) * CELL_STEP;
+    r->top = o.y + LOWH(3) + (k / 8) * LOWL(22);
+    r->right = r->left + CELL_STEP - 5;
+    r->bottom = r->top + LOWL(17);
 }
 
 static void cell_rect(HWND ctl, int k, RECT *r)
@@ -315,10 +344,10 @@ static void cell_rect(HWND ctl, int k, RECT *r)
     GetWindowRect(ctl, r);
     ScreenToClient(hdlg, (POINT FAR *)&r->left);
     OffsetRect(r, 0, 0);
-    r->left += 3 + (k % 8) * 29;
-    r->top += 3 + (k / 8) * 22;
-    r->right = r->left + 24;
-    r->bottom = r->top + 17;
+    r->left += 3 + (k % 8) * CELL_STEP;
+    r->top += LOWH(3) + (k / 8) * LOWL(22);
+    r->right = r->left + CELL_STEP - 5;
+    r->bottom = r->top + LOWL(17);
 }
 
 static void draw_grid(HDC dc, int id, const COLORREF *c, int n, int sel)

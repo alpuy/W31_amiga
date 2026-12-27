@@ -116,7 +116,7 @@ void drives_scan(void)
 
 int drives_height(void)
 {
-    return (g_dytext > CY_DRIVEBM ? g_dytext : CY_DRIVEBM) + 9;
+    return (g_dytext > CY_DRIVEBM ? g_dytext : CY_DRIVEBM) + LOWH(9);
 }
 
 static void drive_rect(int i, RECT FAR *r)
@@ -192,7 +192,7 @@ static void draw_drive(HDC dc, int x, int pic)
     if (g_wfw)
         bars_drawdrive(dc, x, 4, pic);
     else
-        bm_draw_drive(dc, x, 4, pic);
+        bm_draw_drive(dc, x, LOWH(4), pic);
 }
 
 static void paint(HWND w)
@@ -220,7 +220,7 @@ static void paint(HWND w)
            case from the start; WF07: still lower after Font) */
         if (d && !d->lowerdrives)
             s_upper(letter);
-        TextOut(dc, x + dxpic + 2, 4, letter, 1);
+        TextOut(dc, x + dxpic + 2, LOWH(4), letter, 1);
         if (d && GetFocus() == w && i == d->drivefocus && !current) {
             /* the bar's keyboard place on another drive: a dotted
                rectangle round its cell (WF06 S06) */
@@ -241,7 +241,7 @@ static void paint(HWND w)
                 fill_sys(dc, &r, COLOR_HIGHLIGHT);
                 draw_drive(dc, x, g_drivepic[i]);
                 SetTextColor(dc, GetSysColor(COLOR_HIGHLIGHTTEXT));
-                TextOut(dc, x + dxpic + 2, 4, letter, 1);
+                TextOut(dc, x + dxpic + 2, LOWH(4), letter, 1);
                 SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
                 SetBkColor(dc, GetSysColor(COLOR_WINDOW));
                 DrawFocusRect(dc, &r);

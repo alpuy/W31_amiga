@@ -317,10 +317,11 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define BM_DRVNET           4
 #define BM_DRVNETOFF        5
 
+#include "low.h"
 #define CX_BM               16
-#define CY_BM               16
+#define CY_BM               LOWH(16)
 #define CX_DRIVEBM          27
-#define CY_DRIVEBM          14
+#define CY_DRIVEBM          LOWH(14)
 #define CX_BARDRIVE         23          /* in WfW's look */
 
 /* a path with a pattern, its end included: the bound of the network

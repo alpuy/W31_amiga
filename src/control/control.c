@@ -68,6 +68,7 @@
  */
 #include "control.h"
 #include "dosapi.h"
+#include "low.h"
 
 extern void FAR PASCAL DOS3Call(void);      /* KERNEL.102: INT 21h */
 extern int FAR PASCAL ShellAbout(HWND, LPCSTR, LPCSTR, HICON);  /* SHELL.22 */
@@ -819,9 +820,9 @@ static void save_placement(void)
     wp.length = sizeof wp;
     GetWindowPlacement(hframe, &wp);
     put_int("X", wp.rcNormalPosition.left);
-    put_int("Y", wp.rcNormalPosition.top);
+    put_int("Y", LOWOUT(wp.rcNormalPosition.top));
     put_int("W", wp.rcNormalPosition.right - wp.rcNormalPosition.left);
-    put_int("H", wp.rcNormalPosition.bottom - wp.rcNormalPosition.top);
+    put_int("H", LOWOUT(wp.rcNormalPosition.bottom - wp.rcNormalPosition.top));
 }
 
 /** @brief CPL_STOP to every applet, the last first, then CPL_EXIT to each
@@ -1194,8 +1195,10 @@ int PASCAL WinMain(HINSTANCE hInstance, HINSTANCE hPrev, LPSTR cmd, int show)
     hsettings = GetSubMenu(menu, 0);
     x = GetPrivateProfileInt(s_mmcpl, "X", CW_USEDEFAULT, s_control_ini);
     y = GetPrivateProfileInt(s_mmcpl, "Y", 0, s_control_ini);
+    y = LOWIN(y);
     w = GetPrivateProfileInt(s_mmcpl, "W", 430, s_control_ini);
     h = GetPrivateProfileInt(s_mmcpl, "H", 240, s_control_ini);
+    h = LOWIN(h);
     while (x >= GetSystemMetrics(SM_CXSCREEN))
         x /= 2;
     while (y >= GetSystemMetrics(SM_CYSCREEN))

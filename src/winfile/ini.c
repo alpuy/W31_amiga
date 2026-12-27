@@ -112,7 +112,7 @@ BOOL ini_frame(RECT FAR *r, int *show)
     p = next_int(p, &dummy, 0);
     p = next_int(p, &dummy, 0);
     p = next_int(p, show, SW_SHOWNORMAL);
-    SetRect(r, x, y, x + cx, y + cy);
+    SetRect(r, x, LOWIN(y), x + cx, LOWIN(y) + LOWIN(cy));
     return TRUE;
 }
 
@@ -137,8 +137,10 @@ void ini_restore_windows(int cmdshow)
         p = next_int(p, (int *)&r.top, 0);
         p = next_int(p, (int *)&r.right, 0);
         p = next_int(p, (int *)&r.bottom, 0);
+        r.top = LOWIN(r.top), r.bottom = LOWIN(r.bottom);
         p = next_int(p, (int *)&ic.x, -1);
         p = next_int(p, (int *)&ic.y, -1);
+        ic.y = LOWIN(ic.y);
         p = next_int(p, &show, SW_SHOWNORMAL);
         p = next_int(p, &view, 0);
         p = next_int(p, &sort, SORT_NAME);
@@ -201,9 +203,9 @@ void ini_save(void)
     int n = 0, k;
     wp.length = sizeof wp;
     GetWindowPlacement(g_frame, &wp);
-    wsprintf(t, "%d,%d,%d,%d, , ,%d", wp.rcNormalPosition.left, wp.rcNormalPosition.top,
+    wsprintf(t, "%d,%d,%d,%d, , ,%d", wp.rcNormalPosition.left, LOWOUT(wp.rcNormalPosition.top),
              wp.rcNormalPosition.right - wp.rcNormalPosition.left,
-             wp.rcNormalPosition.bottom - wp.rcNormalPosition.top, wp.showCmd);
+             LOWOUT(wp.rcNormalPosition.bottom - wp.rcNormalPosition.top), wp.showCmd);
     ini_write_str("Window", t);
     for (w = GetWindow(g_mdi, GW_CHILD); w; w = GetWindow(w, GW_HWNDNEXT))
         if (dirwin_of(w) && !GetWindow(w, GW_OWNER))
@@ -219,9 +221,9 @@ void ini_save(void)
         s_cpy(path, d->path, sizeof path);
         path_add(path, d->spec, sizeof path);
         wsprintf(t, "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%s",
-                 wp.rcNormalPosition.left, wp.rcNormalPosition.top,
-                 wp.rcNormalPosition.right, wp.rcNormalPosition.bottom,
-                 wp.ptMinPosition.x, wp.ptMinPosition.y,
+                 wp.rcNormalPosition.left, LOWOUT(wp.rcNormalPosition.top),
+                 wp.rcNormalPosition.right, LOWOUT(wp.rcNormalPosition.bottom),
+                 wp.ptMinPosition.x, LOWOUT(wp.ptMinPosition.y),
                  wp.showCmd, d->view, d->sort, d->attribs, treewin_split_of(d), (LPSTR)path);
         wsprintf(key, "dir%d", k--);
         ini_write_str(key, t);

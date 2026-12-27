@@ -81,7 +81,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Disquetes de alta densidad (1,76 MB) y de PC (CrossDOS)
 - [x] Modos sin entrelazado (`DisplayID` en SYSTEM.INI): 15 kHz con la pantalla
       desplazable, Multiscan y DblPAL
-- [ ] Escritorio de menos de 480 líneas, que quepa entero en 240p
+- [x] Escritorio que cabe entero en 240p (232 líneas en NTSC, 256 en PAL)
+- [ ] Elegir el modo de pantalla desde el Panel de control
 - [ ] Panel de control: Fonts, Ports y Printers; salvapantallas y fondos
 
 ## Workbench
@@ -111,6 +112,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Un A1200 real
 - [x] Pantalla gris al arrancar: la CPU está aún dentro de la ROM, antes de leer
       el disco (visto con el depurador del emulador); no es del port
-- [ ] Bloqueo al arrancar mientras busca programas: 2 veces en el emulador, sin
+- [ ] Bloqueo al arrancar (al buscar programas o pintar iconos): 3 veces en el emulador, sin
       causa conocida. Después, más de 60 arranques seguidos sin que se repita,
-      buena parte moviendo el ratón y tecleando durante la búsqueda
+      buena parte moviendo el ratón y tecleando durante la búsqueda. Una
+      tercera vez se quedó parado al pintar los iconos, con el sonido de inicio
+      sonando; en otros 55 arranques seguidos no volvió a pasar

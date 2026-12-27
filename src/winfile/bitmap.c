@@ -21,6 +21,46 @@ static DWORD rgbq(COLORREF c)
     return ((DWORD)GetBValue(c) << 24) | ((DWORD)GetGValue(c) << 16) | ((DWORD)GetRValue(c) << 8);
 }
 
+/* the strip at half the height: lines, selected lines, drives */
+static HBITMAP low_strip(HDC dc, HBITMAP h)
+{
+    static const int from[3][2] = { { 0, 16 }, { 16, 16 }, { 32, 14 } };
+    BITMAP bm;
+    HBITMAP all, part, o1, o2;
+    HDC a, b;
+    int i, y = 0;
+    if (!h || !GetObject(h, sizeof bm, (LPSTR)&bm) || bm.bmHeight < 46)
+        return h;
+    all = CreateCompatibleBitmap(dc, bm.bmWidth, 2 * CY_BM + CY_DRIVEBM);
+    a = CreateCompatibleDC(dc), b = CreateCompatibleDC(dc);
+    o1 = SelectObject(b, all);
+    for (i = 0; i < 3; i++) {
+        int x, w, n = i == 2 ? CX_DRIVEBM : CX_BM, m = i == 2 ? CY_DRIVEBM : CY_BM;
+        /* each picture its own rows */
+        for (x = 0; x < bm.bmWidth; x += n) {
+            HDC c = CreateCompatibleDC(dc);
+            w = x + n > bm.bmWidth ? bm.bmWidth - x : n;
+            part = CreateCompatibleBitmap(dc, w, from[i][1]);
+            o2 = SelectObject(c, part);
+            SelectObject(a, h);
+            BitBlt(c, 0, 0, w, from[i][1], a, x, from[i][0], SRCCOPY);
+            SelectObject(c, o2);
+            part = low_bitmap(part, 1, m);
+            o2 = SelectObject(c, part);
+            BitBlt(b, x, y, w, m, c, 0, 0, SRCCOPY);
+            SelectObject(c, o2);
+            DeleteObject(part);
+            DeleteDC(c);
+        }
+        y += m;
+    }
+    SelectObject(b, o1);
+    DeleteDC(a);
+    DeleteDC(b);
+    DeleteObject(h);
+    return all;
+}
+
 void bm_load(void)
 {
     HRSRC r;
@@ -69,6 +109,8 @@ void bm_load(void)
     }
     g_strip = CreateDIBitmap(dc, bi, CBM_INIT, (LPBYTE)(pal + ncol),
                              (LPBITMAPINFO)bi, DIB_RGB_COLORS);
+    if (LOWSCR)
+        g_strip = low_strip(dc, g_strip);
     if (g_strip) {
         strip_dc = CreateCompatibleDC(dc);
         if (strip_dc) {

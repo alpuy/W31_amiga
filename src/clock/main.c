@@ -581,7 +581,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         pos.left = 0;
         pos.top = 0;
         pos.right = 200 + 2 * GetSystemMetrics(SM_CXFRAME);
-        pos.bottom = 180 + 2 * GetSystemMetrics(SM_CYFRAME) +
+        pos.bottom = (GetSystemMetrics(SM_CYSCREEN) < 350 ? 90 : 180) + 2 * GetSystemMetrics(SM_CYFRAME) +
                      GetSystemMetrics(SM_CYCAPTION) + GetSystemMetrics(SM_CYMENU);
     }
     style = WS_OVERLAPPEDWINDOW | WS_CLIPSIBLINGS;

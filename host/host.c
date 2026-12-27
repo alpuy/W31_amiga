@@ -62,15 +62,17 @@ static long num(void)
     return neg ? -v : v;
 }
 static unsigned char row[640 * 3];
+static long lines = 480;
 static void shot(const char *name)
 {
     long f = sc(5, (long)name, 0x241, 0644, 0, 0), y, x;
     sc(4, f, (long)"P6\n640 480\n255\n", 15, 0, 0);
     for (y = 0; y < 480; y++) {
+        long ly = lines < 480 ? y * lines / 480 : y;
         for (x = 0; x < 640; x++) {
             long p, v = 0;
             for (p = 0; p < 4; p++)
-                if (planes[(y * 4 + p) * 80 + (x >> 3)] & (0x80 >> (x & 7)))
+                if (planes[(ly * 4 + p) * 80 + (x >> 3)] & (0x80 >> (x & 7)))
                     v |= 1 << p;
             row[x * 3] = pal[v * 3], row[x * 3 + 1] = pal[v * 3 + 1], row[x * 3 + 2] = pal[v * 3 + 2];
         }
@@ -199,7 +201,7 @@ static void h_blit_wait(void) {}
 static long h_screen(SYSSCREEN *s)
 {
     planes = scrmem;
-    s->planes = planes, s->width = 640, s->height = 480, s->rowbytes = 80;
+    s->planes = planes, s->width = 640, s->height = lines = sc(33, (long)"low", 0, 0, 0, 0) ? 480 : 240, s->rowbytes = 80;
     s->chip = chipmem, s->chipsize = sizeof chipmem;
     return 1;
 }

@@ -11,7 +11,7 @@ W=os.environ['W16']+'/docs/exports/'
 MODS=['KERNEL','USER','GDI','DISPLAY','SYSTEM','KEYBOARD','MOUSE','SOUND','COMM','SHELL','COMMDLG','MMSYSTEM']
 RO={'USER':'user','GDI':'gdi','DISPLAY':'display','SHELL':'shelldll','COMMDLG':'commdlg','MMSYSTEM':'mmsystem'}
 KEEP={'gdi':['gdi_init','gdi_setds'],'user':['user_init','user_setds','KBD_EVENT','MOUSE_EVENT_C','U_INITAPP','U_USERYIELD','U_SIGNALPROC'],
-      'display':[],'shelldll':['shell_setds','shell_init','amiga_icon_mem'],'commdlg':['commdlg_setds','cd_libmain'],
+      'display':['disp_init',],'shelldll':['shell_setds','shell_init','amiga_icon_mem'],'commdlg':['commdlg_setds','cd_libmain'],
       'mmsystem':['wave_event','snd_event','wave_task_gone','snd_boot','snd_exit','snd_beep']}
 EXTRA='''g_alloc64 lh_heapsize k_resfile k_resfile_free lh_alloc lh_realloc lh_free lh_lock lh_unlock lh_size lh_flags lh_countfree lh_handleof lh_init
 at_add at_find at_delete at_name at_init at_handle mk_fp memcpy memmove memset k_log k_logx k_icmp k_getattr

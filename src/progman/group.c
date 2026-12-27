@@ -59,17 +59,22 @@
 #include "sysif.h"
 #include "openwith.h"
 #include "trash.h"
+#include "low.h"
 extern struct sysif *k_sys(void);
 void leftout_update(void);
 
 #define CX_SPACING      75              /* observed item grid */
-#define CY_SPACING      72
+#define CY_SPACING      (LOWSCR ? 42 : 72)
+#define CYI             (LOWSCR ? 16 : 32)      /* an icon's height */
+/* an item's y in the .GRP: always the 480-line grid's */
+#define YIN(y)  ((int)(LOWSCR ? (long)(y) * 42 / 72 : (y)))
+#define YOUT(y) ((int)(LOWSCR ? ((long)(y) * 72 + ((y) < 0 ? -41 : 41)) / 42 : (y)))
 #define X_FIRST         21
 /* observed: the icon is drawn 2 pixels right of and below the item's
    position, its title starts 1 pixel below the icon */
 #define ICON_DX         2
 #define ICON_DY         2
-#define TITLE_DY        (ICON_DY + 32 + 1)
+#define TITLE_DY        (ICON_DY + CYI + 1)
 
 #define HDR_SIZE        0x22
 #define ITEM_SIZE       24
@@ -541,11 +546,11 @@ static BOOL parse(group FAR *g, const BYTE FAR *p, WORD fsize)
     g->name = dup_at(p, rd16(p, 0x16));
     g->show = rd16(p, 8);
     g->rc.left = (int)rd16(p, 0x0A);
-    g->rc.top = (int)rd16(p, 0x0C);
+    g->rc.top = LOWIN((int)rd16(p, 0x0C));
     g->rc.right = (int)rd16(p, 0x0E);
-    g->rc.bottom = (int)rd16(p, 0x10);
+    g->rc.bottom = LOWIN((int)rd16(p, 0x10));
     g->pmin.x = (int)rd16(p, 0x12);
-    g->pmin.y = (int)rd16(p, 0x14);
+    g->pmin.y = LOWIN((int)rd16(p, 0x14));
     copy(g->hdr18, p + 0x18, 8);
     g->cap = n;
     g->z = (item FAR * FAR *)mem_alloc((DWORD)(n ? n : 1) * sizeof(item FAR *));
@@ -567,7 +572,7 @@ static BOOL parse(group FAR *g, const BYTE FAR *p, WORD fsize)
         if (!t)
             goto out;
         t->x = (int)rd16(p, it);
-        t->y = (int)rd16(p, it + 2);
+        t->y = YIN((int)rd16(p, it + 2));
         t->iicon = rd16(p, it + 4);
         t->name = dup_at(p, rd16(p, it + 18));
         t->cmd = dup_at(p, rd16(p, it + 20));
@@ -733,11 +738,11 @@ static LPSTR serialize(group FAR *g, WORD *size, BOOL full)
     wr16(p, 6, (WORD)cb);
     wr16(p, 8, g->show);
     wr16(p, 0x0A, g->rc.left);
-    wr16(p, 0x0C, g->rc.top);
+    wr16(p, 0x0C, LOWOUT(g->rc.top));
     wr16(p, 0x0E, g->rc.right);
-    wr16(p, 0x10, g->rc.bottom);
+    wr16(p, 0x10, LOWOUT(g->rc.bottom));
     wr16(p, 0x12, g->pmin.x);
-    wr16(p, 0x14, g->pmin.y);
+    wr16(p, 0x14, LOWOUT(g->pmin.y));
     copy(p + 0x18, g->hdr18, 8);
     wr16(p, 0x20, g->cap);
     at = HDR_SIZE + 2 * g->cap;
@@ -755,7 +760,7 @@ static LPSTR serialize(group FAR *g, WORD *size, BOOL full)
         t->rec = rec;
         at += ITEM_SIZE;
         wr16(p, rec, t->x);
-        wr16(p, rec + 2, t->y);
+        wr16(p, rec + 2, YOUT(t->y));
         wr16(p, rec + 4, t->iicon);
         wr16(p, rec + 6, t->cbhdr);
         wr16(p, rec + 8, t->cband);
@@ -1342,7 +1347,7 @@ static void paint(HWND hwnd, group FAR *g)
            repaints two items, not all of them; drawing outside it would
            be clipped away anyway) */
         title_rect(dc, t, &r);
-        SetRect(&ir, t->x + ICON_DX, t->y + ICON_DY, t->x + ICON_DX + 32, t->y + ICON_DY + 32);
+        SetRect(&ir, t->x + ICON_DX, t->y + ICON_DY, t->x + ICON_DX + 32, t->y + ICON_DY + CYI);
         if (!overlaps(&ir, &ps.rcPaint) && !overlaps(&r, &ps.rcPaint))
             continue;
         DrawIcon(dc, t->x + ICON_DX, t->y + ICON_DY, t->hicon);
@@ -1379,7 +1384,7 @@ static item FAR *hit(HWND hwnd, group FAR *g, int x, int y)
         item FAR *t = g->z[i];
         RECT r;
         if (x >= t->x + ICON_DX && x < t->x + ICON_DX + 32 &&
-            y >= t->y + ICON_DY && y < t->y + ICON_DY + 32)
+            y >= t->y + ICON_DY && y < t->y + ICON_DY + CYI)
             found = t;
         title_rect(dc, t, &r);
         if (x >= r.left && x < r.right && y >= r.top && y < r.bottom)
@@ -1402,7 +1407,7 @@ static void invalidate_item(HWND hwnd, item FAR *t)
     r.left = t->x + ICON_DX;
     r.top = t->y + ICON_DY;
     r.right = r.left + 32;
-    r.bottom = r.top + 32;
+    r.bottom = r.top + CYI;
     InvalidateRect(hwnd, &r, TRUE);
 }
 
@@ -1520,7 +1525,7 @@ void group_rescroll(HWND hwnd)
         item FAR *t = g->z[i];
         title_rect(dc, t, &r);
         extend(&u, &r);
-        SetRect(&r, t->x + ICON_DX, t->y + ICON_DY, t->x + ICON_DX + 32, t->y + ICON_DY + 32);
+        SetRect(&r, t->x + ICON_DX, t->y + ICON_DY, t->x + ICON_DX + 32, t->y + ICON_DY + CYI);
         extend(&u, &r);
     }
     ReleaseDC(hwnd, dc);

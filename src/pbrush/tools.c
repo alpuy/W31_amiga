@@ -11,14 +11,18 @@
  * foreground, the right the background.
  */
 #include "pbrush.h"
+#include "low.h"
 
 #define TOOL_W 28
-#define TOOL_H 31
+#define TOOL_H (LOWSCR ? 17 : 31)
+#define PIC_H (LOWSCR ? 14 : 24)
 
 /* ---- the toolbox ---- */
 
 /** The pictures: PBTOOLS, 18 cells of 24 by 24 (tools/mkpbtools.py). */
 static HBITMAP pictures;
+
+static HBITMAP low_tools(HBITMAP h) { return LOWSCR ? low_bitmap(h, 1, PIC_H) : h; }
 
 /**
  * @brief Draws a tool's picture (w16's own art) centred in its cell.
@@ -32,12 +36,12 @@ static void tool_picture(HDC dc, int t, int x, int y)
     HDC md;
     HBITMAP old;
     if (!pictures)
-        pictures = LoadBitmap(g_inst, "PBTOOLS");
+        pictures = low_tools(LoadBitmap(g_inst, "PBTOOLS"));
     if (!pictures)
         return;
     md = CreateCompatibleDC(dc);
     old = SelectObject(md, pictures);
-    BitBlt(dc, x + (TOOL_W - 24) / 2, y + (TOOL_H - 1 - 24) / 2, 24, 24, md, t * 24, 0, SRCCOPY);
+    BitBlt(dc, x + (TOOL_W - 24) / 2, y + (TOOL_H - 1 - PIC_H) / 2, 24, PIC_H, md, t * 24, 0, SRCCOPY);
     SelectObject(md, old);
     DeleteDC(md);
 }
@@ -96,16 +100,16 @@ LRESULT CALLBACK _export size_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         int i, rowh = c.bottom / NSIZES;
         for (i = 0; i < NSIZES; i++) {
             RECT r;
-            int y = i * rowh + rowh / 2, t = i + 1;
+            int y = i * rowh + rowh / 2, t = LOWH(i + 1);
             SetRect(&r, 16, y - t / 2, c.right - 6, y - t / 2 + t);
             FillRect(dc, &r, GetStockObject(BLACK_BRUSH));
             if (i == g_size_cur) {
                 /* the arrow (w16's): a small triangle at the left */
                 POINT p[3];
                 HBRUSH b = CreateSolidBrush(RGB(0, 128, 128)), ob = SelectObject(dc, b);
-                p[0].x = 3; p[0].y = y - 3;
+                p[0].x = 3; p[0].y = y - LOWH(3);
                 p[1].x = 10; p[1].y = y;
-                p[2].x = 3; p[2].y = y + 3;
+                p[2].x = 3; p[2].y = y + LOWH(3);
                 Polygon(dc, p, 3);
                 SelectObject(dc, ob);
                 DeleteObject(b);
@@ -163,7 +167,7 @@ LRESULT CALLBACK _export color_proc(HWND h, UINT m, WPARAM w, LPARAM l)
         FillRect(dc, &r, b);
         DeleteObject(b);
         FrameRect(dc, &r, GetStockObject(BLACK_BRUSH));
-        SetRect(&r, 18, 9, SWATCH_W - 18, c.bottom - 9);
+        SetRect(&r, 18, LOWH(9), SWATCH_W - 18, c.bottom - LOWH(9));
         b = CreateSolidBrush(pb_fg());
         FillRect(dc, &r, b);
         DeleteObject(b);

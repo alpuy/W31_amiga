@@ -54,7 +54,7 @@ static int box(HWND owner, LPCSTR text, LPCSTR caption, LPCSTR iconid, const cha
     HICON icon = 0;
     HWND dlg, c;
     RECT tr;
-    int tx, cw, ch, top, by, bx, iy = 16, ty = 16, textw, texth;
+    int tx, cw, ch, top, by, bx, ic = LOWH(32), in = LOWH(16), iy = in, ty = in, textw, texth;
     HDC hdc;
     DWORD style = WS_POPUP | WS_CAPTION | WS_SYSMENU | DS_MODALFRAME;
     if (iconid)
@@ -74,20 +74,20 @@ static int box(HWND owner, LPCSTR text, LPCSTR caption, LPCSTR iconid, const cha
     texth = tr.bottom;
     tx = icon ? 68 : 18;
     if (icon) {
-        if (texth > 32)
-            iy = 16 + (texth - 32) / 2;
+        if (texth > ic)
+            iy = in + (texth - ic) / 2;
         else
-            ty = 16 + (32 - texth) / 2;
+            ty = in + (ic - texth) / 2;
     }
-    top = 16 + (icon && texth < 32 ? 32 : texth);
+    top = in + (icon && texth < ic ? ic : texth);
     cw = tx + textw + 16;
     {
         int bw = n * 58 + (n - 1) * 16 + 86;
         if (bw > cw)
             cw = bw;
     }
-    by = top + 22;
-    ch = by + 28 + 10;
+    by = top + LOWH(22);
+    ch = by + LOWH(28) + LOWH(10);
     {
         int ww = cw + 2 * (sysmet[SM_CXDLGFRAME] + sysmet[SM_CXBORDER]);
         int wh = ch + sysmet[SM_CYCAPTION] + 2 * sysmet[SM_CYDLGFRAME] + sysmet[SM_CYBORDER];
@@ -100,7 +100,7 @@ static int box(HWND owner, LPCSTR text, LPCSTR caption, LPCSTR iconid, const cha
     PW(dlg)->flags |= WF_DLG;
     SetWindowLong(dlg, 4, (LONG)(DLGPROC)mb_proc);         /* DWL_DLGPROC */
     if (icon) {
-        c = create_window(0, "Static", NULL, WS_CHILD | WS_VISIBLE | SS_ICON, 18, iy, 32, 32, dlg,
+        c = create_window(0, "Static", NULL, WS_CHILD | WS_VISIBLE | SS_ICON, 18, iy, 32, ic, dlg,
                           (HMENU)-1, hInstUser, NULL);
         if (c)
             send_message(c, STM_SETICON, (WPARAM)icon, 0);
@@ -113,7 +113,7 @@ static int box(HWND owner, LPCSTR text, LPCSTR caption, LPCSTR iconid, const cha
         c = create_window(0, "Button", names[i],
                           WS_CHILD | WS_VISIBLE | WS_TABSTOP | (i == def ? BS_DEFPUSHBUTTON : BS_PUSHBUTTON) |
                           (i == 0 ? WS_GROUP : 0),
-                          bx + i * 74, by, 58, 28, dlg, (HMENU)id, hInstUser, NULL);
+                          bx + i * 74, by, 58, LOWH(28), dlg, (HMENU)id, hInstUser, NULL);
         if (i == def && c)
             SetWindowWord(dlg, 18, id);                     /* the default id */
     }

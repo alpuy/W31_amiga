@@ -12,6 +12,7 @@
  * (or KLONDIKE.INI's [Test] Deal=<number>) deals that deal.
  */
 #include "klondike.h"
+#include "low.h"
 
 static HINSTANCE hinst;
 static HWND hwndMain;
@@ -1072,7 +1073,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
     load_settings();
     winStep = -1;
     /* room for seven columns and a long run in one of them */
-    SetRect(&r, 0, 0, 7 * dxCard + 8 * 12, dyCard * 4 + 80);
+    SetRect(&r, 0, 0, 7 * dxCard + 8 * 12, dyCard * 4 + LOWH(80));
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, TRUE);
     if (r.bottom - r.top > GetSystemMetrics(SM_CYSCREEN))
         r.bottom = r.top + GetSystemMetrics(SM_CYSCREEN);

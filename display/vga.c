@@ -87,6 +87,14 @@ int disp_init(void)
     sys->palette(pal, 16L);
     gdiinfo.dpHorzRes = (short)scr.width;
     gdiinfo.dpVertRes = (short)scr.height;
+    if (scr.height < 350) {             /* 240p: pixels twice as high as wide */
+        gdiinfo.dpAspectY = 72, gdiinfo.dpAspectXY = 80;
+        gdiinfo.dpLogPixelsY = 48;
+        gdiinfo.dpMLoVpt.y = gdiinfo.dpMHiVpt.y = (short)-scr.height;
+        gdiinfo.dpELoWin.y *= 2;
+        gdiinfo.dpEHiWin.y *= 2;
+        gdiinfo.dpTwpWin.y *= 2;
+    }
     k_screen_size(scr.width, scr.height);
     have_scr = 1;
     bl_init();

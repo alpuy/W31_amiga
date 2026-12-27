@@ -13,11 +13,12 @@
  * lower case, centred vertically.
  */
 #include "commdlg.h"
+#include "low.h"
 
 static HBITMAP pics, pics_hi;           /* on the window / highlight colour */
 
 #define PIC_W           16
-#define PIC_H           16
+#define PIC_H           (LOWSCR ? 9 : 16)
 #define KEY_RGB         RGB(0, 0, 255)
 
 /* a bitmap resource of ours with one colour of its colour table replaced
@@ -77,6 +78,8 @@ void pics_load(void)
     pics_free();
     pics = LoadAlterBitmap(BMP_DRIVES, KEY_RGB, GetSysColor(COLOR_WINDOW));
     pics_hi = LoadAlterBitmap(BMP_DRIVES, KEY_RGB, GetSysColor(COLOR_HIGHLIGHT));
+    if (LOWSCR)
+        pics = low_bitmap(pics, 1, PIC_H), pics_hi = low_bitmap(pics_hi, 1, PIC_H);
 }
 
 void pics_free(void)

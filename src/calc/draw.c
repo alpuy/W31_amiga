@@ -17,6 +17,7 @@
  */
 #include <windows.h>
 #include "calc.h"
+#include "low.h"
 #include "ui.h"
 
 #define C_BLACK     RGB(0, 0, 0)
@@ -70,7 +71,7 @@ static BOOL key_at(int n, const KEY **k, RECT *r)
     if (n < 3) {
         int w = g.sci ? 52 : 50, step = g.sci ? 56 : 54, y = g.sci ? 76 : 40;
         *k = &top_keys[n];
-        SetRect(r, 6 + step * n, y, 6 + step * n + w, y + 28);
+        SetRect(r, 6 + step * n, LOWL(y), 6 + step * n + w, LOWL(y + 28));
         return TRUE;
     }
     n -= 3;
@@ -79,20 +80,20 @@ static BOOL key_at(int n, const KEY **k, RECT *r)
         if (c >= 11)
             return FALSE;
         *k = &sci_keys[c][row];
-        SetRect(r, 6 + 43 * c, 108 + 36 * row, 6 + 43 * c + 39, 108 + 36 * row + 28);
+        SetRect(r, 6 + 43 * c, LOWL(108 + 36 * row), 6 + 43 * c + 39, LOWL(108 + 36 * row + 28));
     } else {
         int row = n / 6, c = n % 6;
         if (row >= 4)
             return FALSE;
         *k = &std_keys[row][c];
-        SetRect(r, 6 + 42 * c, 72 + 36 * row, 6 + 42 * c + 38, 72 + 36 * row + 28);
+        SetRect(r, 6 + 42 * c, LOWL(72 + 36 * row), 6 + 42 * c + 38, LOWL(72 + 36 * row + 28));
     }
     return TRUE;
 }
 
 static void frame(HDC dc, int l, int t, int r, int b)
 {
-    Rectangle(dc, l, t, r, b);
+    Rectangle(dc, l, LOWL(t), r, LOWL(b));
 }
 
 /* observed: the label is in the outline's colour for the digits (with
@@ -128,7 +129,7 @@ static void draw_key(HDC dc, const KEY *k, const RECT *r)
     if (!pens[c])
         pens[c] = CreatePen(PS_SOLID, 1, colors[c]);
     old = SelectObject(dc, pens[c] ? pens[c] : GetStockObject(BLACK_PEN));
-    RoundRect(dc, r->left, r->top, r->right, r->bottom, ROUND_W, ROUND_H);
+    RoundRect(dc, r->left, r->top, r->right, r->bottom, ROUND_W, LOWH(ROUND_H));
     SelectObject(dc, old);
     if (!labelok[s]) {
         labeln[s] = (BYTE)LoadString(g_hinst, IDS_FIRSTKEY + s, labels[s], sizeof labels[s]);

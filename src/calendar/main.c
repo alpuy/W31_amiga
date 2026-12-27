@@ -203,6 +203,8 @@ static void Metrics(void)
         cyExtLead = cyChar / 8;
     if (cyExtLead < 1)
         cyExtLead = 1;
+    if (GetSystemMetrics(SM_CYSCREEN) < 350)
+        cyExtLead = 0;
     vcyLine = cyChar + cyExtLead;
     cxBorder = GetSystemMetrics(SM_CXBORDER);
     cyBorder = GetSystemMetrics(SM_CYBORDER);
@@ -220,6 +222,8 @@ static void Metrics(void)
     vcyHeader = 2 * cyBorder + cyH;
     if (cyExtLead + vcyLine > vcyHeader)
         vcyHeader = cyExtLead + vcyLine;
+    if (GetSystemMetrics(SM_CYSCREEN) < 350)
+        vcyHeader = cyH;
     vyMonthGridTop = 2 * vcyLine + cyExtLead + cyBorder;
     il = cyBorder - tm.tmInternalLeading;
     if (il < 0)

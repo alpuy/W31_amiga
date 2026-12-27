@@ -210,7 +210,7 @@ static void paint_check(HWND h, HDC hdc)
     BYTE s = state(h);
     UINT type = btype(h);
     HBRUSH bg;
-    int row, col, y;
+    int row, col, y, ck = LOWSCR ? 8 : 13;
     GetClientRect(h, &r);
     bg = ctl_brush(h, hdc, CTLCOLOR_BTN);
     FillRect(hdc, &r, bg);
@@ -224,13 +224,13 @@ static void paint_check(HWND h, HDC hdc)
     col = ((s & ST_CHECK) ? 1 : 0) + ((s & ST_PUSHED) ? 2 : 0);
     if (row == 2)
         col = 1;
-    y = r.top + (r.bottom - r.top - 13) / 2;
+    y = r.top + (r.bottom - r.top - ck) / 2;
     {
         HBITMAP old = SelectObject(hdcMem, bmChecks);
         /* (the box's inside the background colour WM_CTLCOLOR left: 3.1,
            a property sheet page's face colour in W32PS) */
         COLORREF tc = SetTextColor(hdc, RGB(0, 0, 0));
-        BitBlt(hdc, r.left, y, 13, 13, hdcMem, col * 14, row * 13, SRCCOPY);
+        BitBlt(hdc, r.left, y, 13, ck, hdcMem, col * 14, row * ck, SRCCOPY);
         SetTextColor(hdc, tc);
         SelectObject(hdcMem, old);
     }
@@ -238,7 +238,7 @@ static void paint_check(HWND h, HDC hdc)
     /* the text one pixel lower and 5 right of the box (US4: a 20-pixel
        high check box, system font; UNVERIFIED as a rule) */
     t.left += 13 + cxSysChar / 2 + 1;
-    t.top += 2;
+    t.top += LOWSCR ? 0 : 2;
     SetBkMode(hdc, TRANSPARENT);
     draw_label(h, hdc, &t, DT_VCENTER | DT_SINGLELINE | DT_LEFT, !IsWindowEnabled(h));
     if (s & ST_FOCUS) {
@@ -282,7 +282,7 @@ static void paint_group(HWND h, HDC hdc)
         DrawText(hdc, text, -1, &t, DT_CALCRECT | DT_SINGLELINE);
         /* the text 9 pixels in and 3 down, the line cleared 2 pixels
            before and after it (US4, system font; UNVERIFIED for others) */
-        OffsetRect(&t, r.left + 9, r.top + 3);
+        OffsetRect(&t, r.left + 9, r.top + (LOWSCR ? 0 : 3));
         {
             RECT e = t;
             e.left -= 2;

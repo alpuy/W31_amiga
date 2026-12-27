@@ -12,6 +12,7 @@
  * same handle for the same resource (a cache, per module and name).
  */
 #include "user.h"
+#include "low.h"
 
 extern HMODULE hModDisplay;
 
@@ -593,6 +594,48 @@ HCURSOR WINAPI CopyCursor(HINSTANCE hinst, HCURSOR h)
     return (HCURSOR)CopyIcon(hinst, (HICON)h);
 }
 
+/* an icon at half the height: of each two rows the one less like the row
+   above them */
+static int low_icon(HDC hdc, int x, int y, ICONHDR __far *h, const BYTE __far *and_, const BYTE __far *xor_)
+{
+    int xb = ((h->cx * h->bpp + 15) / 16) * 2 * h->planes, r, j, k, cy = h->cy / 2;
+    BYTE __far *a, __far *b;
+    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (DWORD)(h->wbytes + xb) * cy);
+    HBITMAP band, bxor, old;
+    if (!g)
+        return 0;
+    a = (BYTE __far *)GlobalLock(g);
+    b = a + (long)h->wbytes * cy;
+    for (r = 0; r < cy; r++) {
+        const BYTE __far *s = and_ + (long)r * 2 * h->wbytes, __far *t = xor_ + (long)r * 2 * xb;
+        int d[2];
+        for (k = 0; k < 2; k++) {
+            d[k] = 0;
+            if (r)
+                for (j = 0; j < xb; j++)
+                    d[k] += t[k * xb + j] != b[(r - 1) * xb + j];
+            if (r)
+                for (j = 0; j < h->wbytes; j++)
+                    d[k] += s[k * h->wbytes + j] != a[(r - 1) * h->wbytes + j];
+        }
+        k = r == 0 ? 0 : r == cy - 1 ? d[1] >= d[0] : d[1] > d[0];
+        fmemcpy(a + r * h->wbytes, s + k * h->wbytes, h->wbytes);
+        fmemcpy(b + (long)r * xb, t + k * xb, xb);
+    }
+    band = CreateBitmap(h->cx, cy, 1, 1, a);
+    bxor = CreateBitmap(h->cx, cy, h->planes, h->bpp, b);
+    old = SelectObject(hdcMem, band);
+    BitBlt(hdc, x, y, h->cx, cy, hdcMem, 0, 0, SRCAND);
+    SelectObject(hdcMem, bxor);
+    BitBlt(hdc, x, y, h->cx, cy, hdcMem, 0, 0, SRCINVERT);
+    SelectObject(hdcMem, old);
+    DeleteObject(band);
+    DeleteObject(bxor);
+    GlobalUnlock(g);
+    GlobalFree(g);
+    return 1;
+}
+
 void draw_icon(HDC hdc, int x, int y, HICON hi)
 {
     BYTE __far *p = (BYTE __far *)GlobalLock((HGLOBAL)hi);
@@ -602,6 +645,16 @@ void draw_icon(HDC hdc, int x, int y, HICON hi)
     if (!p)
         return;
     andsize = (DWORD)h->wbytes * h->cy;
+    if (LOWSCR && h->cy == 32) {
+        COLORREF tc = SetTextColor(hdc, RGB(0, 0, 0)), bc = SetBkColor(hdc, RGB(255, 255, 255));
+        int done = low_icon(hdc, x, y, h, p + sizeof(ICONHDR), p + sizeof(ICONHDR) + andsize);
+        SetTextColor(hdc, tc);
+        SetBkColor(hdc, bc);
+        if (done) {
+            GlobalUnlock((HGLOBAL)hi);
+            return;
+        }
+    }
     band = CreateBitmap(h->cx, h->cy, 1, 1, p + sizeof(ICONHDR));
     bxor = CreateBitmap(h->cx, h->cy, h->planes, h->bpp, p + sizeof(ICONHDR) + andsize);
     /* the masks go through black and white whatever the DC's colours
@@ -634,6 +687,51 @@ BOOL WINAPI DrawIcon(HDC hdc, int x, int y, HICON h)
 static int bw(BYTE r, BYTE g, BYTE b)
 {
     return (r == 0 && g == 0 && b == 0) || (r == 255 && g == 255 && b == 255);
+}
+
+/* the display's own pictures (arrows, boxes, check marks) at 240p's height */
+static HBITMAP low_oem(WORD id, int cx, int cy, int mono, const BITMAPINFOHEADER __far *bi, const BYTE __far *bits)
+{
+    int bpp = bi->biSize == sizeof(BITMAPCOREHEADER) ? ((const BITMAPCOREHEADER __far *)bi)->bcBitCount : bi->biBitCount;
+    int hs = (int)(bi->biSize == sizeof(BITMAPCOREHEADER) ? bi->biSize + (3L << bpp) : bi->biSize + dib_colors(bi) * 4L);
+    int st = (int)(((long)cx * bpp + 31) / 32 * 4), cells = id == OBM_CHECKBOXES ? 3 : 1, i, h, ch = cy / cells;
+    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (DWORD)hs + (DWORD)st * cy);
+    BYTE __far *p;
+    HBITMAP bm;
+    if (!g)
+        return 0;
+    h = ch == 18 ? sysmet[SM_CYSIZE] : ch == 17 ? sysmet[SM_CYVSCROLL] : ch >= 13 ? 8 : ch / 2 + 1;
+    p = (BYTE __far *)GlobalLock(g);
+    fmemcpy(p, bi, hs);
+    for (i = 0; i < cells; i++) {
+        BYTE __far *t = p + hs + (long)i * h * st;
+        BYTE __far *s = p + hs + (long)i * ch * st;
+        fmemcpy(s, bits + (long)i * ch * st, (WORD)(ch * st));
+        if (ch == 17 && h == 10 &&
+            (id == OBM_LFARROW || id == OBM_RGARROW || id == OBM_LFARROWD || id == OBM_RGARROWD ||
+             id == OBM_LFARROWI || id == OBM_RGARROWI)) {
+            /* left and right: the arrow stays the same above and below */
+            static const BYTE keep[10] = { 0, 1, 2, 6, 7, 8, 9, 10, 15, 16 };
+            int k;
+            for (k = 0; k < 10; k++)
+                if (keep[k] != k)
+                    fmemcpy(s + (long)k * st, s + (long)keep[k] * st, st);
+        } else
+            low_rows(s, st, ch, h);
+        if (t != s)
+            fmemcpy(t, s, (WORD)(h * st));
+    }
+    cy = h * cells;
+    if (bi->biSize == sizeof(BITMAPCOREHEADER))
+        ((BITMAPCOREHEADER __far *)p)->bcHeight = cy;
+    else
+        ((BITMAPINFOHEADER __far *)p)->biHeight = cy;
+    bm = mono ? CreateBitmap(cx, cy, 1, 1, NULL) : CreateCompatibleBitmap(hdcScreen, cx, cy);
+    if (bm)
+        SetDIBits(hdcScreen, bm, 0, cy, p + hs, (BITMAPINFO __far *)p, DIB_RGB_COLORS);
+    GlobalUnlock(g);
+    GlobalFree(g);
+    return bm;
 }
 
 /* LoadBitmap: a DIB resource made into a device bitmap; hinst NULL means
@@ -682,6 +780,12 @@ HBITMAP WINAPI LoadBitmap(HINSTANCE hinst, LPCSTR name)
             mono = bw(q[0].rgbRed, q[0].rgbGreen, q[0].rgbBlue) &&
                    (nc < 2 || bw(q[1].rgbRed, q[1].rgbGreen, q[1].rgbBlue));
         }
+    }
+    if (LOWSCR && !hinst && cy > 4) {
+        bm = low_oem(LOWORD((DWORD)name), cx, cy, mono, bi, bits);
+        GlobalUnlock(g);
+        FreeResource(g);
+        return bm;
     }
     bm = mono ? CreateBitmap(cx, cy, 1, 1, NULL) : CreateCompatibleBitmap(hdcScreen, cx, cy);
     if (bm)

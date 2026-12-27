@@ -6,9 +6,9 @@
 
 /* client sizes (VGA, observed) */
 #define SCI_CX  480
-#define SCI_CY  298
+#define SCI_CY  (GetSystemMetrics(SM_CYSCREEN) < 350 ? 298 * 9 / 16 : 298)
 #define STD_CX  259
-#define STD_CY  230
+#define STD_CY  (GetSystemMetrics(SM_CYSCREEN) < 350 ? 230 * 9 / 16 : 230)
 
 extern HINSTANCE g_hinst;
 extern HWND g_wnd, g_statbox;

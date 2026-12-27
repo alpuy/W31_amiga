@@ -26,13 +26,16 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
   en un emulador o grabado en una tarjeta CF (borra la tarjeta entera).
 
   Pantalla: 640x480 entrelazada, 16 colores, en PAL o NTSC, como arranque
-  el Amiga. En NTSC pueden quedar tapados los bordes de arriba y abajo.
+  el Amiga. En NTSC, el borde de abajo aparece al llevar alli el puntero.
   Para otro modo, anade estas lineas a WINDOWS/SYSTEM.INI:
       [Amiga]
       DisplayID=0x00008000
-  0x00008000  sin entrelazado, a 15 kHz (240p en NTSC, 288p como mucho en
-              PAL). No parpadea, pero solo se ve media pantalla de alto:
-              se desplaza al llevar el puntero arriba o abajo.
+  0x00008000  sin entrelazado, a 15 kHz (240p). No parpadea. El escritorio
+              es mas bajo, de 640x232 en NTSC y 640x256 en PAL, y cabe
+              entero: letras, iconos y ventanas van a media altura.
+              Con Lines= en la misma seccion cambias las lineas (de 200 a
+              480). Con Lines=480 tienes el escritorio grande, y se
+              desplaza al llevar el puntero arriba o abajo.
   0x00039024  Multiscan: Productivity, 640x480 a 31 kHz (monitor VGA).
   0x000A9004  DblPAL sin parpadeo, 31 kHz aprox.
   Los dos ultimos necesitan su monitor del Workbench (Multiscan o DblPAL)

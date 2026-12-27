@@ -56,7 +56,7 @@ extern BYTE __far switch_ended;       /* input.c: the Alt key's release after it
 extern HWND pos_companion, pos_companion_after;     /* pos.c: Alt+Esc's old window */
 
 #define BOX_CX 400
-#define BOX_CY 80
+#define BOX_CY LOWH(80)
 
 int fast_switch(void)
 {
@@ -289,7 +289,7 @@ static void box_paint(HDC hdc)
             icon = LoadIcon(0, IDI_APPLICATION);
         if ((v = valid_wnd(shown)) == 0)
             return;
-        DrawIcon(hdc, 40, 24, icon);
+        DrawIcon(hdc, 40, LOWH(24), icon);
         /* the title in the system font, centred on the box from 104 to
            296, from 104 when longer, cut at 391 (3.1: "US43 C", 48 pixels,
            at 176; a title of 378 pixels from 104, its last letter cut) */
@@ -299,10 +299,10 @@ static void box_paint(HDC hdc)
         x = 104 + (192 - (int)LOWORD(GetTextExtent(hdc, text, n))) / 2;
         if (x < 104)
             x = 104;
-        SetRect(&r, 104, 32, BOX_CX - 9, 48);
+        SetRect(&r, 104, LOWH(32), BOX_CX - 9, LOWH(32) + cySysChar);
         SetBkColor(hdc, syscolor[COLOR_BTNFACE]);
         SetTextColor(hdc, syscolor[COLOR_BTNTEXT]);
-        ExtTextOut(hdc, x, 32, ETO_CLIPPED | ETO_OPAQUE, &r, text, n, NULL);
+        ExtTextOut(hdc, x, LOWH(32), ETO_CLIPPED | ETO_OPAQUE, &r, text, n, NULL);
         SelectObject(hdc, of);
         return;
     }

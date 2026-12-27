@@ -218,7 +218,7 @@ static void make_font(void)
         GetTextMetrics(dc, &tm);
         SelectObject(dc, of);
         ReleaseDC(NULL, dc);
-        g_dystatus = tm.tmHeight + 6;
+        g_dystatus = tm.tmHeight + LOWH(6);
     }
 }
 
@@ -237,8 +237,8 @@ static void status_rects(RECT FAR *bar, RECT FAR *left, RECT FAR *right)
     w = (GetSystemMetrics(SM_CXSCREEN) - 88) / 2;
     left->left = 8;
     left->right = left->left + w;
-    left->top = bar->top + 2;
-    left->bottom = bar->top + g_dystatus - 2;
+    left->top = bar->top + LOWH(2);
+    left->bottom = bar->top + g_dystatus - LOWH(2);
     *right = *left;
     right->left = left->right + 8;
     right->right = right->left + w;
@@ -333,10 +333,10 @@ static void status_paint(HDC dc)
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
     t = l;
     InflateRect(&t, -1, -1);
-    ExtTextOut(dc, l.left + 3, bar.top + 3, ETO_CLIPPED, &t, left, s_len(left), NULL);
+    ExtTextOut(dc, l.left + 3, bar.top + (LOWSCR ? 1 : 3), ETO_CLIPPED, &t, left, s_len(left), NULL);
     t = r;
     InflateRect(&t, -1, -1);
-    ExtTextOut(dc, r.left + 3, bar.top + 3, ETO_CLIPPED, &t, right, s_len(right), NULL);
+    ExtTextOut(dc, r.left + 3, bar.top + (LOWSCR ? 1 : 3), ETO_CLIPPED, &t, right, s_len(right), NULL);
     SelectObject(dc, of);
 }
 

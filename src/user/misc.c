@@ -672,7 +672,7 @@ static BOOL spi(UINT what, UINT ui, void __far *pv, UINT ini)
             int i;
             for (i = 0; i < (int)sizeof(LOGFONT); i++)
                 ((BYTE __far *)lf)[i] = 0;
-            lf->lfHeight = -8;
+            lf->lfHeight = LOWSCR ? -5 : -8;
             lf->lfWeight = FW_NORMAL;
             lstr_cpyn(lf->lfFaceName, "MS Sans Serif", LF_FACESIZE);
         }

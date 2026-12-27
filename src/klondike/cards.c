@@ -56,6 +56,8 @@ typedef struct {
 
 static HINSTANCE hinstDll;
 static int cInits;
+#include "low.h"
+static HBITMAP low_card(HBITMAP h) { return LOWSCR ? low_bitmap(h, 1, 48) : h; }
 static int dxCard, dyCard;
 static HBITMAP hbmGhost, hbmDeckX, hbmDeckO;
 static HBITMAP hbmBack;
@@ -117,7 +119,7 @@ static HBITMAP hbm_from_cd(int cd)
     if (cLoaded >= MAXLOADED)
         evict_one();
     for (;;) {
-        hbm = LoadBitmap(hinstDll, MAKEINTRESOURCE(res_of(cd)));
+        hbm = low_card(LoadBitmap(hinstDll, MAKEINTRESOURCE(res_of(cd))));
         if (hbm || cLoaded == 0)
             break;
         evict_one();
@@ -140,7 +142,7 @@ static BOOL load_back(int cd)
         return TRUE;
     if (hbmBack)
         DeleteObject(hbmBack);
-    hbmBack = LoadBitmap(hinstDll, MAKEINTRESOURCE(cd));
+    hbmBack = low_card(LoadBitmap(hinstDll, MAKEINTRESOURCE(cd)));
     idBack = hbmBack ? cd : 0;
     return idBack != 0;
 }
@@ -182,9 +184,9 @@ BOOL CAPI cdtInit(int FAR *pdxCard, int FAR *pdyCard)
     if (!hinstDll)
         hinstDll = LoadLibrary("CARDS.DLL");
     if (cInits == 0) {
-        hbmGhost = LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_GHOST));
-        hbmDeckX = LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_DECKX));
-        hbmDeckO = LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_DECKO));
+        hbmGhost = low_card(LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_GHOST)));
+        hbmDeckX = low_card(LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_DECKX)));
+        hbmDeckO = low_card(LoadBitmap(hinstDll, MAKEINTRESOURCE(ID_DECKO)));
         if (!hbmGhost || !hbmDeckX || !hbmDeckO) {
             free_all();
             return FALSE;
@@ -363,7 +365,7 @@ BOOL CAPI cdtAnimate(HDC hdc, int cd, int x, int y, int ispr)
     HBITMAP hbm, hbmOld;
     HDC hdcMem;
     int i, xs, ys;
-    if (ispr < 0)
+    if (ispr < 0 || LOWSCR)             /* (no moving backs at half the height) */
         return FALSE;
     for (i = 0; i < NANI; i++)
         if (aniTable[i].cd == (WORD)cd && ispr < aniTable[i].cFrames)

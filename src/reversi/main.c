@@ -11,8 +11,11 @@
  */
 #include "reversi.h"
 
+#include "low.h"
 #define FRAME       18                  /* round the board, with its letters */
-#define STATUS      26                  /* the strip below it */
+#define FRAMEY      LOWL(18)
+#define STATUS      LOWL(26)            /* the strip below it */
+#define CELLY       (LOWSCR ? cell / 2 : cell)  /* a square's height */
 #define TIMER_TURN  1                   /* pieces turning over */
 #define TIMER_THINK 2                   /* a moment before the computer plays */
 #define THINK_MS    4000                /* the most it takes over a move */
@@ -115,9 +118,9 @@ static BOOL persons_turn(void)
 static void square_rect(int sq, RECT *r)
 {
     r->left = xBoard + (RV_COL(sq) - 1) * cell;
-    r->top = yBoard + (RV_ROW(sq) - 1) * cell;
+    r->top = yBoard + (RV_ROW(sq) - 1) * CELLY;
     r->right = r->left + cell;
-    r->bottom = r->top + cell;
+    r->bottom = r->top + CELLY;
 }
 
 /** @brief A piece in the middle of r.
@@ -126,20 +129,20 @@ static void square_rect(int sq, RECT *r)
 static void draw_piece(HDC hdc, const RECT *r, int side, int wide)
 {
     int d = (r->right - r->left) * 5 / 12, x = (r->left + r->right - 1) / 2,
-        y = (r->top + r->bottom - 1) / 2, dx = (int)((unsigned)d * wide / 100);
+        y = (r->top + r->bottom - 1) / 2, dx = (int)((unsigned)d * wide / 100), dy = LOWH(d);
     HBRUSH br = SelectObject(hdc, GetStockObject(side == RV_BLACK ? BLACK_BRUSH : WHITE_BRUSH));
     HPEN pen = SelectObject(hdc, GetStockObject(BLACK_PEN)), shade;
     if (dx < 1)
         dx = 1;
-    Ellipse(hdc, x - dx, y - d, x + dx + 1, y + d + 1);
+    Ellipse(hdc, x - dx, y - dy, x + dx + 1, y + dy + 1);
     if (wide == 100 && d >= 8) {        /* light from the upper left */
-        int e = d - 3;
+        int e = d - 3, f = LOWSCR ? dy - 2 : e;
         shade = CreatePen(PS_SOLID, 1, side == RV_BLACK ? RGB(128, 128, 128) : RGB(192, 192, 192));
         SelectObject(hdc, shade);
         if (side == RV_BLACK)
-            Arc(hdc, x - e, y - e, x + e + 1, y + e + 1, x, y - e, x - e, y);
+            Arc(hdc, x - e, y - f, x + e + 1, y + f + 1, x, y - f, x - e, y);
         else
-            Arc(hdc, x - e, y - e, x + e + 1, y + e + 1, x, y + e, x + e, y);
+            Arc(hdc, x - e, y - f, x + e + 1, y + f + 1, x, y + f, x + e, y);
         SelectObject(hdc, pen);
         DeleteObject(shade);
     }
@@ -238,10 +241,10 @@ static void draw_status(HDC hdc)
     SetBkMode(hdc, TRANSPARENT);
     SetTextColor(hdc, RGB(0, 0, 0));
     for (i = RV_BLACK; i <= RV_WHITE; i++) {
-        SetRect(&p, x, r.top + 4, x + 18, r.top + 22);
+        SetRect(&p, x, r.top + LOWH(4), x + 18, r.top + LOWL(22));
         draw_piece(hdc, &p, i, 100);
         if (g.side == i) {
-            SetRect(&p, x - 2, r.top + 3, x + 42, r.bottom - 3);
+            SetRect(&p, x - 2, r.top + LOWH(3), x + 42, r.bottom - LOWH(3));
             edge(hdc, &p, TRUE);
         }
         wsprintf(s, "%d", rv_count(g.b, i));
@@ -260,7 +263,7 @@ static void paint(HDC hdc, const RECT *clip)
     HBRUSH br;
     char s[2];
     int i, sq;
-    SetRect(&r, xBoard - 1, yBoard - 1, xBoard + 8 * cell, yBoard + 8 * cell);
+    SetRect(&r, xBoard - 1, yBoard - 1, xBoard + 8 * cell, yBoard + 8 * CELLY);
     SaveDC(hdc);
     ExcludeClipRect(hdc, r.left, r.top, r.right, r.bottom);
     ExcludeClipRect(hdc, 0, cyClient - STATUS, cxClient, cyClient);
@@ -276,17 +279,17 @@ static void paint(HDC hdc, const RECT *clip)
     s[1] = 0;
     for (i = 0; i < 8; i++) {           /* the squares' names: a1 to h8 */
         s[0] = (char)('a' + i);
-        SetRect(&x, xBoard + i * cell, yBoard - FRAME, xBoard + (i + 1) * cell, yBoard - 1);
+        SetRect(&x, xBoard + i * cell, yBoard - FRAMEY, xBoard + (i + 1) * cell, yBoard - 1);
         DrawText(hdc, s, 1, &x, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
         s[0] = (char)('1' + i);
-        SetRect(&x, xBoard - FRAME, yBoard + i * cell, xBoard - 1, yBoard + (i + 1) * cell);
+        SetRect(&x, xBoard - FRAME, yBoard + i * CELLY, xBoard - 1, yBoard + (i + 1) * CELLY);
         DrawText(hdc, s, 1, &x, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     }
     RestoreDC(hdc, -1);
     SelectObject(hdc, GetStockObject(BLACK_PEN));
     MoveTo(hdc, xBoard + 8 * cell - 1, yBoard - 1);
     LineTo(hdc, xBoard - 1, yBoard - 1);
-    LineTo(hdc, xBoard - 1, yBoard + 8 * cell);
+    LineTo(hdc, xBoard - 1, yBoard + 8 * CELLY);
     for (sq = 11; sq <= 88; sq++) {
         if (g.b[sq] == RV_EDGE)
             continue;
@@ -306,7 +309,7 @@ static void refresh(int sq)
     if (sq)
         square_rect(sq, &r);
     else
-        SetRect(&r, xBoard, yBoard, xBoard + 8 * cell, yBoard + 8 * cell);
+        SetRect(&r, xBoard, yBoard, xBoard + 8 * cell, yBoard + 8 * CELLY);
     InvalidateRect(hwndMain, &r, FALSE);
 }
 
@@ -678,9 +681,9 @@ static int square_at(int x, int y)
 {
     x -= xBoard;
     y -= yBoard;
-    if (x < 0 || y < 0 || x >= 8 * cell || y >= 8 * cell)
+    if (x < 0 || y < 0 || x >= 8 * cell || y >= 8 * CELLY)
         return 0;
-    return RV_SQ(y / cell + 1, x / cell + 1);
+    return RV_SQ(y / CELLY + 1, x / cell + 1);
 }
 
 /** @brief A key: the arrows move the frame, Space and Enter play there.
@@ -728,17 +731,22 @@ LONG FAR PASCAL __export MainWndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         cxClient = LOWORD(lp);
         cyClient = HIWORD(lp);
         cell = (cxClient - 2 * FRAME) / 8;
-        if (cell > (cyClient - STATUS - 2 * FRAME) / 8)
-            cell = (cyClient - STATUS - 2 * FRAME) / 8;
+        {
+            int most = (cyClient - STATUS - 2 * FRAMEY) / 8;
+            if (LOWSCR)
+                most *= 2, cell &= ~1;
+            if (cell > most)
+                cell = most;
+        }
         if (cell < 8)
             cell = 8;
         xBoard = (cxClient - 8 * cell) / 2;
-        yBoard = (cyClient - STATUS - 8 * cell) / 2;
+        yBoard = (cyClient - STATUS - 8 * CELLY) / 2;
         InvalidateRect(hwnd, NULL, FALSE);
         return 0;
     case WM_GETMINMAXINFO:
         ((MINMAXINFO FAR *)lp)->ptMinTrackSize.x = 240;
-        ((MINMAXINFO FAR *)lp)->ptMinTrackSize.y = 250;
+        ((MINMAXINFO FAR *)lp)->ptMinTrackSize.y = LOWH(250);
         return 0;
     case WM_PAINT:
         BeginPaint(hwnd, &ps);
@@ -820,13 +828,13 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmdline, int show)
     if (!seed)
         seed = GetTickCount() | 1;
     rv_new(&g);
-    SetRect(&r, 0, 0, 8 * cell + 2 * FRAME, 8 * cell + 2 * FRAME + STATUS);
+    SetRect(&r, 0, 0, 8 * cell + 2 * FRAME, 8 * CELLY + 2 * FRAMEY + STATUS);
     AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, TRUE);
     if (!CreateWindow("w16Reversi", szApp, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT, CW_USEDEFAULT,
                       r.right - r.left, r.bottom - r.top, NULL, NULL, inst, NULL))
         return 1;
     {   /* all of it on the screen, and above the desktop's icons if it can be */
-        int most = GetSystemMetrics(SM_CYSCREEN) - 72, y;
+        int most = GetSystemMetrics(SM_CYSCREEN) - LOWH(72), y;
         GetWindowRect(hwndMain, &r);
         if (r.bottom > most) {
             y = most - (r.bottom - r.top);

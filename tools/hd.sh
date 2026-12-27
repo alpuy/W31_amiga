@@ -5,6 +5,8 @@ S=hd/WINDOWS/SYSTEM; mkdir -p $S hd/TEMP
 for p in USER:USER.EXE GDI:GDI.EXE DISPLAY:VGA.DRV SHELL:SHELL.DLL COMMDLG:COMMDLG.DLL; do
   python3 -I tools/mkres.py $W16/build/dos/${p#*:} $S/${p%%:*}.RES || echo no $p; done
 for f in $W16/build/fonts/*.FON; do python3 -I tools/mkres.py $f $S/$(basename $f); done
+L=$(mktemp -d); python3 tools/lowfont.py $L $W16 >/dev/null; mkdir -p $S/LOW                  # half-height fonts, for 240p
+for f in $L/*.FON; do python3 -I tools/mkres.py $f $S/LOW/$(basename $f); done; rm -r $L
 python3 -I tools/mkres.py $W16/build/dos/CARDS.DLL hd/WINDOWS/CARDS.DLL
 python3 -I tools/mkres.py $W16/build/dos/MAIN.CPL $S/MAIN.CPL $W16/build/dos/SND.CPL
 python3 tools/mkwav.py hd/WINDOWS

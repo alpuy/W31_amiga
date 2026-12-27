@@ -531,6 +531,7 @@ static HANDLE stock_font(const LOGFONT __far *lf)
    GDI's initialisation failed with a stand-in DISPLAY driver without the
    resources, GD1): three entries, each a LOGFONT whose face name is
    cut at its terminating zero */
+int k_low(void);
 static void driver_stock_fonts(void)
 {
     HMODULE hd = GetModuleHandle("DISPLAY");
@@ -553,6 +554,8 @@ static void driver_stock_fonts(void)
                 p++;
             p++;
         }
+        if (k_low())
+            lf.lfHeight = 8;
         stock[10 + i] = stock_font(&lf);
     }
     if (g)
@@ -565,6 +568,8 @@ void stock_init(void)
     static LOGFONT devfont = { 0 };
     static LOGFONT fixfont = { 15, 8, 0, 0, 400, 0, 0, 0, 0, 1, 2, 2, 0x31, "Fixedsys" };
     LOGPEN lp;
+    if (k_low())
+        sysfont.lfHeight = fixfont.lfHeight = 9;
     stock[0] = stock_brush(0, RGB(255, 255, 255));       /* WHITE_BRUSH */
     stock[1] = stock_brush(0, RGB(192, 192, 192));       /* LTGRAY_BRUSH */
     stock[2] = stock_brush(0, RGB(128, 128, 128));       /* GRAY_BRUSH */

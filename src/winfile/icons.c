@@ -66,7 +66,7 @@ static char cls_icons[] = "WFS_Icons";
 static HICON gen_icon[3];               /* drawer, program, file */
 
 #define BOX_OF(h) ((LPBOX)GetWindowLong(h, 0))
-static int cell_h(void) { return 2 + 32 + 2 + 2 * g_dytext + 4; }
+static int cell_h(void) { return 2 + LOWH(32) + 2 + 2 * g_dytext + LOWH(4); }
 
 BOOL is_icons(HWND h)
 {
@@ -548,7 +548,7 @@ static void draw_one(HWND h, HDC dc, LPBOX b, int i, BOOL focus)
     n = s_len(t);
     k = split_name(dc, t, n, CELLW - 6);
     w = LOWORD(GetTextExtent(dc, t, k));
-    y = r.top + 2 + 32 + 2;
+    y = r.top + 2 + LOWH(32) + 2;
     w2 = 0;
     if (k < n) {
         while (t[k] == ' ')

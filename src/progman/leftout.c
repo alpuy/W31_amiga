@@ -10,6 +10,7 @@
  * the drives' letters change. While its disk is out an icon is not shown.
  */
 #include "progman.h"
+#include "low.h"
 #include "sysif.h"
 #include "shellapi.h"
 #include "openwith.h"
@@ -350,7 +351,7 @@ LRESULT CALLBACK __export LeftProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 char t[24];
                 RECT r;
                 GetWindowRect(h, &r);
-                wsprintf(t, "%d %d", r.left, r.top);
+                wsprintf(t, "%d %d", r.left, LOWOUT(r.top));
                 WritePrivateProfileString(sect, lo[i].key, t, g_ini);
             }
             break;
@@ -470,7 +471,7 @@ LRESULT CALLBACK __export CanProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             char t[24];
             RECT r;
             GetWindowRect(h, &r);
-            wsprintf(t, "%d %d", r.left, r.top);
+            wsprintf(t, "%d %d", r.left, LOWOUT(r.top));
             WritePrivateProfileString("AmigaDisks", can_key, t, g_ini);
         }
         break;
@@ -495,7 +496,7 @@ static void own_menu(HWND h)
 static void put_icon(HWND h, LPCSTR t)
 {
     int x, y;
-    if (number(&t, &x) && number(&t, &y) &&
+    if (number(&t, &x) && number(&t, &y) && (y = LOWIN(y), TRUE) &&
         x < GetSystemMetrics(SM_CXSCREEN) - 16 && y < GetSystemMetrics(SM_CYSCREEN) - 16)
         SetWindowPos(h, 0, x, y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     ShowWindow(h, SW_SHOWMINNOACTIVE);
@@ -591,10 +592,10 @@ static void leave_out(HDROP h)
         }
         t[0] = 0;
         if (pt.x >= 0) {
-            int x = pt.x - 16 + used++ * GetSystemMetrics(SM_CXICONSPACING), y = pt.y - 16;
+            int x = pt.x - 16 + used++ * GetSystemMetrics(SM_CXICONSPACING), y = pt.y - GetSystemMetrics(SM_CYICON) / 2;
             while (x > wide - 40 && x >= wide / 2)
                 x -= wide - 60, y += 12;
-            wsprintf(t, "%d %d", x < 0 ? 0 : x, y < 0 ? 0 : y);
+            wsprintf(t, "%d %d", x < 0 ? 0 : x, y < 0 ? 0 : LOWOUT(y));
         }
         for (i = 0; i < LEFT_MAX && !(lo[i].h && !lstrcmpi(lo[i].key, key)); i++)
             ;
@@ -613,7 +614,7 @@ static void leave_out(HDROP h)
             if (i < LEFT_MAX) {
                 RECT r;
                 GetWindowRect(lo[i].h, &r);
-                wsprintf(t, "%d %d", r.left, r.top);
+                wsprintf(t, "%d %d", r.left, LOWOUT(r.top));
                 WritePrivateProfileString(sect, key, t, g_ini);
             }
         }

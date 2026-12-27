@@ -139,7 +139,8 @@ static U32 poolsize, oldwp = 1, basesec;
 static U8 bitmap[40], pbm[40];
 #define STACK 32768L
 #define SCRW 640L
-#define SCRH 480L
+static long scrh = 480;
+#define SCRH scrh
 
 static long len(const char *s) { long n = 0; while (s[n]) n++; return n; }
 static char *cpy(char *d, const char *s) { while ((*d = *s++) != 0) d++; return d; }
@@ -1366,7 +1367,19 @@ static long a_screen(SYSSCREEN *s)
         C3(0xFF, 0, 0), C3(0, 0x80, 0), C3(0, 0, 0xFF), C3(0xFF, 0xFF, 0), C3(0, 0x80, 0x80), C3(0x80, 0, 0x80),
         C3(0x80, 0x40, 0), C3(0x66, 0x88, 0xBB), 0 };
     U32 id = setting("DisplayID=", 16), port, m;
+    int again_ = 0;
     int k = 0, i;
+    /* a 15 kHz mode without interlace (240p): a desktop that fits in it,
+       232 lines in NTSC (of its 240 a monitor hides the first), 256 in PAL; Lines= another height (480: the
+       whole one, scrolled with the pointer) */
+    if (id == 0x8000 || id == 0x19000 || id == 0x29000)
+        scrh = id == 0x19000 || (id == 0x8000 && !(W(Gfx, 206) & 4)) ? 232 : 256;
+    m = setting("Lines=", 10);
+    if (m >= 200 && m <= 480) {
+        scrh = m;
+        if (m < 350 && !id)
+            id = 0x8000;
+    }
     /* AGA's 64-bit bitplane fetches (SetPatch's work, but it may not have
        run): without them the display takes most of the chip memory's time */
     call(Gfx, -888, 0xFFFFFFFFUL, 0, 0, 0, 0, 0, 0);        /* SetChipRev(SETCHIPREV_BEST) */
@@ -1402,10 +1415,28 @@ again:
     st[k++] = 0x80000036UL, st[k++] = 0;            /* SA_ShowTitle */
     st[k++] = 0x80000038UL, st[k++] = 1;            /* SA_Quiet */
     st[k++] = 0x80000039UL, st[k++] = 1;            /* SA_AutoScroll: a mode of fewer lines follows the pointer */
+    {   /* NTSC: more lines than from the usual top to the frame's end; the
+           screen starts higher if so it is all seen */
+        static short os[4];             /* QueryOverscan: OSCAN_MAX */
+        long top = 0;
+        if (call(Int, -474, 3, 0, 0, 0, id ? id : 0x8004UL, P(os), 0) && SCRH <= os[3] - os[1] + 1) {
+            top = os[3] + 1 - SCRH;
+            if (scrh <= 232 || scrh > 240) {            /* (the first lines are not seen) */
+                i = os[1] + (scrh > 350 ? 16 : 8);
+                if (top < i)
+                    top = i;
+            }
+        }
+        if (top < 0)
+            st[k++] = 0x80000022UL, st[k++] = (U32)top; /* SA_Top */
+    }
     st[k] = 0;
     scr = (void *)call(Int, -612, 0, 0, 0, 0, 0, P(st), 0);
     if (!scr && id) {
-        id = 0;
+        id = scrh < 350 ? 0x8000 : 0;
+        if (again_)
+            return 0;
+        again_ = 1;
         goto again;
     }
     if (!scr)
@@ -1443,7 +1474,7 @@ again:
 /* ---- the pointer: colours 1 black, 2 white (the Amiga pens'); black for what a PC inverts ---- */
 static void a_cursor(const U8 *am, const U8 *xm, long hx, long hy)
 {
-    static U32 t[16];
+    static U32 t[16], t2[16];
     U8 *d = ptrchip;
     void *old = ptrobj;
     int y, x, k = 0;
@@ -1457,7 +1488,21 @@ static void a_cursor(const U8 *am, const U8 *xm, long hx, long hy)
             d[128 + y * 4 + x] = o & ~a;
             /* a=1 o=0 transparent; a=0 o=0 black (1); a=0 o=1 white (2); a=1 o=1 black (1) */
         }
-    W(pbm, 0) = 4, W(pbm, 2) = 32, B(pbm, 5) = 2;
+    if (scrh < 350) {                   /* half the lines, of each two the one most unlike the last */
+        const U32 *s0 = (const U32 *)(const void *)d;
+        for (y = 0; y < 16; y++) {
+            U32 a0 = s0[y * 2], a1 = s0[y * 2 + 1], b0 = s0[32 + y * 2], b1 = s0[33 + y * 2];
+            int two = y && a0 == ((U32 *)(void *)d)[y - 1] && b0 == t2[y - 1];
+            ((U32 *)(void *)d)[y] = two ? a1 : a0;
+            t2[y] = two ? b1 : b0;
+        }
+        for (y = 0; y < 16; y++)
+            ((U32 *)(void *)d)[32 + y] = t2[y];
+        for (; y < 32; y++)
+            ((U32 *)(void *)d)[y] = ((U32 *)(void *)d)[32 + y] = 0;
+        hy /= 2;
+    }
+    W(pbm, 0) = 4, W(pbm, 2) = scrh < 350 ? 16 : 32, B(pbm, 5) = 2;
     L(pbm, 8) = P(d), L(pbm, 12) = P(d) + 128;
     t[k++] = 0x80039001UL, t[k++] = P(pbm);     /* POINTERA_BitMap */
     t[k++] = 0x80039002UL, t[k++] = -hx;        /* XOffset */

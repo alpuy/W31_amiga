@@ -10,6 +10,7 @@
  * to the undo bitmap (Edit > Undo swaps them back).
  */
 #include "pbrush.h"
+#include "low.h"
 
 /** @name PBRUSH.DLL (the virtual bitmap manager): the copies go through it */
 /** @{ */
@@ -117,14 +118,14 @@ void pb_layout(void)
     GetClientRect(g_frame, &r);
     /* (3.1 at 628 by 362 of client, PB1: the canvas 551 by 318, the
        palette 550 by 34 at 4 below it) */
-    bottom = show_palette ? r.bottom - 40 : r.bottom - 4;
+    bottom = show_palette ? r.bottom - LOWH(40) : r.bottom - LOWH(4);
     ShowWindow(g_tool, show_tools ? SW_SHOWNA : SW_HIDE);
     ShowWindow(g_size, show_tools ? SW_SHOWNA : SW_HIDE);
     ShowWindow(g_color, show_palette ? SW_SHOWNA : SW_HIDE);
-    MoveWindow(g_tool, 2, 2, 57, 278, TRUE);
-    MoveWindow(g_size, 2, 283, 57, 76, TRUE);
+    MoveWindow(g_tool, 2, LOWH(2), 57, LOWSCR ? 9 * 17 : 278, TRUE);
+    MoveWindow(g_size, 2, LOWSCR ? 9 * 17 + 2 : 283, 57, LOWH(76) + (LOWSCR ? 4 : 0), TRUE);
     MoveWindow(g_paint, left, 2, r.right - left - 15, bottom - 4, TRUE);
-    MoveWindow(g_color, left, r.bottom - 40, r.right - left - 16, 34, TRUE);
+    MoveWindow(g_color, left, r.bottom - LOWH(40), r.right - left - 16, LOWH(34) + (LOWSCR ? 2 : 0), TRUE);
     canvas_scrollbars();
 }
 
@@ -583,7 +584,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         /* (x as far in as y: 0,0 and 22,22 there; UNVERIFIED further down
            the cascade) */
         if (r.top < 408)
-            SetWindowPos(g_frame, 0, r.top, r.top, 636 - r.top, 408 - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
+            SetWindowPos(g_frame, 0, r.top, LOWSCR ? 0 : r.top, 636 - r.top, LOWSCR ? GetSystemMetrics(SM_CYSCREEN) : 408 - r.top, SWP_NOZORDER | SWP_NOACTIVATE);
     }
     pb_layout();
     if (cmd && ole_start(cmd)) {

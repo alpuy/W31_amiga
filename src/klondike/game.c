@@ -10,6 +10,7 @@
  * allow. Scoring is w16's own (see SCORE_*).
  */
 #include "klondike.h"
+#include "low.h"
 
 GAME g;
 OPTIONS opt = {1, 0, SC_POINTS, 1, 1, 0};
@@ -32,7 +33,7 @@ int focusPile = P_STOCK;
 static int colX[7];
 static int rowY, tabY, cyClient;
 static int upStep = 18;
-#define DOWNSTEP        5
+#define DOWNSTEP        LOWH(5)
 #define WASTEFAN        15
 
 static DWORD rnd;
@@ -439,8 +440,10 @@ void layout_size(int cx, int cy)
         gap = 6;
     for (i = 0; i < 7; i++)
         colX[i] = gap + i * (dxCard + gap);
-    rowY = 8;
-    tabY = rowY + dyCard + 16;
+    rowY = LOWH(8);
+    if (LOWSCR)
+        upStep = 10;
+    tabY = rowY + dyCard + LOWL(16);
     cyClient = cy;
 }
 
@@ -460,11 +463,11 @@ static int col_step(int pile)
             down++;
     if (up <= 1)
         return step;
-    room = cyClient - 22 - tabY - dyCard - down * DOWNSTEP;
+    room = cyClient - LOWL(22) - tabY - dyCard - down * DOWNSTEP;
     if ((up - 1) * step > room)
         step = room / (up - 1);
-    if (step < 7)
-        step = 7;
+    if (step < LOWH(7))
+        step = LOWH(7);
     return step;
 }
 

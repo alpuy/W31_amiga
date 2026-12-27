@@ -2,6 +2,7 @@
  * dialogs.c - Run and About dialogs, program execution.
  */
 #include "progman.h"
+#include "low.h"
 
 #ifdef PM_DEBUGLOG
 void dbg(const char FAR *s, int v)
@@ -671,7 +672,7 @@ static LPSTR ci_loaded;                 /* the file the list now shows */
 /* observed: columns 44 pixels wide, items 36 high, each icon centred;
    the highlight and focus rectangle are the icon's, 2 pixels larger */
 #define ICON_COLUMN     44
-#define ICON_ROW        36
+#define ICON_ROW        (LOWSCR ? 20 : 36)
 
 static void free_icon_list(HWND dlg)
 {

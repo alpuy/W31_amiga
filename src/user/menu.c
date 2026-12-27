@@ -606,7 +606,7 @@ BOOL WINAPI SetMenuItemBitmaps(HMENU h, UINT what, UINT flags, HBITMAP un, HBITM
 
 DWORD WINAPI GetMenuCheckMarkDimensions(void)
 {
-    return MAKELONG(14, 14);    /* OBM_CHECK on VGA: 14x14 (display resource) */
+    return MAKELONG(14, LOWSCR ? 8 : 14);    /* OBM_CHECK on VGA: 14x14 (display resource) */
 }
 
 HMENU WINAPI GetMenu(HWND h)
@@ -1447,7 +1447,7 @@ static void draw_popup_item(HDC hdc, LPMENU m, LPMITEM it, BOOL hil)
             HBITMAP old = SelectObject(hdcMem, cb);
             COLORREF tc = SetTextColor(hdc, syscolor[hil ? COLOR_HIGHLIGHTTEXT : COLOR_MENUTEXT]);
             COLORREF bc = SetBkColor(hdc, syscolor[hil ? COLOR_HIGHLIGHT : COLOR_MENU]);
-            int cx = cb == bmCheck ? 14 : bm.bmWidth, cy = cb == bmCheck ? 14 : bm.bmHeight;
+            int cx = cb == bmCheck ? 14 : bm.bmWidth, cy = cb == bmCheck && !LOWSCR ? 14 : bm.bmHeight;
             BitBlt(hdc, r.left, r.top + (r.bottom - r.top - cy) / 2, cx, cy, hdcMem, 0, 0, SRCCOPY);
             SetTextColor(hdc, tc);
             SetBkColor(hdc, bc);
@@ -1503,9 +1503,9 @@ static void draw_popup_item(HDC hdc, LPMENU m, LPMITEM it, BOOL hil)
            width (layout_popup, US53); the open submenu covers it (open_sub).
            UNVERIFIED grayed */
         HBRUSH b = CreateSolidBrush(GetTextColor(hdc)), ob = SelectObject(hdc, b);
-        int k, top = r.top + (r.bottom - r.top - 9) / 2;
+        int k, th = LOWSCR ? 5 : 9, top = r.top + (r.bottom - r.top - th) / 2;
         for (k = 0; k < 5; k++)
-            PatBlt(hdc, r.right - 7 + k, top + k, 1, 9 - 2 * k, PATCOPY);
+            PatBlt(hdc, r.right - 7 + k, top + (LOWSCR ? k / 2 : k), 1, th - 2 * (LOWSCR ? k / 2 : k), PATCOPY);
         SelectObject(hdc, ob);
         DeleteObject(b);
     }

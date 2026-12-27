@@ -9,6 +9,7 @@
  * Order=<GroupN numbers, bottom of the z-order first>; [Groups] GroupN=.
  */
 #include "progman.h"
+#include "low.h"
 #include "apps.h"
 void disks_update(void);
 void appicons_update(void);             /* appicons.c */
@@ -358,11 +359,11 @@ static void save_settings(BOOL now)
     GetWindowPlacement(g_frame, &wp);
     s_itoa(buf, r->left);
     s_cat(buf, " ", sizeof buf);
-    s_itoa(buf + s_len(buf), r->top);
+    s_itoa(buf + s_len(buf), LOWOUT(r->top));
     s_cat(buf, " ", sizeof buf);
     s_itoa(buf + s_len(buf), r->right);
     s_cat(buf, " ", sizeof buf);
-    s_itoa(buf + s_len(buf), r->bottom);
+    s_itoa(buf + s_len(buf), LOWOUT(r->bottom));
     s_cat(buf, IsZoomed(g_frame) ? " 3" : " 1", sizeof buf);   /* UNVERIFIED: 3 */
     WritePrivateProfileString(s_settings, "Window", buf, g_ini);
     group_save_paths();
@@ -903,6 +904,10 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
         wshow = s_atoi(&p);
         if (r > l && b > t) {
             x = l;
+            if (LOWSCR && b == 400 && t == 8)
+                b = 2 * (GetSystemMetrics(SM_CYSCREEN) - GetSystemMetrics(SM_CYICONSPACING) - 6);
+                                        /* (as delivered: above the desktop's icons) */
+            t = LOWIN(t), b = LOWIN(b);
             y = t;
             cx = r - l;
             cy = b - t;

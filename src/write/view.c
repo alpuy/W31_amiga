@@ -1248,7 +1248,7 @@ LRESULT FAR PASCAL __export PageInfoWndProc(HWND w, UINT msg, WPARAM wp, LPARAM 
             s_utoa(num, page_of(cpTop));
             s_cat(s, num, sizeof s);
         }
-        TextOut(dc, 6, -1, s, s_len(s));            /* calibrated, WR1 */
+        TextOut(dc, 6, GetSystemMetrics(SM_CYSCREEN) < 350 ? 0 : -1, s, s_len(s));            /* calibrated, WR1 */
         EndPaint(w, &ps);
         return 0;
     }

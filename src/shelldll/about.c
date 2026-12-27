@@ -28,8 +28,9 @@
 #include "shell.h"
 
 #define STM_SETICON_31  (WM_USER + 0)   /* SDK 3.1 */
+#include "low.h"
 #define LOGO_X  10                      /* UNVERIFIED: the picture's place */
-#define LOGO_Y  10
+#define LOGO_Y  LOWH(10)
 
 typedef struct {
     LPCSTR app, other;
@@ -150,10 +151,12 @@ static void paint_logo(HWND dlg)
     PAINTSTRUCT ps;
     HDC dc = BeginPaint(dlg, &ps);
     HBITMAP b = LoadBitmap(g_inst, MAKEINTRESOURCE(BMP_LOGO));
+    if (LOWSCR)
+        b = low_bitmap(b, 1, 32);
     if (b) {
         HDC m = CreateCompatibleDC(dc);
         HBITMAP old = SelectObject(m, b);
-        BitBlt(dc, LOGO_X, LOGO_Y, 64, 64, m, 0, 0, SRCCOPY);
+        BitBlt(dc, LOGO_X, LOGO_Y, 64, LOWH(64), m, 0, 0, SRCCOPY);
         SelectObject(m, old);
         DeleteDC(m);
         DeleteObject(b);

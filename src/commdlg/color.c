@@ -62,6 +62,7 @@
  * keys at a box's edge (they stop).
  */
 #include "commdlg.h"
+#include "low.h"
 
 
 #define HLSMAX          240
@@ -76,9 +77,9 @@
 #define CELL_X0         3
 #define CELL_Y0         3
 #define CELL_DX         29
-#define CELL_DY         22
+#define CELL_DY         LOWL(22)
 #define CELL_W          24
-#define CELL_H          17
+#define CELL_H          LOWL(17)
 
 /* the 48 basic colours, row by row (observed: each chosen and returned) */
 static const COLORREF basic[NBASIC] = {

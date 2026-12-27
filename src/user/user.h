@@ -431,6 +431,8 @@ UINT ga_name(ATOM a, LPSTR buf, int n);
 
 /* ---- system values (init.c, sysmet.c) ---- */
 extern int  sysmet[SM_CMETRICS + 8];
+#define LOWSCR (sysmet[SM_CYSCREEN] < 350)      /* 240p: pixels twice as high as wide */
+#define LOWH(n) (LOWSCR ? ((n) + 1) / 2 : (n))
 extern COLORREF syscolor[COLOR_BTNHIGHLIGHT + 1];
 extern HBRUSH sysbrush[COLOR_BTNHIGHLIGHT + 1];
 extern HBRUSH hbrGray;

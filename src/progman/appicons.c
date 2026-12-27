@@ -6,6 +6,7 @@
  * program (sysif.h's apps()).
  */
 #include "progman.h"
+#include "low.h"
 #include "sysif.h"
 #include "apps.h"
 #include "shellapi.h"
@@ -252,7 +253,7 @@ LRESULT CALLBACK __export DiskIconProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 char t[24];
                 RECT r;
                 GetWindowRect(h, &r);
-                wsprintf(t, "%d %d", r.left, r.top);
+                wsprintf(t, "%d %d", r.left, LOWOUT(r.top));
                 WritePrivateProfileString("AmigaDisks", dk[i].name, t, g_ini);
             }
             break;
@@ -326,6 +327,7 @@ void disks_update(void)
                 p++;
             for (pt.y = 0; *p >= '0' && *p <= '9'; p++)
                 pt.y = pt.y * 10 + *p - '0';
+            pt.y = LOWIN(pt.y);
             if (pt.x < GetSystemMetrics(SM_CXSCREEN) - 16 && pt.y < GetSystemMetrics(SM_CYSCREEN) - 16)
                 SetWindowPos(dk[d].h, 0, pt.x, pt.y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
         }

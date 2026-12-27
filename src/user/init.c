@@ -157,6 +157,17 @@ static void init_metrics(void)
        system font (16 pixels high): caption 20, menu 18 */
     sysmet[SM_CYCAPTION] = cySysChar + 4;
     sysmet[SM_CYMENU] = cySysChar + 2;
+    if (LOWSCR) {               /* 240p: half as high, the widths the same */
+        sysmet[SM_CYFRAME] = bw / 2 + 2;
+        sysmet[SM_CYDLGFRAME] = 2;
+        sysmet[SM_CYCAPTION] = cySysChar + 3;
+        sysmet[SM_CYMENU] = cySysChar + 1;
+        sysmet[SM_CYSIZE] = sysmet[SM_CYCAPTION] - 2;
+        sysmet[SM_CYHSCROLL] = sysmet[SM_CYVSCROLL] = sysmet[SM_CYVTHUMB] = 10;
+        sysmet[SM_CYICON] = 16;
+        sysmet[SM_CYMIN] = sysmet[SM_CYMINTRACK] = sysmet[SM_CYCAPTION] + 2 * sysmet[SM_CYFRAME] - 2;
+        sysmet[SM_CYICONSPACING] = 42;
+    }
     sysmet[SM_CYFULLSCREEN] = sysmet[SM_CYSCREEN] - sysmet[SM_CYCAPTION];
     sysmet[SM_MOUSEPRESENT] = 1;
     sysmet[SM_SWAPBUTTON] = GetProfileInt("windows", "SwapMouseButtons", 0) != 0;

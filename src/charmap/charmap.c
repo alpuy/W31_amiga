@@ -18,6 +18,7 @@
  * Font, Characters to Copy, Close, Select, Copy, Help.
  */
 #include "charmap.h"
+#include "low.h"
 
 HINSTANCE g_inst;
 static HWND hdlg, hgrid, hcombo, hedit;
@@ -39,8 +40,8 @@ static int barline, pane1r, pane2l, pane2r;
 #define PANE2_L    pane2l
 #define PANE2_R    pane2r
 #define BAR_LINE   barline
-#define PANE_T     (barline + 3)
-#define PANE_B     (barline + 21)
+#define PANE_T     (barline + LOWH(3))
+#define PANE_B     (barline + LOWH(21) + (LOWSCR ? 1 : 0))
 
 /**
  * @brief A string resource.
@@ -156,7 +157,7 @@ static void pane(HDC dc, int l, int r, int tx, int bl, LPCSTR text)
     SetRect(&rc, l + 1, PANE_T + 1, r - 1, PANE_B - 1);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
-    ExtTextOut(dc, l + tx, PANE_T + 1, ETO_CLIPPED, &rc, text, lstrlen(text), NULL);
+    ExtTextOut(dc, l + tx, PANE_T + (LOWSCR ? 0 : 1), ETO_CLIPPED, &rc, text, lstrlen(text), NULL);
 }
 
 /**
@@ -577,7 +578,7 @@ static void bar_layout(void)
     RECT c;
     int bx = LOWORD(GetDialogBaseUnitsOf(hdlg));
     GetClientRect(hdlg, &c);
-    barline = c.bottom - 23;
+    barline = c.bottom - LOWH(23) - (LOWSCR ? 1 : 0);
     pane1r = 60 * bx + 7;
     pane2l = 65 * bx - 7;
     pane2r = c.right - 7;
@@ -608,7 +609,7 @@ static void init_dialog(void)
     r.top = (MulDiv(20, HIWORD(du), 8) + barline - cy) / 2;
     hgrid = CreateWindow("CharGridWClass", "", WS_CHILD | WS_VISIBLE | WS_TABSTOP,
                          r.left, r.top, cx, cy, hdlg, (HMENU)IDC_GRID, g_inst, NULL);
-    hbarfont = CreateFont(-11, 0, 0, 0, FW_NORMAL, 0, 0, 0, ANSI_CHARSET, 0, 0, 0,
+    hbarfont = CreateFont(LOWSCR ? -5 : -11, 0, 0, 0, FW_NORMAL, 0, 0, 0, ANSI_CHARSET, 0, 0, 0,
                           VARIABLE_PITCH | FF_SWISS, "MS Sans Serif");
     load_fonts();
     rstr(IDS_INISECTION, sec, sizeof sec);

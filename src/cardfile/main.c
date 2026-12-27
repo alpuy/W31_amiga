@@ -645,7 +645,7 @@ static BOOL init(HINSTANCE hinst, HINSTANCE prev, LPSTR cmd, int show)
 
     accel = LoadAccelerators(hinst, MAKEINTRESOURCE(IDA_MAIN));
     g_frame = CreateWindowEx(WS_EX_ACCEPTFILES, cls_frame, "", WS_OVERLAPPEDWINDOW,
-                             4, 0, 430, 323, NULL, NULL, hinst, NULL);
+                             4, 0, 430, GetSystemMetrics(SM_CYSCREEN) < 350 ? 190 : 323, NULL, NULL, hinst, NULL);
     if (!g_frame)
         return FALSE;
     g_list = CreateWindow("ListBox", "", WS_CHILD | LBS_NOTIFY, 0, 0, 0, 0,

@@ -275,6 +275,9 @@ HINSTANCE lib_inst(LPCSTR n) { MOD *m = mod_find(n); return m ? m->hinst : 0; }
 
 /* a file looked for as Windows does: as given, then the current, Windows
    and system directories */
+static long scr_w = 640, scr_h = 480;
+int DISP_disp_init(void);
+
 static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
 {
     static const char *const dirs[] = { "", windir, sysdir };
@@ -289,6 +292,16 @@ static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
     lstrcpyn(n, name, 120);
     if (!dot && ext)
         lstrcat(n, ext);
+    i = lstrlen(n);
+    if (i > 4 && !k_icmp(n + i - 4, ".FON") && DISP_disp_init() && scr_h < 350) {
+        /* half the lines: the fonts made for them */
+        lstrcpy(out, sysdir), lstrcat(out, "\\LOW\\"), lstrcat(out, base(n));
+        h = sys->open(out, 0);
+        if (h >= 0) {
+            sys->close(h);
+            return TRUE;
+        }
+    }
     for (i = 0; i < 4; i++) {
         char t[200];
         if (i == 0)
@@ -530,8 +543,9 @@ static void (*mouse_event)(WORD, WORD, WORD, WORD, WORD, WORD);
 extern void WINAPI KBD_EVENT(WORD, WORD, WORD, WORD);
 extern void WINAPI MOUSE_EVENT_C(WORD, WORD, WORD, WORD, WORD, WORD);
 static WORD kbd_on, mouse_on;
-static long scr_w = 640, scr_h = 480;
 void k_screen_size(long w, long h) { scr_w = w, scr_h = h; }
+/* a screen of half the lines (240p) */
+int k_low(void) { return DISP_disp_init() && scr_h < 350; }
 
 extern void wave_event(void), snd_event(void), wave_task_gone(HTASK), snd_boot(void), snd_exit(void);
 
