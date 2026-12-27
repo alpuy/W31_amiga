@@ -170,7 +170,8 @@ IMAGENES DE DISCO (ADF)
   Disk > Write Image to Floppy graba cualquier .ADF en un disquete, y
   Disk > Save Floppy as Image guarda un disquete de Amiga como .ADF.
   Un .ADZ (ADF comprimido) se abre igual: se descomprime a un .ADF en el mismo
-  sitio, y se usa ese. Hacen falta 880 KB libres. Los .DMS no se abren.
+  sitio, y se usa ese. Hacen falta 880 KB libres. Los .DMS, igual;
+  si el disco va en dos archivos, abre el primero y te pide el otro.
   Disk > Create Blank Image crea un disco vacio, de 880 KB o 1,76 MB.
   No tengas metidos a la vez un disquete y su imagen: el Amiga los confunde.
 
@@ -201,8 +202,20 @@ DISCOS E ICONOS DE AMIGA (File Manager)
   pila, herramienta y comentario de un icono.
   Formatear y copiar BORRAN el disco de destino.
 
+IMPRIMIR Y PDF
+  File > Print, en Notepad, Write, Paintbrush, Cardfile, Calendar... Hay dos
+  impresoras, y Control Panel > Printers elige cual se usa:
+  - PDF Writer (la de serie): pide un nombre, crea un .PDF y lo abre.
+  - Amiga Printer: la impresora elegida en Prefs/Printer del Workbench.
+    Necesita su printer.device y su controlador en DEVS:.
+  PDF Viewer (grupo Main, o doble clic en un .PDF) muestra e imprime
+  documentos PDF. Espacio avanza, N y P cambian de pagina, + y - el tamano.
+  Una pagina tarda de 10 a 30 segundos en un A1200 sin acelerar; Esc para.
+  No abre PDF con contrasena ni imagenes JPEG 2000 o JBIG2, no busca texto,
+  y el archivo entero tiene que caber en la memoria.
+
 PANEL DE CONTROL (grupo Main)
-  Color, Mouse, Desktop, Keyboard, International, Sound, Date/Time
+  Color, Mouse, Desktop, Keyboard, Printers, International, Sound, Date/Time
   y Screen (el modo de pantalla). Date/Time cambia el reloj del Amiga. El
   teclado y el raton del Amiga vuelven a como estaban al salir de Windows.
 

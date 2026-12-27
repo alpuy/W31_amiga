@@ -25,19 +25,20 @@ extern WORD FAR PASCAL WNetDeviceMode(HWND);    /* USER.514 */
 HINSTANCE g_hinst;
 UINT g_helpmsg;
 
-/* the applets that do something on the Amiga: Fonts, Ports, Printers and
+/* the applets that do something on the Amiga: Fonts, Ports and
    Network have nothing behind them */
-#define NAPPLETS 8
+#define NAPPLETS 9
 #define AP_SOUND 10                     /* cplsound.c */
 #define AP_SCREEN 11                    /* cplscreen.c */
 void screen_applet(HWND parent);
+void printers_applet(HWND parent);       /* cplprint.c */
 void screen_inquire(LPNEWCPLINFO p);
 void sound_applet(HWND parent);
 void sound_inquire(LPNEWCPLINFO p);
-static const int which[NAPPLETS] = { AP_COLOR, AP_MOUSE, AP_DESKTOP, AP_KEYBOARD, AP_INTL, AP_DATETIME, AP_SOUND, AP_SCREEN };
+static const int which[NAPPLETS] = { AP_COLOR, AP_MOUSE, AP_DESKTOP, AP_KEYBOARD, AP_PRINTERS, AP_INTL, AP_DATETIME, AP_SOUND, AP_SCREEN };
 static int applets = NAPPLETS;
 static const int name_ids[NAPPLETS] = {
-    IDS_NAME_COLOR, IDS_NAME_MOUSE, IDS_NAME_DESKTOP, IDS_NAME_KEYBOARD, IDS_NAME_INTL, IDS_NAME_DATETIME, 3201, 0
+    IDS_NAME_COLOR, IDS_NAME_MOUSE, IDS_NAME_DESKTOP, IDS_NAME_KEYBOARD, IDS_NAME_PRINTERS, IDS_NAME_INTL, IDS_NAME_DATETIME, 3201, 0
 };
 
 int cpl_dialog(HWND parent, int id, DLGPROC proc)
@@ -74,6 +75,9 @@ static void run(HWND parent, int applet)
         break;
     case AP_SOUND:
         sound_applet(parent);
+        break;
+    case AP_PRINTERS:
+        printers_applet(parent);
         break;
     case AP_SCREEN:
         screen_applet(parent);

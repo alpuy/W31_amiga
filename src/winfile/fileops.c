@@ -1272,7 +1272,7 @@ BOOL CALLBACK _export RunDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     if (q)
                         c[--n] = 0;
                     img = FALSE;
-                    if (n > 4 && (!lstrcmpi(c + n - 4, ".adf") || !lstrcmpi(c + n - 4, ".adz")))
+                    if (n > 4 && (!lstrcmpi(c + n - 4, ".adf") || !lstrcmpi(c + n - 4, ".adz") || !lstrcmpi(c + n - 4, ".dms")))
                         r = (UINT)ShellExecute(g_frame, NULL, c, NULL, NULL, SW_SHOWNORMAL), img = TRUE;
                     else {
                         if (q)

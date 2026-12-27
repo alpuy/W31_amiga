@@ -8,9 +8,10 @@ import re, subprocess, sys
 O='/opt/m68k/bin/m68k-elf-'
 import os
 W=os.environ['W16']+'/docs/exports/'
-MODS=['KERNEL','USER','GDI','DISPLAY','SYSTEM','KEYBOARD','MOUSE','SOUND','COMM','SHELL','COMMDLG','MMSYSTEM']
-RO={'USER':'user','GDI':'gdi','DISPLAY':'display','SHELL':'shelldll','COMMDLG':'commdlg','MMSYSTEM':'mmsystem'}
-KEEP={'gdi':['gdi_init','gdi_setds'],'user':['user_init','user_setds','KBD_EVENT','MOUSE_EVENT_C','U_INITAPP','U_USERYIELD','U_SIGNALPROC'],
+MODS=['KERNEL','USER','GDI','DISPLAY','SYSTEM','KEYBOARD','MOUSE','SOUND','COMM','SHELL','COMMDLG','MMSYSTEM','PDFWRITE','AMIGAPRN']
+RO={'USER':'user','GDI':'gdi','DISPLAY':'display','SHELL':'shelldll','COMMDLG':'commdlg','MMSYSTEM':'mmsystem','PDFWRITE':'pdfdrv','AMIGAPRN':'amiprn'}
+DRV={'DISPLAY':'DISP_','PDFWRITE':'PDF_','AMIGAPRN':'PRN_'}      # drivers: every one has a BitBlt
+KEEP={'gdi':['gdi_init','gdi_setds'],'user':['user_init','user_setds','KBD_EVENT','MOUSE_EVENT_C','U_INITAPP','U_USERYIELD','U_SIGNALPROC','class_rebase'],
       'display':['disp_init',],'shelldll':['shell_setds','shell_init','amiga_icon_mem'],'commdlg':['commdlg_setds','cd_libmain'],
       'mmsystem':['wave_event','snd_event','wave_task_gone','snd_boot','snd_exit','snd_beep']}
 EXTRA='''g_alloc64 lh_heapsize k_resfile k_resfile_free lh_alloc lh_realloc lh_free lh_lock lh_unlock lh_size lh_flags lh_countfree lh_handleof lh_init
@@ -23,6 +24,8 @@ def nm(f,opt):
     return [l.split()[-1] for l in o.splitlines() if l.split()]
 def exports(m):
     r=[]
+    if m in DRV and m!='DISPLAY':
+        return [(1,'BITBLT'),(2,'COLORINFO'),(3,'CONTROL'),(4,'DISABLE'),(5,'ENABLE'),(6,'ENUMDFONTS'),(7,'ENUMOBJ'),(8,'OUTPUT'),(9,'PIXEL'),(10,'REALIZEOBJECT'),(11,'STRBLT'),(12,'SCANLR'),(13,'DEVICEMODE'),(14,'EXTTEXTOUT'),(15,'GETCHARWIDTH'),(18,'SETATTRIBUTE'),(21,'SETDIBITSTODEVICE'),(28,'STRETCHDIBITS'),(90,'EXTDEVICEMODE'),(91,'DEVICECAPABILITIES')]
     for l in open(W+m+'.txt'):
         f=l.split()
         if f and f[0].isdigit(): r.append((int(f[0]),f[-1]))
@@ -59,13 +62,13 @@ for l in open('src/user/user.lnk'):
     f=re.match(r'import (\S+) (\w+)\.(\d+)',l)
     if f and f[2] in('GDI','DISPLAY'): gren[f[1]]=(f[2],int(f[3]))
 for m,ro in RO.items():
-    keep=set(KEEP[ro])|{s for mm,o,n,s in table if mm==m}
+    keep=set(KEEP.get(ro,[]))|{s for mm,o,n,s in table if mm==m}
     args=[O+'objcopy',f'build/{ro}.ro',f'build/{ro}.lo']
     open(f'build/{ro}.keep','w').write('\n'.join(sorted(keep))+'\n')
     args.append(f'--keep-global-symbols=build/{ro}.keep')
     subprocess.run(args,check=True)
     ren=[]
-    if m=='DISPLAY': ren=[(s,'DISP_'+s) for s in keep]
+    if m in DRV: ren=[(s,DRV[m]+s) for s in keep]
     if m=='USER':
         for a,(mm,o) in gren.items():
             t=[s for q,oo,n,s in table if q==mm and oo==o]
@@ -84,7 +87,7 @@ for m,o,n,s in table:
     if p and p not in allsym and s!=p: alias[p]=s
 open('build/alias.ld','w').write(''.join(f'{a} = {b};\n' for a,b in alias.items()))
 rows=[]; seen=set()
-for m,o,n,s in table: rows.append((n,('DISP_' if m=='DISPLAY' else '')+s,MODS.index(m)+1,o))
+for m,o,n,s in table: rows.append((n,DRV.get(m,'')+s,MODS.index(m)+1,o))
 for e in EXTRA:
     if e in kern or any(e in k for k in KEEP.values()): rows.append((e,e,0,0))
     else: print('no extra',e)
@@ -97,7 +100,7 @@ def al(s): return ''.join(f'\n\t.weak {a}\n{a}:' for a,b in list(alias.items())+
 # the programs' side: one section for each function so that only used ones are linked
 with open('build/api.S','w') as f:
     for i,(n,s,m,o) in enumerate(rows):
-        if s in seen or m==4: continue
+        if s in seen or (m and MODS[m-1] in DRV): continue
         seen.add(s)
         f.write(f'\t.section .text.api_{s},"ax"\n\t.weak {s}\n{s}:{al(s)}\tmove.l w68_api,%a0\n\tmove.l %a0@({i*4}),%a0\n\tjmp %a0@\n')
 print(len(rows),'functions;',len(missing),'ordinals not there (build/missing.txt)')

@@ -8,5 +8,6 @@ item Control Panel | CONTROL.EXE | CONTROL.EXE
 item Notepad | NOTEPAD.EXE | NOTEPAD.EXE
 item Write | WRITE.EXE | WRITE.EXE
 item Paintbrush | PBRUSH.EXE | PBRUSH.EXE
+item PDF Viewer | PDFVIEW.EXE | PDFVIEW.EXE
 item System Editor | SYSEDIT.EXE | SYSEDIT.EXE
 item About w16 | WINVER.EXE | WINVER.EXE

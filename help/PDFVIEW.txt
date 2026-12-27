@@ -1,0 +1,53 @@
+# src/pdfview/main.c
+title: PDF Viewer Help
+
+== contents : PDF Viewer Help Contents : contents
+PDF Viewer shows and prints .PDF documents, from this computer or any other.
+* [Open a document](open)
+* [Move through the pages](move)
+* [Make it larger or smaller](zoom)
+* [Print](print)
+* [What it cannot show](limits)
+* [Keys](keys)
+
+== open : Opening a Document : open;PDF
+Choose Open from the File menu, double-click a .PDF file in File Manager, or drag one onto the window.
+When you print with PDF Writer, the new file opens here by itself. To stop that, choose Setup for PDF Writer in
+ Control Panel, Printers.
+A page takes a few seconds to draw, and longer with photographs. What there is of it is shown meanwhile. You can go on
+ to another page without waiting, and Esc stops the drawing.
+
+== move : Moving Through the Pages : pages;scroll;go to page
+* The scroll bars and the arrow keys move the page. You can also drag it with the mouse.
+* **Space** goes on through the page, and then to the next. **Backspace** goes back.
+* The Go menu has the next, previous, first and last pages. Go To Page asks for a number.
+
+== zoom : Larger and Smaller : zoom;fit page;fit width
+In the View menu:
+* **Fit Page** shows the whole page.
+* **Fit Width** makes it as wide as the window.
+* **Actual Size** is 100 percent.
+* **Zoom In** and **Zoom Out** change the size in steps.
+A large size needs more memory. If there is not enough for the whole page, the part you see is drawn each time.
+
+== print : Printing : print
+1. Choose Print from the File menu.
+2. Choose all the pages, or a range, and how many copies.
+3. Choose OK. Cancel stops it.
+Pages are printed in black and white, with greys made of dots. A page larger than the paper is made smaller.
+
+== limits : What It Cannot Show : limits;password;missing pictures
+* Documents that need a password, or with the newest protection (AES-256).
+* Pictures in the JPEG 2000 and JBIG2 formats, which some scanners use. A crossed box takes their place, and the
+ status line tells how many there are.
+* Letters of a script whose font is not in the document, such as Chinese.
+* Links, forms to fill in, and searching for text.
+The screen has 16 colors: others are made of dots.
+
+== keys : PDF Viewer Keys : keys
+* **Space, Backspace**: on and back through the document. **N, P**: next and previous page.
+* **Arrows**: move the page. When all its width is seen, left and right change the page.
+* **Home, End**: top and bottom of the page. **Ctrl+Home, Ctrl+End**: first and last page.
+* An Amiga's Page Up, Page Down, Home and End are on its number pad, with Num Lock off.
+* **+, -**: larger, smaller.
+* **Ctrl+O**: open. **Ctrl+P**: print. **Ctrl+G**: go to a page. **Esc**: stop drawing.

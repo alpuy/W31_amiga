@@ -108,8 +108,8 @@ Disks of 720 KB written by a PC work in A: and B: as Amiga disks do. To make one
 * Disks of 1.44 MB need a high density drive. The Amiga 1200's is not one.
 * Amiga programs do not see these disks unless CrossDOS is active.
 
-== images 5207 5208 5209 5210 5211 : Disk Images : disk images;ADF;ADZ;blank disk
-An .ADF file holds a whole Amiga floppy disk. An .ADZ file is the same, compressed.
+== images 5207 5208 5209 5210 5211 : Disk Images : disk images;ADF;ADZ;DMS;blank disk
+An .ADF file holds a whole Amiga floppy disk. .ADZ and .DMS files are the same, compressed.
 * **To open one**, double-click it, or choose Open Disk Image from the Disk menu. It appears as another drive. What you
  change in it is written to the file; make the file Read Only to prevent it.
 * **To close it**, choose Eject Disk Image.
@@ -117,8 +117,9 @@ An .ADF file holds a whole Amiga floppy disk. An .ADZ file is the same, compress
 * **To write one to a floppy disk**, choose Write Image to Floppy. Everything on the floppy disk is lost.
 * **To keep a floppy disk as a file**, choose Save Floppy as Image.
 -- Compressed images
-An .ADZ file is first unpacked to an .ADF file beside it, and that one is opened. What you change goes to the .ADF
- file. The .ADZ file stays as it was.
+An .ADZ or .DMS file is first unpacked to an .ADF file beside it, and that one is opened. What you change goes to the
+ .ADF file. The compressed one stays as it was.
+Some disks are in two .DMS files, one for each half: open the first, and choose the second when it is asked for.
 -- Games that start by themselves
 Many games have no files that the Amiga can show, because they expect the computer to start from their disk. These cannot
  be opened. File Manager offers to write them to a floppy disk instead, and then to restart the Amiga.

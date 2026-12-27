@@ -162,6 +162,15 @@ static void free_class(PCLS c)
     LocalFree((HLOCAL)c);
 }
 
+/* an instance's code is about to go, and its classes stay for another */
+void class_rebase(BYTE *from, DWORD size, BYTE *to)
+{
+    PCLS c;
+    for (c = (PCLS)NP0(classes); c; c = (PCLS)NP0(c->next))
+        if ((DWORD)c->lpfnWndProc - (DWORD)from < size)
+            c->lpfnWndProc = (WNDPROC)((DWORD)c->lpfnWndProc - (DWORD)from + (DWORD)to);
+}
+
 BOOL WINAPI UnregisterClass(LPCSTR name, HINSTANCE hinst)
 {
     PCLS c = find_class(name, hinst);
@@ -214,7 +223,7 @@ BOOL WINAPI GetClassInfo(HINSTANCE hinst, LPCSTR name, WNDCLASS __far *wc)
     if (!c)
         return FALSE;
     wc->style = c->style;
-    wc->lpfnWndProc = c->lpfnWndProc;
+    wc->lpfnWndProc = (WNDPROC)k_own_proc((FARPROC)c->lpfnWndProc);
     wc->cbClsExtra = c->cbClsExtra;
     wc->cbWndExtra = c->cbWndExtra;
     /* 3.1: the hInstance asked with (US15); 0 for a system class */

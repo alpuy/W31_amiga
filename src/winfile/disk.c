@@ -605,7 +605,7 @@ BOOL disk_image(int drive)
 static BOOL image_name(LPSTR file, LPCSTR title, BOOL save)
 {
     static OPENFILENAME of;
-    static const char filt[] = "Disk Images (*.ADF;*.ADZ)\0*.ADF;*.ADZ\0All Files (*.*)\0*.*\0";
+    static const char filt[] = "Disk Images (*.ADF;*.ADZ;*.DMS)\0*.ADF;*.ADZ;*.DMS\0All Files (*.*)\0*.*\0";
     LPBYTE b = (LPBYTE)&of;
     int i;
     for (i = 0; i < (int)sizeof of; i++)
@@ -624,7 +624,7 @@ static BOOL image_name(LPSTR file, LPCSTR title, BOOL save)
     if (!GetSaveFileName(&of))
         return FALSE;
     i = s_len(file);                    /* (what is made is an .ADF) */
-    if (i > 4 && !lstrcmpi(file + i - 4, ".adz"))
+    if (i > 4 && (!lstrcmpi(file + i - 4, ".adz") || !lstrcmpi(file + i - 4, ".dms")))
         lstrcpy(file + i - 4, ".adf");
     return TRUE;
 }
@@ -642,7 +642,7 @@ static void image_selected(LPSTR file)
     p = (LPCSTR)GlobalLock(h);
     if (p && next_name(&p, file, PATHLEN)) {
         n = s_len(file);
-        if (n < 5 || (lstrcmpi(file + n - 4, ".adf") && lstrcmpi(file + n - 4, ".adz")))
+        if (n < 5 || (lstrcmpi(file + n - 4, ".adf") && lstrcmpi(file + n - 4, ".adz") && lstrcmpi(file + n - 4, ".dms")))
             file[0] = 0;
     }
     GlobalUnlock(h);

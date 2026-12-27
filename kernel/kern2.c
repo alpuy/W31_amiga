@@ -95,7 +95,7 @@ DWORD gp_strlen(LPCSTR s, WORD max) { WORD n = 0; if (!s) return 0x10000L; while
 /* ---- modules ---- */
 MOD *mods;
 static const char *const syslibs[] = { "KERNEL", "USER", "GDI", "DISPLAY", "SYSTEM", "KEYBOARD",
-                                       "MOUSE", "SOUND", "COMM", "SHELL", "COMMDLG", "MMSYSTEM", 0 };
+                                       "MOUSE", "SOUND", "COMM", "SHELL", "COMMDLG", "MMSYSTEM", "PDFWRITE", "AMIGAPRN", 0 };
 extern const APIENT api_names[];                /* generated: every export */
 extern const WORD api_count;
 extern const VPROC api_table[];
@@ -766,6 +766,12 @@ void task_exit(int code)
     wave_task_gone(h);
     g_task_gone(h);
     if (t->image) {
+        TASK *o;
+        for (o = tasks; o; o = o->next)     /* its classes go on with another's copy */
+            if (o != t && o->mod == t->mod && o->image && !o->dead) {
+                class_rebase(t->image, t->imgsize, o->image);
+                break;
+            }
         g_ent(GlobalHandlePtr(t->image))->owner = 0;
         GlobalFree(GlobalHandlePtr(t->image));
     }
@@ -789,6 +795,20 @@ static void task_main(void)
 /* ---- loading a program: a hunk file of one hunk with 32-bit relocations
    (tools/mkhunk.py), its APPHDR at the start ---- */
 #define rd(h, p, n) (sys->read(h, p, n) == (n))
+/* Each instance of a program has its own copy of the code and the
+   variables, but its classes are the first one's: a window procedure in
+   another instance's copy, as the same place in the current one's */
+FARPROC k_own_proc(FARPROC f)
+{
+    TASK *t;
+    DWORD a = (DWORD)f;
+    if (cur && cur->image && a - (DWORD)cur->image >= cur->imgsize)
+        for (t = tasks; t; t = t->next)
+            if (t != cur && t->mod == cur->mod && t->image && a - (DWORD)t->image < t->imgsize)
+                return (FARPROC)(a - (DWORD)t->image + (DWORD)cur->image);
+    return f;
+}
+
 static unsigned char *load_image(LPCSTR path, DWORD *size, int *err)
 {
     long h = sys->open(path, 0), n, i;

@@ -1369,7 +1369,10 @@ LPFONT font_realize(LPDC dc)
        3.1's GDI): a fixed one, Courier New at 12 points, ten an inch */
     if (!x && dflt) {
         lf.lfPitchAndFamily = 0x31;     /* FIXED_PITCH | FF_MODERN */
-        lstrcpy(lf.lfFaceName, "Courier New");
+        lstrcpy(lf.lfFaceName, "Courier");      /* (there is no TrueType here: the raster one, made larger) */
+        lf.lfHeight = -mul_div(12, dc->dev->info.dpLogPixelsY, 72);
+        lf.lfQuality = 1;               /* DRAFT_QUALITY */
+        lf.lfWeight = 400;
     }
     /* lfHeight 0: a 12-point character height (GD11 on 3.1: 16 pixels
        on VGA, MS Sans Serif's 20-pixel font) */

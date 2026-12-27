@@ -7,6 +7,7 @@ Control Panel changes how your computer looks and works. Double-click an icon, o
 * [Mouse](mouse): its speed and its buttons
 * [Desktop](desktop): background, screen saver and spacing
 * [Keyboard](keyboard): how fast keys repeat
+* [Printers](printers): where documents are printed
 * [International](intl): dates, numbers and money
 * [Date/Time](datetime): the Amiga's clock
 * [Sound](sound): the sounds of messages
@@ -80,8 +81,19 @@ Without the mark in Enable System Sounds no event plays its sound. The volume is
 Switch the Amiga off and on and hold down the right mouse button until the desktop appears. The interlaced mode is used
  that time, and you can choose another.
 
-== other 5001 5002 5004 7002 8019 8033 8036 : Not Available : printers;fonts;ports
-This version has no printers, ports or TrueType fonts to set.
+== printers 5001 7002 : Printers : printers;PDF;default printer
+Two printers are installed:
+* **PDF Writer** makes a .PDF file instead of paper. It asks for the file's name, and then shows it in PDF Viewer. Any
+ computer can open the file.
+* **Amiga Printer** prints on the printer of the Amiga's own Printer preferences, the one that Amiga programs use. Its
+ model and its port are chosen there.
+-- To choose the one programs use
+Select it and choose Set As Default. Programs with a Print Setup command can also use the other.
+-- Setup
+Paper size, orientation and copies. For PDF Writer, Show the file when it is ready opens PDF Viewer after printing.
+
+== other 5002 5004 8019 8033 8036 : Not Available : fonts;ports
+This version has no ports or TrueType fonts to set.
 
 == leave 5051 : Exit : exit
 Closes Control Panel. What you have changed stays.

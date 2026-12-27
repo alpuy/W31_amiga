@@ -367,7 +367,7 @@ HWND create_window(DWORD exstyle, LPCSTR clsname, LPCSTR title, DWORD style,
     w->cls = (WORD)c;
     c->cwnd++;
     w->hInstance = hinst;
-    w->lpfnWndProc = c->lpfnWndProc;
+    w->lpfnWndProc = (WNDPROC)k_own_proc((FARPROC)c->lpfnWndProc);
     w->exstyle = exstyle;
     w->hq = hwndDesktop ? cur_hq() : 0;
     if (!(style & WS_CHILD) && !(style & WS_POPUP))

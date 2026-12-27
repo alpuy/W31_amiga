@@ -429,7 +429,7 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive);
 static BOOL is_adz(LPCSTR f)
 {
     int n = lstrlen(f);
-    return n > 4 && !lstrcmpi(f + n - 4, ".adz");
+    return n > 4 && (!lstrcmpi(f + n - 4, ".adz") || !lstrcmpi(f + n - 4, ".dms"));
 }
 
 static UINT disk_image(HWND w, const char *file)

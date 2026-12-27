@@ -76,7 +76,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Arrancar un ADF así desde la memoria, sin disquete
 - [x] Grabar cualquier ADF en un disquete y guardar un disquete como ADF
 - [x] Abrir imágenes ADZ (se descomprimen al lado, como .ADF) y crear un ADF vacío
-- [ ] Imágenes DMS
+- [x] Imágenes DMS, también en dos archivos (código de xDMS)
 - [ ] Sacar ventanas fuera de la pantalla
 - [ ] Textos en el idioma del sistema
 
@@ -95,7 +95,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Escritorio que cabe entero en 240p (232 líneas en NTSC, 256 en PAL)
 - [x] Elegir el modo de pantalla desde el Panel de control (`Screen`), con
       prueba de 8 segundos, reinicio de Windows y rescate con el botón derecho
-- [ ] Panel de control: Fonts, Ports y Printers
+- [ ] Panel de control: Fonts y Ports
 - [x] Salvapantallas (cinco), fondos de escritorio y tramas, en Desktop
 - [ ] En Desktop, Tab no pasa por Delay, Wallpaper ni Icons (así viene de w16);
       se llega con Alt+letra o con el ratón
@@ -105,12 +105,18 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Sysedit y los argumentos de los programas de Windows siguen usando los
       nombres acortados, como `CARTA~F3.TXT`; tambien las rutas de mas de 125
       letras
-- [ ] Preferencias que no cubra el Panel de control (impresora, pantalla...)
+- [ ] Preferencias que no cubra el Panel de control (modelo de impresora, puerto serie...)
 - [ ] Formatear de verdad con el `Format` del Workbench desde Windows
 
 ## Windows
 
-- [ ] Impresión
+- [x] Impresión: PDF Writer (`src/pdfdrv`) y Amiga Printer (`src/amiprn`, por
+      printer.device; a los controladores PostScript les manda PostScript
+      propio). Probado capturando la salida de los controladores HP LaserJet 4,
+      Epson X y PostScript del 3.2, no en papel
+- [x] PDF Viewer (`src/pdfview`), con motor propio
+- [ ] PDF Viewer: buscar texto, contraseñas y AES-256, JPEG 2000 y JBIG2
+- [ ] La ayuda no se imprime
 - [ ] Sonido: escucharlo (solo se ha medido su duración y que Paula lee los
       datos), grabar, MIDI, MCI y Media Player
 - [x] Ayuda: visor de archivos .HLP (de Windows 3.0 y 3.1) y textos propios de los

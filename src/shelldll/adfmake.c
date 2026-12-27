@@ -1,9 +1,11 @@
 /* adfmake.c - disk images made here: an .ADZ (an .ADF compressed with gzip)
-   unpacked to the .ADF beside it, and an empty one */
+   or a .DMS (dms.c) unpacked to the .ADF beside it, and an empty one */
 #include "shell.h"
 #include "sysif.h"
 #include "dosapi.h"
 #include "dlgmem.h"
+#include "dms.h"
+#include <commdlg.h>
 
 #define DD 901120L
 #define HD 1802240L
@@ -397,12 +399,92 @@ static HGLOBAL template(void)
     return g;
 }
 
-/* file, an .ADZ, becomes the .ADF beside it: made if it is not there.
+/* a .DMS into z->out: 80 cylinders. have: a bit for each there already */
+static void z_dms(GZ *z, WORD len, BYTE *have)
+{
+    BYTE *p;
+    int n, r;
+    HDC dc;
+    while (!z->err && (r = dms_next(z->in, &n, &p, len)) > 0) {
+        if (_llseek(z->out, (long)n * len, 0) < 0 || _lwrite(z->out, (LPCSTR)p, len) != len)
+            z->err = Z_FULL;
+        if (!(have[n >> 3] & 1 << (n & 7)))
+            z->total += len;
+        have[n >> 3] |= 1 << (n & 7);
+        dc = GetDC(z->box);
+        z_bar(z, dc);
+        ReleaseDC(z->box, dc);
+        z_pump(z);
+    }
+    if (!z->err && (r < 0 || !z->total))
+        z->err = Z_BAD;
+}
+
+/* a disk is often in two files, one for each half: the others asked for */
+static void z_parts(GZ *z, WORD len, LPCSTR file)
+{
+    static const char filt[] = "Compressed Disks (*.DMS)\0*.DMS\0";
+    BYTE have[10];
+    char t[300], other[260], dir[260];
+    OPENFILENAME of;
+    HFILE first = z->in, f;
+    int i, a, b, r;
+    long l;
+    memset(have, 0, sizeof have);
+    for (i = 0; i < 80 && !z->err; i++)         /* (all of it, empty: a hole stays so) */
+        if (_lwrite(z->out, (LPCSTR)z->win, len) != len)
+            z->err = Z_FULL;
+    z_dms(z, len, have);
+    while (!z->err) {
+        for (a = 0; a < 80 && have[a >> 3] & 1 << (a & 7); a++) ;
+        if (a == 80)
+            break;
+        for (b = 79; have[b >> 3] & 1 << (b & 7); b--) ;
+        wsprintf(t, "%s holds only a part of the disk: cylinders %d to %d are not in it. The rest is usually in another file with "
+                 "a similar name.\n\nDo you want to choose that file now?\n\nNo leaves that part of the disk empty.", base(file), a, b);
+        r = MessageBox(z->box, t, "Compressed Disk Image", MB_YESNOCANCEL | MB_ICONQUESTION);
+        if (r == IDNO)
+            break;
+        if (r != IDYES) {
+            z->err = Z_CANCEL;
+            break;
+        }
+        memset(&of, 0, sizeof of);
+        other[0] = 0;
+        of.lStructSize = sizeof of;
+        of.hwndOwner = z->box;
+        of.lpstrFilter = filt;
+        of.nFilterIndex = 1;
+        of.lpstrFile = other;
+        of.nMaxFile = sizeof other;
+        lstrcpy(dir, file);             /* where the first is */
+        i = (int)(base(dir) - dir);
+        dir[i > 3 ? i - 1 : i] = 0;
+        of.lpstrInitialDir = dir;
+        of.lpstrTitle = "The Rest of the Disk";
+        of.Flags = OFN_HIDEREADONLY | OFN_FILEMUSTEXIST;
+        if (!GetOpenFileName(&of))
+            continue;
+        UpdateWindow(z->box);
+        f = _lopen(other, OF_READ);
+        l = f == HFILE_ERROR ? DMS_BAD : dms_start(f);
+        if (l == len) {
+            z->in = f;
+            z_dms(z, len, have);
+        } else
+            MessageBox(z->box, "That file cannot be a part of this disk.", "Compressed Disk Image", MB_OK | MB_ICONEXCLAMATION);
+        if (f != HFILE_ERROR)
+            _lclose(f);
+    }
+    z->in = first;
+}
+
+/* file, an .ADZ or a .DMS, becomes the .ADF beside it: made if it is not there.
    FALSE: it has been said why */
 BOOL adz_unpack(HWND owner, LPSTR file)
 {
     static const char title[] = "Compressed Disk Image";
-    char t[400];
+    char t[400], from[130];
     BYTE b[4];
     HGLOBAL g, d;
     GZ *z;
@@ -410,22 +492,37 @@ BOOL adz_unpack(HWND owner, LPSTR file)
     HWND top = top_of(owner);
     BOOL was, wast;
     DWORD size = 0;
+    long dms = 0;
     int e, n = lstrlen(file), i;
     if (gz_now) {
         MessageBox(owner, "Another disk image is being unpacked.", title, MB_OK | MB_ICONEXCLAMATION);
         return FALSE;
     }
     f = _lopen(file, OF_READ);
-    if (f != HFILE_ERROR && _llseek(f, -4, 2) > 0 && _lread(f, (LPSTR)b, 4) == 4)
+    if (f != HFILE_ERROR && (file[n - 1] == 's' || file[n - 1] == 'S')) {
+        dms = dms_start(f);
+        if (dms < 0) {
+            wsprintf(t, dms == DMS_LOCKED ? "%s is locked with a password, and cannot be opened here." :
+                     dms == DMS_FILES ? "%s holds files, not a disk, and cannot be opened here." :
+                     dms == DMS_MEMORY ? "There is not enough memory for %s. Close other programs and try again." :
+                     "%s is not a disk image, or it is damaged.", base(file));
+            MessageBox(owner, t, title, MB_OK | MB_ICONEXCLAMATION);
+            _lclose(f);
+            return FALSE;
+        }
+        size = (DWORD)dms * 80;
+        b[0] = 0x1F, b[1] = 0x8B;
+    } else if (f != HFILE_ERROR && _llseek(f, -4, 2) > 0 && _lread(f, (LPSTR)b, 4) == 4)
         size = b[0] | (DWORD)b[1] << 8 | (DWORD)b[2] << 16 | (DWORD)b[3] << 24;
-    if (f == HFILE_ERROR || !adf_size(size) || _llseek(f, 0, 0) || _lread(f, (LPSTR)b, 2) != 2 || b[0] != 0x1F || b[1] != 0x8B) {
+    if (f == HFILE_ERROR || !adf_size(size) || (!dms && (_llseek(f, 0, 0) || _lread(f, (LPSTR)b, 2) != 2)) || b[0] != 0x1F || b[1] != 0x8B) {
         wsprintf(t, f == HFILE_ERROR ? "Cannot open %s." : "%s is not a compressed disk image, or it is damaged.", base(file));
         MessageBox(owner, t, title, MB_OK | MB_ICONEXCLAMATION);
         if (f != HFILE_ERROR)
             _lclose(f);
         return FALSE;
     }
-    file[n - 1] = file[n - 1] == 'Z' ? 'F' : 'f';
+    lstrcpy(from, base(file));
+    lstrcpy(file + n - 3, file[n - 1] < 'a' ? "ADF" : "adf");
     o = _lopen(file, OF_READ);
     if (o != HFILE_ERROR) {             /* it was unpacked before */
         size = _llseek(o, 0, 2);
@@ -435,6 +532,7 @@ BOOL adz_unpack(HWND owner, LPSTR file)
             MessageBox(owner, t, title, MB_OK | MB_ICONEXCLAMATION);
         }
         _lclose(f);
+        dms_end();
         return adf_size(size);
     }
     g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, sizeof(GZ));
@@ -448,11 +546,13 @@ BOOL adz_unpack(HWND owner, LPSTR file)
         if (g)
             GlobalFree(g);
         _lclose(f);
+        dms_end();
         MessageBox(owner, "There is not enough memory. Close other programs and try again.", title, MB_OK | MB_ICONEXCLAMATION);
         return FALSE;
     }
     z = (GZ *)GlobalLock(g);
-    _llseek(f, 0, 0);
+    if (!dms)
+        _llseek(f, 0, 0);
     z->in = f, z->size = size, z->crc = 0xFFFFFFFFUL, z->bary = 39;
     for (i = 0; i < 256; i++) {
         DWORD c = i;
@@ -472,11 +572,16 @@ BOOL adz_unpack(HWND owner, LPSTR file)
         z->err = Z_FULL;
     else {
         z_pump(z);
-        if (!z->err)
-            z_header(z);
-        if (!z->err)
-            z_inflate(z);
-        if (!z->err) {                  /* the check */
+        if (dms) {
+            if (!z->err)
+                z_parts(z, (WORD)dms, from);
+        } else {
+            if (!z->err)
+                z_header(z);
+            if (!z->err)
+                z_inflate(z);
+        }
+        if (!z->err && !dms) {                  /* the check */
             z->bits >>= z->nbits & 7;
             z->nbits &= ~7;
             if (z_long(z) != ~z->crc || z_long(z) != z->total || z->total != size)
@@ -498,6 +603,7 @@ BOOL adz_unpack(HWND owner, LPSTR file)
         EnableWindow(top, TRUE);
     DestroyWindow(z->box);
     gz_now = NULL;
+    dms_end();
     _lclose(f);
     GlobalUnlock(g);
     GlobalFree(g);

@@ -1220,8 +1220,38 @@ static void *a_pool(U32 *size)
     poolsize = *size = n;
     return pool;
 }
-static void *a_alloc(U32 n) { return AllocMem(n, 0x10001UL); }
-static void a_free(void *p, U32 n) { FreeMem(p, n); }
+/* a program's large pieces (PDF Viewer's) come from outside the pool; the
+   ones still there when Windows ends are given back (mem_done) */
+typedef struct VMEM { struct VMEM *next, *prev; U32 size, pad; } VMEM;
+static VMEM *vmem;
+static void *a_alloc(U32 n)
+{
+    VMEM *v = AllocMem(n + sizeof(VMEM), 0x10001UL);
+    if (!v)
+        return 0;
+    v->size = n + sizeof(VMEM);
+    v->next = vmem;
+    if (vmem)
+        vmem->prev = v;
+    vmem = v;
+    return v + 1;
+}
+static void a_free(void *p, U32 n)
+{
+    VMEM *v = (VMEM *)p - 1;
+    if (v->prev)
+        v->prev->next = v->next;
+    else
+        vmem = v->next;
+    if (v->next)
+        v->next->prev = v->prev;
+    FreeMem(v, v->size);
+}
+static void mem_done(void)
+{
+    while (vmem)
+        a_free(vmem + 1, 0);
+}
 
 /* ---- sound: audio.device, two channels (one left, one right), fed by a
    process of its own so that it does not stop while Windows works. The
@@ -1523,9 +1553,12 @@ static U32 rgb32[2 + 48];
 #define BLTCHIP 32768L
 static void *bltchip;
 static void a_blit_wait(void);
+static U8 pal16[48];                    /* the 16 colours, for the printer */
 static void a_palette(const U8 *p, long n)
 {
     long i;
+    for (i = 0; n == 16 && i < 48; i++)
+        pal16[i] = p[i];
     if (!scr || n > 16)
         return;
     rgb32[0] = (U32)n << 16 | 16;
@@ -2288,7 +2321,8 @@ static void a_blit(const SYSBLIT *b, long n)
     GFX0(-462);                         /* DisownBlitter: it may still run */
 }
 static long restart;
-static void a_exit(long c) { restart = c == EXIT_RESTART ? 1 : c == EXIT_REBOOT ? 2 : 0; ami_done(); }
+static void pr_close(void);
+static void a_exit(long c) { pr_close(); restart = c == EXIT_RESTART ? 1 : c == EXIT_REBOOT ? 2 : 0; ami_done(); }
 
 /* ---- a floppy drive's own work: trackdisk.device, with AmigaDOS kept
    away from the drive meanwhile ---- */
@@ -3276,6 +3310,10 @@ static long a_setting(long what, long a, long b)
 {
     if (what == ST_MODE)
         return !a || !call(Gfx, -798, a, 0, 0, 0, 0, 0, 0);     /* ModeNotAvailable */
+    if (what == ST_FREE) {
+        U32 f = AvailMem(4 | 0x20000);
+        return f > 400000L ? (long)(f - 400000L) & ~15L : 0;     /* some for the Amiga's programs */
+    }
     if (what == ST_IDLE)
         return grabreq ? a_ticks() - lastin : 0x7FFFFFFFL;
     if (what == ST_LINES)
@@ -3309,11 +3347,333 @@ static long a_setting(long what, long a, long b)
     return 0;
 }
 
+/* ---- the printer of the Printer preferences, through printer.device ----
+
+   A strip is copied to chip memory, a piece of a multiple of the printer's
+   own rows at a time, and dumped (PRD_DUMPRPORT) without a form feed until
+   the page's last. The PostScript driver puts every dump in the same place
+   of the page: that one gets PostScript of ours (PRD_RAWWRITE), at 300 dots
+   an inch: what is not white, in pieces, each an image. */
+static void *prport, *prio, *prcm, *prchip;
+static U32 prchipn, prbm[10], prrp[25];
+static long prrows, prpiece;
+static SYSSTRIP prs;
+static U8 prsent;                       /* a request is out */
+static U8 prps, prhead;                 /* PostScript; its procedures are sent */
+static long pry;                        /* rows of the page so far */
+#define PSROWS 24
+#define PSBUF  72000L
+
+static void pr_close(void)
+{
+    if (prsent) {
+        AbortIO(prio);
+        WaitIO(prio);
+        prsent = 0;
+    }
+    if (prio && L(prio, 20) && L(prio, 20) != ~0UL)
+        CloseDevice(prio);
+    if (prio)
+        DeleteIORequest(prio);
+    if (prport)
+        DeleteMsgPort(prport);
+    if (prcm)
+        call(Gfx, -576, 0, 0, 0, 0, P(prcm), 0, 0);             /* FreeColorMap */
+    if (prchip)
+        FreeMem(prchip, prchipn);
+    prio = prport = prcm = prchip = 0;
+}
+
+static int is_ps(const U8 *t, long n)
+{
+    static const char ps[] = "postscript";
+    long i, k;
+    for (i = 0; t && i + 10 <= n; i++) {
+        for (k = 0; k < 10 && (t[i + k] | 32) == ps[k]; k++) ;
+        if (k == 10)
+            return 1;
+    }
+    return 0;
+}
+
+static long pr_open(void)
+{
+    long i, e;
+    if (prio)
+        return PRE_INUSE;
+    if (!(prport = CreateMsgPort()) || !(prio = CreateIORequest(prport, 62)) ||
+        !(prcm = (void *)call(Gfx, -570, 16, 0, 0, 0, 0, 0, 0))) {              /* GetColorMap */
+        pr_close();
+        return PRE_NONE;
+    }
+    if ((e = (signed char)OpenDevice("printer.device", 0, prio)) != 0) {
+        L(prio, 20) = 0;
+        pr_close();
+        return e == -6 ? PRE_INUSE : PRE_NONE;                  /* IOERR_UNITBUSY */
+    }
+    {
+        void *seg = (void *)L((void *)L(prio, 20), 92);
+        /* (3.2's has no name: its $VER string tells) */
+        prps = seg && (is_ps((const U8 *)L((U8 *)seg + 12, 0), 32) || is_ps(seg, L(seg, -4) < 600 ? L(seg, -4) : 600));
+        prhead = 0, pry = 0;
+    }
+    for (i = 0; i < 16; i++)            /* SetRGB4CM */
+        call(Gfx, -630, i, pal16[i * 3] >> 4, pal16[i * 3 + 1] >> 4, pal16[i * 3 + 2] >> 4, P(prcm), 0, 0);
+    return 0;
+}
+
+static U8 *pstext(U8 *d, const char *t) { while (*t) *d++ = *t++; return d; }
+static U8 *psnum(U8 *d, long n)
+{
+    char t[12];
+    int i = 0;
+    do t[i++] = '0' + n % 10; while ((n /= 10) != 0);
+    while (i) *d++ = t[--i];
+    *d++ = ' ';
+    return d;
+}
+static U8 *pshex(U8 *d, U8 v)
+{
+    static const char h[] = "0123456789ABCDEF";
+    *d++ = h[v >> 4], *d++ = h[v & 15];
+    return d;
+}
+/* a row as RunLengthDecode takes it, in hex */
+static U8 *psrow(U8 *d, const U8 *s, long n)
+{
+    long i = 0, k, e;
+    while (i < n) {
+        for (k = 1; i + k < n && k < 128 && s[i + k] == s[i]; k++) ;
+        if (k > 1)
+            d = pshex(pshex(d, 257 - k), s[i]);
+        else {
+            for (k = 1; i + k < n && k < 128 && !(i + k + 1 < n && s[i + k] == s[i + k + 1]); k++) ;
+            d = pshex(d, k - 1);
+            for (e = 0; e < k; e++) d = pshex(d, s[i + e]);
+        }
+        i += k;
+    }
+    *d++ = '\n';
+    return d;
+}
+static long ps_piece(void)
+{
+    static U8 line[8200];
+    long row = prs.rowbytes * 4, w = prs.width, n, k, i, colour;
+    U8 *d = prchip, *s;
+    while (prrows < prs.rows) {
+        n = prs.rows - prrows < PSROWS ? prs.rows - prrows : PSROWS;
+        s = (U8 *)prs.bits + prrows * row;
+        /* white rows before and after are not sent; a colour is one whose planes differ */
+        for (k = 0; k < n * row && s[k] == 0xFF; k++) ;
+        if (k == n * row) {
+            prrows += n, pry += n;
+            continue;
+        }
+        colour = 0;
+        for (k = 0; k < n && !colour; k++)
+            for (i = 0; i < prs.rowbytes; i++) {
+                U8 *q = s + k * row + i, v = *q;
+                if (q[prs.rowbytes] != v || q[prs.rowbytes * 2] != v || q[prs.rowbytes * 3] != v) {
+                    colour = 1;
+                    break;
+                }
+            }
+        if (!prhead) {
+            prhead = 1;
+            d = pstext(d, "%!PS-Adobe-3.0\n"
+                "/B{/D exch def/H exch def/W exch def/Y exch def save 18 currentpagedevice/PageSize get 1 get 18 sub "
+                "Y H add 72 mul D div sub translate W 72 mul D div H 72 mul D div scale}def\n"
+                "/I{/S currentfile/ASCIIHexDecode filter def 5 dict begin/ImageType 1 def/Width W def/Height H def"
+                "/ImageMatrix[W 0 0 H neg 0 H]def/BitsPerComponent exch def/Decode exch def/DataSource S/RunLengthDecode filter def "
+                "currentdict end image S flushfile restore}def\n"
+                "/M{/DeviceGray setcolorspace[0 1]1 I}def\n/C{[/Indexed/DeviceRGB 15<");
+            for (k = 0; k < 48; k++) d = pshex(d, pal16[k]);
+            d = pstext(d, ">]setcolorspace[0 15]4 I}def\n");
+        }
+        d = psnum(psnum(psnum(psnum(d, pry), w), n), 300);
+        d = pstext(d, colour ? "B C\n" : "B M\n");
+        for (k = 0; k < n; k++, s += row) {
+            if (colour) {
+                U8 *o = line;
+                for (i = 0; i < (w + 1) / 2; i++) {     /* two dots */
+                    U8 *q = s + (i >> 2), v = 0;
+                    int sh = 6 - (i & 3) * 2, pl;
+                    for (pl = 0; pl < 4; pl++, q += prs.rowbytes) {
+                        U8 t = *q >> sh;
+                        v |= (t >> 1 & 1) << (pl + 4) | (t & 1) << pl;
+                    }
+                    *o++ = v;
+                }
+                d = psrow(d, line, (w + 1) / 2);
+            } else
+                d = psrow(d, s, (w + 7) / 8);
+        }
+        d = pstext(d, "80>\n");
+        prrows += n, pry += n;
+        break;
+    }
+    if (prs.last && prrows >= prs.rows) {
+        if (prhead)
+            d = pstext(d, "showpage\n");
+        pry = 0;
+    }
+    if (d == (U8 *)prchip)
+        return 0;
+    W(prio, 28) = 9;                    /* PRD_RAWWRITE */
+    ((U8 *)prio)[30] = 0;
+    L(prio, 36) = d - (U8 *)prchip;
+    L(prio, 40) = P(prchip);
+    SendIO(prio);
+    prsent = 1;
+    return 0;
+}
+
+static void pr_request(long w, long rows, U32 special)
+{
+    W(prio, 28) = 11;                   /* PRD_DUMPRPORT */
+    ((U8 *)prio)[30] = 0;
+    L(prio, 32) = P(prrp);
+    L(prio, 36) = P(prcm);
+    L(prio, 40) = 0x8000;               /* (hires) */
+    W(prio, 44) = W(prio, 46) = 0;
+    W(prio, 48) = w;
+    W(prio, 50) = rows;
+    L(prio, 52) = w;
+    L(prio, 56) = rows;
+    W(prio, 60) = special;
+}
+
+static long pr_info(SYSPRINTER *i)
+{
+    long e = pr_open();
+    void *seg, *ped;
+    if (e)
+        return e;
+    seg = (void *)L((void *)L(prio, 20), 92);                   /* pd_SegmentData */
+    ped = seg ? (U8 *)seg + 12 : 0;
+    if (!ped || !(((U8 *)ped)[20] & 1)) {                       /* ped_PrinterClass: PPCF_GFX */
+        pr_close();
+        return PRE_NONE;
+    }
+    if (prps) {
+        i->xdpi = i->ydpi = 300, i->maxx = 0, i->rows = 1;
+        pr_close();
+        return 0;
+    }
+    /* (the driver sets its dots for the density chosen as a dump begins:
+       one that prints nothing, SPECIAL_NOPRINT) */
+    if ((prchip = AllocMem(prchipn = 1024, 0x10002UL)) != 0) {
+        U8 *b = (U8 *)prbm;
+        long k;
+        W(b, 0) = 8, W(b, 2) = 16, b[4] = 0, b[5] = 4;
+        for (k = 0; k < 4; k++)
+            L(b, 8 + k * 4) = P(prchip) + k * 2;
+        call(Gfx, -198, 0, 0, 0, 0, 0, P(prrp), 0);             /* InitRastPort */
+        L(prrp, 4) = P(prbm);
+        pr_request(16, 16, 0x3800);
+        DoIO(prio);
+    }
+    i->xdpi = W(ped, 34);
+    i->ydpi = W(ped, 36);
+    i->maxx = L(ped, 26);
+    i->rows = W(ped, 24);
+    pr_close();
+    return 0;
+}
+
+/* the strip's next piece on its way */
+static long pr_piece(void)
+{
+    long n = prs.rows - prrows, k;
+    U8 *b = (U8 *)prbm;
+    U32 row = prs.rowbytes * 4;
+    if (n > prpiece)
+        n = prpiece;
+    call(Exec, -624, n * row, 0, 0, 0, P(prs.bits) + prrows * row, P(prchip), 0);       /* CopyMem */
+    W(b, 0) = row, W(b, 2) = n, b[4] = 0, b[5] = 4;
+    for (k = 0; k < 4; k++)
+        L(b, 8 + k * 4) = P(prchip) + k * prs.rowbytes;
+    call(Gfx, -198, 0, 0, 0, 0, 0, P(prrp), 0);
+    L(prrp, 4) = P(prbm);
+    prrows += n;
+    pr_request(prs.width, n, prs.last && prrows >= prs.rows ? 0x1000 : 0x1800);         /* TRUSTME, NOFORMFEED */
+    SendIO(prio);
+    prsent = 1;
+    return 0;
+}
+
+static long a_printer(long op, void *p)
+{
+    static long own;                    /* the printer's rows */
+    switch (op) {
+    case PR_INFO: {
+        long e = pr_info(p);
+        own = e ? 1 : ((SYSPRINTER *)p)->rows;
+        if (own < 1)
+            own = 1;
+        return e;
+    }
+    case PR_OPEN:
+        return pr_open();
+    case PR_STRIP: {
+        U32 row;
+        if (!prio || prsent)
+            return -1;
+        prs = *(SYSSTRIP *)p;
+        prrows = 0;
+        if (prps) {
+            if (!prchip && !(prchip = AllocMem(prchipn = PSBUF, 0)))
+                return -1;
+            return ps_piece();
+        }
+        row = prs.rowbytes * 4;
+        for (prpiece = prs.rows; ; prpiece = (prpiece / 2 + own - 1) / own * own) {
+            if (prchip && prchipn >= prpiece * row)
+                break;
+            if (prchip)
+                FreeMem(prchip, prchipn);
+            prchipn = prpiece * row;
+            if ((prchip = AllocMem(prchipn, 2)) != 0)
+                break;
+            if (prpiece <= own)
+                return -1;
+        }
+        return pr_piece();
+    }
+    case PR_BUSY:
+        if (!prsent)
+            return 0;
+        if (!CheckIO(prio))
+            return 1;
+        WaitIO(prio);
+        prsent = 0;
+        if (((U8 *)prio)[31])
+            return -1;
+        if (prrows >= prs.rows)
+            return 0;
+        if (prps)
+            ps_piece();
+        else
+            pr_piece();
+        return 1;
+    case PR_ABORT:
+        prrows = prs.rows;
+        if (prsent)
+            AbortIO(prio);
+        return 0;
+    case PR_CLOSE:
+        pr_close();
+        return 0;
+    }
+    return -1;
+}
+
 static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_input, a_tochar, a_screen,
     a_palette, a_cursor, a_movecursor, a_beep, a_open, a_close, a_read, a_write, a_seek, a_unlink,
     a_rename, a_mkdir, a_rmdir, a_isdir, a_findfirst, a_findnext, a_findclose, a_gettime, a_drivetype,
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
-    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps, a_cover };
+    a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps, a_cover, a_printer };
 extern void kernel_main(struct sysif *s, const char *shell);
 void ami_run(void) { grab_start(); apps_patch(); open_patch(); kernel_main(&S, 0); }
 
@@ -3434,6 +3794,7 @@ U32 ami_close(void)
         FreeMem(plane5, SCRW / 8 * 4 * SCRH + 8);
     if (ptrchip)
         FreeMem(ptrchip, 256);
+    mem_done();
     if (pool)
         FreeMem(pool, poolsize);
     if (stack)

@@ -270,7 +270,7 @@ static void __far *hp(void __far *base, DWORD off)
    selectors) */
 static DWORD hp_dword(void __far *base, DWORD off)
 {
-    return MAKELONG(*(WORD __far *)hp(base, off), *(WORD __far *)hp(base, off + 2));
+    return *(DWORD *)hp(base, off);
 }
 
 /* n bytes from s to d, either of which may cross 64K boundaries (each

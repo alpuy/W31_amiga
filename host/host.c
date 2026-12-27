@@ -40,8 +40,26 @@ static void *h_pool(unsigned long *size)
     a[0] = 0x20000000L, a[1] = 7000000L, a[2] = 7, a[3] = 0x32, a[4] = -1, a[5] = 0;
     return (void *)sc(90, (long)a, 0, 0, 0, 0);
 }
-static void *h_alloc(unsigned long n) { return 0; }
-static void h_free(void *p, unsigned long n) {}
+static long hroom = 3500000L;           /* as an Amiga with 8 MB */
+static void *h_alloc(unsigned long n)
+{
+    long a[6], r;
+    a[0] = 0, a[1] = n + 16, a[2] = 3, a[3] = 0x22, a[4] = -1, a[5] = 0;
+    if ((long)n > hroom)
+        return 0;
+    r = sc(90, (long)a, 0, 0, 0, 0);
+    if (r < 0 && r > -4096)
+        return 0;
+    hroom -= n;
+    *(unsigned long *)r = n;
+    return (char *)r + 16;
+}
+static void h_free(void *p, unsigned long n)
+{
+    n = *(unsigned long *)((char *)p - 16);
+    hroom += n;
+    sc(91, (long)p - 16, n + 16, 0, 0, 0);
+}
 static char script[20000];
 static long sp_, sready;
 static unsigned long due;
@@ -379,7 +397,7 @@ static long h_icon(long set, const char *p, SYSICON *i)
     h_log(set ? "icon set " : "icon get "), h_log(one.tool), h_log(" "), h_log(one.comment), h_log("\n"), h_log(one.types), h_log("\n");
     return 0;
 }
-static long h_setting(long w, long a, long b) { return w == ST_MODE ? 1 : w == ST_IDLE ? 0x7FFFFFFF : w == ST_LINES ? (b ? b : (a & 0xFFF) == 0 && a ? 240 : 480) : 0; }
+static long h_setting(long w, long a, long b) { return w == ST_FREE ? hroom : w == ST_MODE ? 1 : w == ST_IDLE ? 0x7FFFFFFF : w == ST_LINES ? (b ? b : (a & 0xFFF) == 0 && a ? 240 : 480) : 0; }
 static long h_likeness(const char *a, const char *b) { h_log("likeness "), h_log(a), h_log(" > "), h_log(b), h_log("\n"); return 0; }
 static long h_setattr(const char *p, long a) { return 0; }
 /* a sound: only its time passes */
@@ -429,9 +447,29 @@ static void h_cover(const SYSCOVER *c, long n)
         k_logx(c->serial ? "cover amiga" : "cover win", (long)c->x << 16 | (unsigned short)c->y);
     h_log("cover end\n");
 }
+/* with a file D:\\PRINTER.RAW: what is printed is added to it (180 dpi, 24 rows) */
+static long hp = -1;
+static long h_printer(long op, void *p)
+{
+    if (op == PR_INFO || op == PR_OPEN) {
+        long f = h_open("D:\\PRINTER.RAW", 2);
+        if (f < 0) return PRE_NONE;
+        if (op == PR_OPEN) { hp = f; h_seek(f, 0, 2); return 0; }
+        h_close(f);
+        ((SYSPRINTER *)p)->xdpi = ((SYSPRINTER *)p)->ydpi = 180, ((SYSPRINTER *)p)->maxx = 1440, ((SYSPRINTER *)p)->rows = 24;
+        return 0;
+    }
+    if (op == PR_STRIP) {
+        SYSSTRIP *s = p;
+        h_write(hp, &s->rowbytes, 16);
+        h_write(hp, s->bits, s->rowbytes * 4 * s->rows);
+    }
+    if (op == PR_CLOSE && hp >= 0) h_close(hp), hp = -1;
+    return 0;
+}
 static struct sysif S = { h_pool, h_alloc, h_free, h_log, h_ticks, h_wait, h_input, h_tochar, h_screen,
     h_palette, h_cursor, h_movecursor, h_beep, h_open, h_close, h_read, h_write, h_seek, h_unlink,
     h_rename, h_mkdir, h_rmdir, h_isdir, h_findfirst, h_findnext, h_findclose, h_gettime, h_drivetype,
-    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound, h_apps, h_cover };
+    h_volume, h_exec, h_exit, h_flush, h_blit, h_blit_wait, h_disk, h_icon, h_setting, h_stat, h_likeness, h_setattr, h_sound, h_apps, h_cover, h_printer };
 extern void kernel_main(struct sysif *s, const char *shell);
 void _start(void) { kernel_main(&S, 0); }

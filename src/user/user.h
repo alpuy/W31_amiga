@@ -489,4 +489,5 @@ DWORD __far __cdecl gp_strlen(LPCSTR s, WORD max);      /* hi 1: it faulted */
 HICON load_icon_cursor(HINSTANCE hinst, LPCSTR name, BOOL cursor);
 void draw_icon(HDC hdc, int x, int y, HICON h);
 
+FARPROC k_own_proc(FARPROC f);         /* kernel/kern2.c */
 #endif

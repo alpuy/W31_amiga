@@ -100,6 +100,7 @@ typedef struct {
 #define ST_MODE  3      /* a: a screen mode (0 the usual): 1 it is there */
 #define ST_LINES 4      /* a: a mode, b: Lines= (0 none): the desktop's lines */
 #define ST_TEST  5      /* a, b as ST_LINES: a picture in that mode for 8 s; 0 done */
+#define ST_FREE  7      /* the largest piece mem_alloc() can give, about */
 #define ST_IDLE  6      /* ms since a key or the mouse, the machine's programs' too */
 #define EXIT_RESTART 0x42       /* exit(): start again (ExitWindows' EW_RESTARTWINDOWS) */
 #define EXIT_REBOOT  0x43       /* exit(): restart the Amiga (EW_REBOOTSYSTEM) */
@@ -130,6 +131,26 @@ typedef struct {
     long kind, serial;
     char text[64];
 } SYSAPP;
+
+/* printer(): the one of the machine's Printer preferences */
+#define PR_INFO   0     /* p: SYSPRINTER; 0 there is one, else PRE_* */
+#define PR_OPEN   1     /* for a job; 0 done, else PRE_* */
+#define PR_STRIP  2     /* p: SYSSTRIP, the page's next: starts; 0 done */
+#define PR_BUSY   3     /* 1 the strip is still printing, 0 ended well, -1 not */
+#define PR_ABORT  4     /* the strip stopped (PR_BUSY until it is) */
+#define PR_CLOSE  5
+#define PRE_NONE  1     /* no printer.device, or no driver */
+#define PRE_INUSE 2
+typedef struct {
+    long error, xdpi, ydpi;
+    long maxx;                          /* dots across, 0: any */
+    long rows;                          /* that it prints at once: a strip has a multiple of them */
+} SYSPRINTER;
+typedef struct {
+    const unsigned char *bits;          /* 4 planes, each row's one after another: the screen's colours */
+    long rowbytes, width, rows;         /* rowbytes: of one plane */
+    long last;                          /* the page ends with it */
+} SYSSTRIP;
 
 /* windows of the machine's programs on Windows' screen */
 #define SE_EXPOSE 8     /* a: x | y << 16, b: right | bottom << 16: to paint again */
@@ -164,7 +185,7 @@ typedef struct {
 
 struct sysif {
     void *(*mem_pool)(unsigned long *size);         /* the one big pool */
-    void *(*mem_alloc)(unsigned long size);         /* small, permanent or freed */
+    void *(*mem_alloc)(unsigned long size);         /* the machine's own memory, beside Windows'; zeroed */
     void (*mem_free)(void *p, unsigned long size);
     void (*log)(const char *s);
     unsigned long (*ticks)(void);                   /* milliseconds */
@@ -210,6 +231,7 @@ struct sysif {
     long (*sound)(long op, const SYSSOUND *s, long arg);
     long (*apps)(long op, long n, void *p, long n2);
     void (*cover)(const SYSCOVER *c, long n);
+    long (*printer)(long op, void *p);
 };
 extern struct sysif *sys;
 #endif

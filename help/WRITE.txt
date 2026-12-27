@@ -60,7 +60,8 @@ Linked and embedded objects are not available.
 Write's own files end in .WRI. When you open a text file, Write asks whether to convert it: choose Convert if the text comes
  from a PC, and No Conversion for a file that must stay as it is.
 Save As can write plain text; the styles are then lost.
-There is no printing yet.
+Print, in the File menu, prints the document. With PDF Writer as the printer it becomes a .PDF file. Print Setup
+ chooses the printer.
 
 == keys : Write Keys : keys
 * **Home, End, Page Up, Page Down** and the arrows move the cursor; with **Shift** they select.

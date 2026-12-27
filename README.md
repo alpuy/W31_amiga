@@ -39,7 +39,10 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
   fecha, el comentario y la proteccion.
 - File Manager ve los disquetes de Amiga y los de PC (720 KB, `kernel/fat.c` y
   `kernel/mfm.c`; se prueban con `tools/fattest.py`), los formatea, copia y renombra, y
-  edita los iconos (tooltypes, pila, herramienta). Hay Panel de control. Abre imágenes ADF y ADZ como disquetes (`native/adfdisk.c`) y las crea vacías. La ayuda de los programas sale de `help/*.txt` con `tools/help.sh` (necesita `whc`, de OpenWatcom).
+  edita los iconos (tooltypes, pila, herramienta). Hay Panel de control. Abre imágenes ADF, ADZ y DMS como disquetes (`native/adfdisk.c`) y las crea vacías. La ayuda de los programas sale de `help/*.txt` con `tools/help.sh` (necesita `whc`, de OpenWatcom).
+- Imprime a PDF (`src/pdfdrv`) o en la impresora del Workbench (`src/amiprn`), y
+  tiene un visor de PDF con motor propio (`src/pdfview`; sus fuentes salen de
+  `tools/mkpdffont.py`, que necesita fontTools, Liberation y DejaVu).
 - No ejecuta los `.EXE` x86 de Windows.
 - Probado en FS-UAE con Kickstart 3.1 y con AmigaOS 3.2, no en una máquina real.
 

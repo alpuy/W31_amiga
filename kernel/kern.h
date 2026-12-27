@@ -87,6 +87,8 @@ void kernel_poll(void);
 void reschedule(void);
 void full_path(LPCSTR p, LPSTR out);
 
+FARPROC k_own_proc(FARPROC f);
+void class_rebase(unsigned char *from, DWORD size, unsigned char *to);  /* USER */
 void k_log(const char *s);
 void k_logx(const char *s, DWORD v);
 void k_fatal(const char *s);
