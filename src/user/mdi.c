@@ -9,6 +9,7 @@
  * the active child is maximised.
  */
 #include "user.h"
+#include "low.h"
 LONG def_gettext(PWND w, WORD n, LPSTR buf);     /* win.c: a window's own text */
 
 void menu_track_bar(HWND h, char key);
@@ -1310,7 +1311,7 @@ static UINT desk_icons(PWND p)
     if (per < 1)
         per = 1;
     for (i = 0; i < n; i++)
-        set_window_pos(list[i], 0, (i % per) * cx + (cx - sysmet[SM_CXICON]) / 2, h - cy * (1 + i / per),
+        set_window_pos(list[i], 0, (i % per) * cx + (cx - DESKICW) / 2, h - cy * (1 + i / per),
                        0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     return n;
 }

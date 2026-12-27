@@ -10,6 +10,7 @@
  * (swp_paint, paint.c sync_paint; 3.1, US47).
  */
 #include "user.h"
+#include "low.h"
 
 void refresh_dcs(void);
 BOOL amiga_under(const RECT *rc);
@@ -976,15 +977,15 @@ static void icon_place(PWND w, POINT *pt)
         int cols = cx > 0 ? (pr.right - pr.left) / cx : 1;
         if (cols < 1)
             cols = 1;
-        pt->x = (n % cols) * cx + (cx - sysmet[SM_CXICON]) / 2;
+        pt->x = (n % cols) * cx + (cx - DESKICW) / 2;
         pt->y = (pr.bottom - pr.top) - cy * (1 + n / cols);
         if (pt->y < 0)
             break;                      /* full */
         for (s = parent->hwndChild; s; s = PW(s)->hwndNext) {
             int dx = PW(s)->rcWindow.left - pr.left - pt->x, dy = PW(s)->rcWindow.top - pr.top - pt->y;
             if (s != HW(w) && (PW(s)->style & (WS_MINIMIZE | WS_VISIBLE)) == (WS_MINIMIZE | WS_VISIBLE) &&
-                dx > -sysmet[SM_CXICON] && dx < sysmet[SM_CXICON] &&
-                dy > -sysmet[SM_CYICON] && dy < sysmet[SM_CYICON])
+                dx > -DESKICW && dx < DESKICW &&
+                dy > -DESKICH && dy < DESKICH)
                 break;
         }
         if (!s)
@@ -1063,7 +1064,7 @@ void minimize_new(HWND h)
         pl->icon = pt;
         pl->hasicon = 1;
     }
-    set_window_pos(h, 0, pt.x, pt.y, sysmet[SM_CXICON] + 4, sysmet[SM_CYICON] + 4,
+    set_window_pos(h, 0, pt.x, pt.y, DESKICW + 4, DESKICH + 4,
                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     if ((w = valid_wnd(h)) != 0 && (w->flags & WF_SENDSIZE)) {
         w->flags &= ~WF_SENDSIZE;
@@ -1227,7 +1228,7 @@ static BOOL show_window(HWND h, int cmd)
             if (!(w = valid_wnd(h)))        /* (USER audit, sweep) */
                 return wasvis;
             sized = w->rcWindow;
-            set_window_pos(h, 0, pt.x, pt.y, sysmet[SM_CXICON] + 4, sysmet[SM_CYICON] + 4,
+            set_window_pos(h, 0, pt.x, pt.y, DESKICW + 4, DESKICH + 4,
                            SWP_NOZORDER | SWP_SHOWWINDOW | SWP_FRAMECHANGED | SWP_NOCOPYBITS |
                            (cmd == SW_MINIMIZE || cmd == SW_SHOWMINNOACTIVE ? SWP_NOACTIVATE : 0));
             if ((w = valid_wnd(h)) != 0) {

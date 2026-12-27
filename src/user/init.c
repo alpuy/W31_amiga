@@ -166,7 +166,7 @@ static void init_metrics(void)
         sysmet[SM_CYHSCROLL] = sysmet[SM_CYVSCROLL] = sysmet[SM_CYVTHUMB] = 10;
         sysmet[SM_CYICON] = 16;
         sysmet[SM_CYMIN] = sysmet[SM_CYMINTRACK] = sysmet[SM_CYCAPTION] + 2 * sysmet[SM_CYFRAME] - 2;
-        sysmet[SM_CYICONSPACING] = 42;
+        sysmet[SM_CYICONSPACING] = 54;
     }
     sysmet[SM_CYFULLSCREEN] = sysmet[SM_CYSCREEN] - sysmet[SM_CYCAPTION];
     sysmet[SM_MOUSEPRESENT] = 1;

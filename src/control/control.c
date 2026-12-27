@@ -435,7 +435,9 @@ static void measure(void)
     }
     SelectObject(dc, old);
     ReleaseDC(NULL, dc);
-    cell_h = GetSystemMetrics(SM_CYICON) + font_h + font_h / 2;
+    if (LOWSCR && cell_w < DESKICW + 10)
+        cell_w = DESKICW + 10;
+    cell_h = DESKICH + font_h + font_h / 2;
 }
 
 /* The list and the status line hang one border width over the frame's
@@ -551,10 +553,10 @@ static void draw_item(HDC dc, int i)
     if (!RectVisible(dc, &r))
         return;
     if (a->icon)
-        DrawIcon(dc, r.left + (cell_w - GetSystemMetrics(SM_CXICON)) / 2, r.top + font_h / 2, a->icon);
+        desk_icon(dc, r.left + (cell_w - DESKICW) / 2, r.top + font_h / 2, a->icon);
     x = r.left + (cell_w - a->width) / 2;
-    SetRect(&t, x, r.top + font_h / 2 + GetSystemMetrics(SM_CYICON), x + a->width,
-            r.top + font_h / 2 + GetSystemMetrics(SM_CYICON) + text_h);
+    SetRect(&t, x, r.top + font_h / 2 + DESKICH, x + a->width,
+            r.top + font_h / 2 + DESKICH + text_h);
     if (i == cur) {
         /* the caption's colours, active or not (observed on 3.1 with
            WIN.INI ActiveTitle, TitleText, Hilight and HilightText all

@@ -594,33 +594,25 @@ HCURSOR WINAPI CopyCursor(HINSTANCE hinst, HCURSOR h)
     return (HCURSOR)CopyIcon(hinst, (HICON)h);
 }
 
-/* an icon at half the height: of each two rows the one less like the row
-   above them */
+/* an icon at half the height: the rows most like the one before them go */
 static int low_icon(HDC hdc, int x, int y, ICONHDR __far *h, const BYTE __far *and_, const BYTE __far *xor_)
 {
-    int xb = ((h->cx * h->bpp + 15) / 16) * 2 * h->planes, r, j, k, cy = h->cy / 2;
-    BYTE __far *a, __far *b;
-    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (DWORD)(h->wbytes + xb) * cy);
+    int xb = ((h->cx * h->bpp + 15) / 16) * 2 * h->planes, r, cy = h->cy / 2, st = xb + h->wbytes;
+    BYTE *a, *b, *t;
     HBITMAP band, bxor, old;
+    HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE, (DWORD)st * (h->cy + cy));
     if (!g)
         return 0;
-    a = (BYTE __far *)GlobalLock(g);
-    b = a + (long)h->wbytes * cy;
+    a = (BYTE *)GlobalLock(g);
+    b = a + (long)h->wbytes * cy, t = a + (long)st * cy;
+    for (r = 0; r < h->cy; r++) {
+        fmemcpy(t + (long)r * st, and_ + (long)r * h->wbytes, h->wbytes);
+        fmemcpy(t + (long)r * st + h->wbytes, xor_ + (long)r * xb, xb);
+    }
+    low_rows(t, st, h->cy, cy);
     for (r = 0; r < cy; r++) {
-        const BYTE __far *s = and_ + (long)r * 2 * h->wbytes, __far *t = xor_ + (long)r * 2 * xb;
-        int d[2];
-        for (k = 0; k < 2; k++) {
-            d[k] = 0;
-            if (r)
-                for (j = 0; j < xb; j++)
-                    d[k] += t[k * xb + j] != b[(r - 1) * xb + j];
-            if (r)
-                for (j = 0; j < h->wbytes; j++)
-                    d[k] += s[k * h->wbytes + j] != a[(r - 1) * h->wbytes + j];
-        }
-        k = r == 0 ? 0 : r == cy - 1 ? d[1] >= d[0] : d[1] > d[0];
-        fmemcpy(a + r * h->wbytes, s + k * h->wbytes, h->wbytes);
-        fmemcpy(b + (long)r * xb, t + k * xb, xb);
+        fmemcpy(a + (long)r * h->wbytes, t + (long)r * st, h->wbytes);
+        fmemcpy(b + (long)r * xb, t + (long)r * st + h->wbytes, xb);
     }
     band = CreateBitmap(h->cx, cy, 1, 1, a);
     bxor = CreateBitmap(h->cx, cy, h->planes, h->bpp, b);
@@ -672,6 +664,74 @@ void draw_icon(HDC hdc, int x, int y, HICON hi)
     }
     DeleteObject(band);
     DeleteObject(bxor);
+    GlobalUnlock((HGLOBAL)hi);
+}
+
+/* the masks of a cx x cy icon, in the device's format, drawn */
+static void put_masks(HDC hdc, int x, int y, int cx, int cy, const ICONHDR *h, const BYTE *a, const BYTE *b)
+{
+    HBITMAP band = CreateBitmap(cx, cy, 1, 1, a), bxor = CreateBitmap(cx, cy, h->planes, h->bpp, b), old;
+    COLORREF tc = SetTextColor(hdc, RGB(0, 0, 0)), bc = SetBkColor(hdc, RGB(255, 255, 255));
+    old = SelectObject(hdcMem, band);
+    BitBlt(hdc, x, y, cx, cy, hdcMem, 0, 0, SRCAND);
+    SelectObject(hdcMem, bxor);
+    BitBlt(hdc, x, y, cx, cy, hdcMem, 0, 0, SRCINVERT);
+    SelectObject(hdcMem, old);
+    SetTextColor(hdc, tc);
+    SetBkColor(hdc, bc);
+    DeleteObject(band);
+    DeleteObject(bxor);
+}
+
+static void widen(const BYTE *s, BYTE *d, long n, int bpp)      /* each point twice */
+{
+    long i;
+    int k;
+    for (i = 0; i < n; i++) {
+        WORD v = 0;
+        if (bpp == 1)
+            for (k = 0; k < 8; k++)
+                v |= s[i] & (1 << k) ? 3 << (2 * k) : 0;
+        else if (bpp == 4)
+            v = (s[i] >> 4) * 0x1100 | (s[i] & 15) * 0x11;
+        else
+            v = s[i] * 0x101;
+        d[2 * i] = (BYTE)(v >> 8), d[2 * i + 1] = (BYTE)v;
+    }
+}
+
+/* an icon where it stands for a program, a file or a window (low.h). A
+   Workbench icon's block has, after the 32 x 32 one, its real one
+   (shelldll/icon.c) */
+void desk_icon(HDC hdc, int x, int y, HICON hi)
+{
+    BYTE *p;
+    ICONHDR *h, *r;
+    long as, xs;
+    HGLOBAL g;
+    if (!hi)
+        return;
+    if (!LOWSCR || !(p = (BYTE *)GlobalLock((HGLOBAL)hi))) {
+        draw_icon(hdc, x, y, hi);
+        return;
+    }
+    h = (ICONHDR *)p;
+    as = (long)h->wbytes * h->cy, xs = (long)(((h->cx * h->bpp + 15) / 16) * 2) * h->cy * h->planes;
+    r = (ICONHDR *)(p + sizeof *h + as + xs + 4);
+    if (GlobalSize((HGLOBAL)hi) > sizeof *h * 2 + as + xs + 4 && *(DWORD *)(p + sizeof *h + as + xs) == DESK_MARK &&
+        r->cx > 0 && r->cx <= 64 && r->cy > 0 && r->cy <= 32) {
+        const BYTE *a = (const BYTE *)(r + 1);
+        put_masks(hdc, x + (64 - r->cx) / 2, y + 32 - r->cy, r->cx, r->cy, r, a, a + (long)r->wbytes * r->cy);
+    } else if (h->cx == 32 && h->cy == 32 && (h->bpp == 1 || h->bpp == 4 || h->bpp == 8) &&
+               (g = GlobalAlloc(GMEM_MOVEABLE, 2 * (as + xs))) != 0) {
+        BYTE *q = (BYTE *)GlobalLock(g);
+        widen(p + sizeof *h, q, as, 1);
+        widen(p + sizeof *h + as, q + 2 * as, xs, h->bpp);
+        put_masks(hdc, x, y, 64, 32, h, q, q + 2 * as);
+        GlobalUnlock(g);
+        GlobalFree(g);
+    } else
+        draw_icon(hdc, x + 16, y + 8, hi);
     GlobalUnlock((HGLOBAL)hi);
 }
 

@@ -64,16 +64,18 @@ extern struct sysif *k_sys(void);
 void leftout_update(void);
 
 #define CX_SPACING      75              /* observed item grid */
-#define CY_SPACING      (LOWSCR ? 42 : 72)
-#define CYI             (LOWSCR ? 16 : 32)      /* an icon's height */
+#define CY_SPACING      (LOWSCR ? 54 : 72)
+#define CYI             DESKICH
+#define CXI             DESKICW                 /* an icon's size (low.h) */
 /* an item's y in the .GRP: always the 480-line grid's */
-#define YIN(y)  ((int)(LOWSCR ? (long)(y) * 42 / 72 : (y)))
-#define YOUT(y) ((int)(LOWSCR ? ((long)(y) * 72 + ((y) < 0 ? -41 : 41)) / 42 : (y)))
+#define YIN(y)  ((int)(LOWSCR ? (long)(y) * 54 / 72 : (y)))
+#define YOUT(y) ((int)(LOWSCR ? ((long)(y) * 72 + ((y) < 0 ? -53 : 53)) / 54 : (y)))
 #define X_FIRST         21
 /* observed: the icon is drawn 2 pixels right of and below the item's
    position, its title starts 1 pixel below the icon */
 #define ICON_DX         2
 #define ICON_DY         2
+#define ICON_L          (ICON_DX + 16 - CXI / 2) /* (a wider one: about the same middle) */
 #define TITLE_DY        (ICON_DY + CYI + 1)
 
 #define HDR_SIZE        0x22
@@ -92,6 +94,7 @@ typedef struct item {
     WORD cbtags;
     HICON hicon;
     BOOL own_icon;
+    BOOL real;                          /* real_icon has been here */
     WORD lorder;                        /* place in a DDE request's list */
     BOOL late;                          /* icon bits after the records */
     WORD iorder;                        /* their order there */
@@ -287,7 +290,7 @@ static void make_icon(item FAR *t)
     HDC dc;
     BYTE FAR *h = (BYTE FAR *)t->icon;
     t->hicon = def_icon;
-    t->own_icon = FALSE;
+    t->own_icon = t->real = FALSE;
     /* CreateIcon reads as many bits as the header's size asks for: the
        cached blocks must hold them (a damaged file's might not) */
     if (h && t->cbhdr >= 12 && rd16(h, 4) && rd16(h, 6) &&
@@ -319,6 +322,28 @@ static void make_icon(item FAR *t)
             t->own_icon = TRUE;
         }
     }
+}
+
+/* In 240p a Workbench icon has its real size, which the group file does not
+   keep: from its .info file, the first time it is seen */
+static void real_icon(item FAR *t)
+{
+    int n = t->iconpath ? s_len(t->iconpath) : 0;
+    LPSTR path;
+    HICON i;
+    if (t->real || !LOWSCR)
+        return;
+    t->real = TRUE;
+    /* (.INF: its 8.3 name) */
+    if (n < 6 || (s_icmp(t->iconpath + n - 5, ".info") && s_icmp(t->iconpath + n - 4, ".inf")) || !(path = icon_file(t->iconpath)))
+        return;
+    i = icon_extract(path, t->iicon);
+    mem_free(path);
+    if (!i)
+        return;
+    if (t->own_icon)
+        DestroyIcon(t->hicon);
+    t->hicon = i, t->own_icon = TRUE;
 }
 
 /* Append item t at the end of the data order; it is the newest in the
@@ -1051,6 +1076,14 @@ HWND group_open(LPVOID model)
         GetWindowPlacement(g->hwnd, &wp);
         wp.flags = WPF_SETMINPOSITION;
         wp.ptMinPosition = g->pmin;
+        if (LOWSCR) {                   /* an icon and its title whole, though the window is lower */
+            RECT c;
+            int low;
+            GetClientRect(g_client, &c);
+            low = c.bottom - GetSystemMetrics(SM_CYICONSPACING);
+            if (low >= 0 && wp.ptMinPosition.y > low)
+                wp.ptMinPosition.y = low;
+        }
         wp.showCmd = SW_SHOWNA;
         SetWindowPlacement(g->hwnd, &wp);
     }
@@ -1347,10 +1380,11 @@ static void paint(HWND hwnd, group FAR *g)
            repaints two items, not all of them; drawing outside it would
            be clipped away anyway) */
         title_rect(dc, t, &r);
-        SetRect(&ir, t->x + ICON_DX, t->y + ICON_DY, t->x + ICON_DX + 32, t->y + ICON_DY + CYI);
+        SetRect(&ir, t->x + ICON_L, t->y + ICON_DY, t->x + ICON_L + CXI, t->y + ICON_DY + CYI);
         if (!overlaps(&ir, &ps.rcPaint) && !overlaps(&r, &ps.rcPaint))
             continue;
-        DrawIcon(dc, t->x + ICON_DX, t->y + ICON_DY, t->hicon);
+        real_icon(t);
+        desk_icon(dc, t->x + ICON_L, t->y + ICON_DY, t->hicon);
         SetBkMode(dc, hi ? OPAQUE : TRANSPARENT);
         SetTextColor(dc, hi ? hltext : text);
         if (hi) {
@@ -1383,7 +1417,7 @@ static item FAR *hit(HWND hwnd, group FAR *g, int x, int y)
     for (i = 0; i < (int)g->nz && !found; i++) {   /* top first */
         item FAR *t = g->z[i];
         RECT r;
-        if (x >= t->x + ICON_DX && x < t->x + ICON_DX + 32 &&
+        if (x >= t->x + ICON_L && x < t->x + ICON_L + CXI &&
             y >= t->y + ICON_DY && y < t->y + ICON_DY + CYI)
             found = t;
         title_rect(dc, t, &r);
@@ -1404,9 +1438,9 @@ static void invalidate_item(HWND hwnd, item FAR *t)
     title_rect(dc, t, &r);
     ReleaseDC(hwnd, dc);
     InvalidateRect(hwnd, &r, TRUE);
-    r.left = t->x + ICON_DX;
+    r.left = t->x + ICON_L;
     r.top = t->y + ICON_DY;
-    r.right = r.left + 32;
+    r.right = r.left + CXI;
     r.bottom = r.top + CYI;
     InvalidateRect(hwnd, &r, TRUE);
 }
@@ -1525,7 +1559,7 @@ void group_rescroll(HWND hwnd)
         item FAR *t = g->z[i];
         title_rect(dc, t, &r);
         extend(&u, &r);
-        SetRect(&r, t->x + ICON_DX, t->y + ICON_DY, t->x + ICON_DX + 32, t->y + ICON_DY + CYI);
+        SetRect(&r, t->x + ICON_L, t->y + ICON_DY, t->x + ICON_L + CXI, t->y + ICON_DY + CYI);
         extend(&u, &r);
     }
     ReleaseDC(hwnd, dc);
@@ -2358,7 +2392,7 @@ static LRESULT drag_drop(HWND hwnd, group FAR *g, LPARAM lp)
     /* the icon centred on the drop point (3.1: Read Me dropped at
        294,138 has its icon's square at 276,120, 36 pixels wide) */
     at.x = info[5] - GetSystemMetrics(SM_CXICON) / 2 - ICON_DX;
-    at.y = info[6] - GetSystemMetrics(SM_CYICON) / 2 - ICON_DY;
+    at.y = info[6] - DESKICH / 2 - ICON_DY;
     if (hwnd == drag_src) {
         if (drag_copy)
             transfer(drag_src, hwnd, TRUE, &at);
@@ -2950,7 +2984,7 @@ static void drop_files(HWND hwnd, HDROP h)
         /* the icon centred on the point: ICON_DX plus half an icon */
         drop_file(hwnd, g, file, n == 1 && in_client,
                   pt.x - ICON_DX - GetSystemMetrics(SM_CXICON) / 2,
-                  pt.y - ICON_DY - GetSystemMetrics(SM_CYICON) / 2);
+                  pt.y - ICON_DY - DESKICH / 2);
         mem_free(file);
     }
     DragFinish(h);

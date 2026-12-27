@@ -623,7 +623,7 @@ LRESULT CALLBACK _export TreeWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
                class has none, so the window draws it */
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(w, &ps);
-            DrawIcon(dc, 0, 0, window_icon(d));
+            desk_icon(dc, LOWSCR ? 2 : 0, LOWSCR ? 2 : 0, window_icon(d));
             EndPaint(w, &ps);
             return 0;
         }

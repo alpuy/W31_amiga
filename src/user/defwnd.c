@@ -15,6 +15,7 @@
  * line under it.
  */
 #include "user.h"
+#include "low.h"
 
 BOOL def_settext(PWND w, LPCSTR s);
 LONG def_gettext(PWND w, WORD n, LPSTR buf);
@@ -953,7 +954,7 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         BeginPaint(h, &ps);
         if ((w->style & WS_MINIMIZE) && ((PCLS)NP0(w->cls))->hIcon) {
             send_message(h, WM_ICONERASEBKGND, (WPARAM)ps.hdc, 0);
-            DrawIcon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
+            desk_icon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
         }
         EndPaint(h, &ps);
         return 0;
@@ -962,7 +963,7 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         PAINTSTRUCT ps;
         BeginPaint(h, &ps);
         if (((PCLS)NP0(w->cls))->hIcon)
-            DrawIcon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
+            desk_icon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
         EndPaint(h, &ps);
         return 0;
     }

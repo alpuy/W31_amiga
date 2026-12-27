@@ -281,8 +281,8 @@ static void drag(HWND h, int i)
     GetClassName(drag_sink, cls, sizeof cls);
     if (drag_sink == h || !lstrcmp(cls, cls_desk)) {
         GetCursorPos(&p);
-        p.x -= GetSystemMetrics(SM_CXICON) / 2 + 2;
-        p.y -= GetSystemMetrics(SM_CYICON) / 2 + 2;
+        p.x -= DESKICW / 2 + 2;
+        p.y -= DESKICH / 2 + 2;
         SetWindowPos(h, NULL, p.x < 0 ? 0 : p.x, p.y < 0 ? 0 : p.y, 0, 0,
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     } else {
@@ -342,7 +342,7 @@ LRESULT CALLBACK __export LeftProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(h, &ps);
             DefWindowProc(h, WM_ICONERASEBKGND, (WPARAM)dc, 0);
-            DrawIcon(dc, 0, 0, lo[i].icon);
+            desk_icon(dc, 2, 2, lo[i].icon);
             EndPaint(h, &ps);
             return 0;
         }
@@ -462,7 +462,7 @@ LRESULT CALLBACK __export CanProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         PAINTSTRUCT ps;
         HDC dc = BeginPaint(h, &ps);
         DefWindowProc(h, WM_ICONERASEBKGND, (WPARAM)dc, 0);
-        DrawIcon(dc, 0, 0, can_icon);
+        desk_icon(dc, 2, 2, can_icon);
         EndPaint(h, &ps);
         return 0;
     }
@@ -592,8 +592,8 @@ static void leave_out(HDROP h)
         }
         t[0] = 0;
         if (pt.x >= 0) {
-            int x = pt.x - 16 + used++ * GetSystemMetrics(SM_CXICONSPACING), y = pt.y - GetSystemMetrics(SM_CYICON) / 2;
-            while (x > wide - 40 && x >= wide / 2)
+            int x = pt.x - DESKICW / 2 + used++ * GetSystemMetrics(SM_CXICONSPACING), y = pt.y - DESKICH / 2;
+            while (x > wide - DESKICW - 8 && x >= wide / 2)
                 x -= wide - 60, y += 12;
             wsprintf(t, "%d %d", x < 0 ? 0 : x, y < 0 ? 0 : LOWOUT(y));
         }

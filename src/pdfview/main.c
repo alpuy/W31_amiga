@@ -645,7 +645,7 @@ LRESULT CALLBACK __export wnd_proc(HWND w, UINT m, WPARAM wp, LPARAM lp)
     case WM_ERASEBKGND: return 1;
     case WM_PAINT:
         BeginPaint(w, &ps);
-        if (IsIconic(w)) DrawIcon(ps.hdc, 0, 0, LoadIcon(hinst, MAKEINTRESOURCE(1)));
+        if (IsIconic(w)) desk_icon(ps.hdc, 0, 0, LoadIcon(hinst, MAKEINTRESOURCE(1)));
         else paint(ps.hdc, &ps.rcPaint);
         EndPaint(w, &ps);
         return 0;

@@ -12,6 +12,15 @@
 #define LOWIN(n) (LOWSCR && (n) != -1 ? (n) / 2 : (n))
 #define LOWOUT(n) (LOWSCR && (n) != -1 ? (n) * 2 : (n))
 
+/* An icon in Program Manager, File Manager, the Control Panel or as a
+   minimised window. In 240p its 32 x 32 points are drawn as they are, each
+   twice as wide (nothing is lost, as it would be at half the height); a
+   Workbench icon has its real size there. The box is this big */
+#define DESKICW (LOWSCR ? 64 : 32)
+#define DESKICH 32
+#define DESK_MARK 0x5265616CUL
+extern void desk_icon(HDC dc, int x, int y, HICON h);  /* USER's icon.c */
+
 /* n rows of STRIDE bytes made m, in place: again and again the row most
    like the one before it goes */
 __attribute__((unused)) static void low_rows(unsigned char *p, int stride, int n, int m)

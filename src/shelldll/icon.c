@@ -16,6 +16,7 @@
  * ch. 5-6); the icon blocks matched Windows 3.1's byte for byte (SH6).
  */
 #include "shell.h"
+#include "low.h"
 
 #define RT_ICON_N        3
 #define RT_GROUP_ICON_N  14
@@ -174,36 +175,44 @@ static BYTE nearest(long r, long g, long b)
     return (BYTE)k;
 }
 
-/* px: w x h points, each a number of VGA's colours or CLEAR; tall: lines
-   twice as high as a point is wide. rgb: averages instead of the commonest */
-static HICON scaled(HINSTANCE inst, const BYTE *px, long w, long ht, int tall, const BYTE *rgb)
+/* a cx x cy icon of points c, the top line first */
+static HICON of_points(HINSTANCE inst, const BYTE *c, int cx, int cy)
 {
-    HGLOBAL img = DirectResAlloc(inst, RT_ICON_N, 40 + 64 + 512 + 128);
+    int xr = (cx * 4 + 31) / 32 * 4, ar = (cx + 31) / 32 * 4, i, x, y;
+    long n = 104 + (long)(xr + ar) * cy;
+    HGLOBAL img = DirectResAlloc(inst, RT_ICON_N, (WORD)n);
     BITMAPINFOHEADER *b;
-    BYTE *q, *xm, *am;
-    long x, y, i, side, dw, dh, x0, y0, hh = tall ? ht * 2 : ht;
+    BYTE *q;
     if (!img)
         return NULL;
     q = (BYTE *)GlobalLock(img);
-    sh_fill(q, 0, 40 + 64 + 512 + 128);
+    sh_fill(q, 0, (WORD)n);
     b = (BITMAPINFOHEADER *)q;
-    b->biSize = 40, b->biWidth = 32, b->biHeight = 64, b->biPlanes = 1, b->biBitCount = 4;
-    b->biSizeImage = 640;
+    b->biSize = 40, b->biWidth = cx, b->biHeight = cy * 2, b->biPlanes = 1, b->biBitCount = 4;
+    b->biSizeImage = n - 104;
     for (i = 0; i < 16; i++)
         for (x = 0; x < 3; x++)
             q[40 + i * 4 + x] = vga[i][x];
-    xm = q + 104, am = xm + 512;
-    side = w > hh ? w : hh;
-    if (side < 32)
-        side = 32;
-    dw = w * 32 / side, dh = hh * 32 / side;
-    if (dw < 1) dw = 1;
-    if (dh < 1) dh = 1;
-    x0 = (32 - dw) / 2, y0 = (32 - dh) / 2;
-    for (y = 0; y < 32; y++)
-        for (x = 0; x < 32; x++) {
+    for (y = 0; y < cy; y++) {
+        BYTE *xo = q + 104 + (long)(cy - 1 - y) * xr, *ao = q + 104 + (long)xr * cy + (long)(cy - 1 - y) * ar;
+        for (x = 0; x < cx; x++, c++)
+            if (*c != CLEAR)
+                xo[x / 2] |= x & 1 ? *c : *c << 4;
+            else
+                ao[x / 8] |= 0x80 >> (x & 7);
+    }
+    GlobalUnlock(img);
+    return make_icon(img);
+}
+
+/* px: w x h points, each a number of VGA's colours or CLEAR; tall: lines
+   twice as high as a point is wide. rgb: averages instead of the commonest */
+static void fit(const BYTE *px, long w, long ht, const BYTE *rgb, BYTE *o, long cx, long cy, long dw, long dh)
+{
+    long x, y, i, x0 = (cx - dw) / 2, y0 = (cy - dh) / 2;
+    for (y = 0; y < cy; y++)
+        for (x = 0; x < cx; x++) {
             int c = CLEAR;
-            BYTE *xo = xm + (31 - y) * 16 + x / 2, *ao = am + (31 - y) * 4 + x / 8;
             if (x >= x0 && x < x0 + dw && y >= y0 && y < y0 + dh) {
                 long sx = (x - x0) * w / dw, ex = (x - x0 + 1) * w / dw, sy = (y - y0) * ht / dh, ey = (y - y0 + 1) * ht / dh, u, v;
                 if (ex <= sx) ex = sx + 1;
@@ -236,13 +245,92 @@ static HICON scaled(HINSTANCE inst, const BYTE *px, long w, long ht, int tall, c
                             best = cnt[i], c = i == 16 ? CLEAR : (int)i;
                 }
             }
-            if (c != CLEAR)
-                *xo |= x & 1 ? c : c << 4;
-            else
-                *ao |= 0x80 >> (x & 7);
+            *o++ = (BYTE)c;
         }
-    GlobalUnlock(img);
-    return make_icon(img);
+}
+
+/* Workbench's grey made grey; but around a picture that stands alone (a
+   can, not a button), the ground */
+static void plate(BYTE *px, long w, long ht)
+{
+    long i, more = 1;
+    for (i = 0; i < w * ht; i++)
+        if ((i < w || i >= w * (ht - 1) || i % w == 0 || i % w == w - 1) && px[i] != CLEAR)
+            break;
+    if (i == w * ht) {
+        for (i = 0; i < w * ht; i++)
+            if (px[i] == CLEAR)
+                px[i] = i < w || i >= w * (ht - 1) || i % w == 0 || i % w == w - 1 ? 0xFE : 8;
+        while (more) {                  /* the grey that reaches the edge */
+            more = 0;
+#define REACH(j) if (px[i] == 8 && px[j] == 0xFE) px[i] = 0xFE, more = 1
+            for (i = w; i < w * (ht - 1); i++) {
+                REACH(i - 1);
+                REACH(i - w);
+            }
+            for (i = w * (ht - 1) - 1; i >= w; i--) {
+                REACH(i + 1);
+                REACH(i + w);
+            }
+        }
+        for (i = 0; i < w * ht; i++)
+            if (px[i] == 0xFE)
+                px[i] = CLEAR;
+        return;
+    }
+    for (i = 0; i < w * ht; i++)
+        if (px[i] == CLEAR)
+            px[i] = 8;
+}
+
+/* the 32 x 32 icon; in 240p, in the same block after it, the real one for
+   desk_icon (USER's icon.c): Workbench's lines are as high as that screen's.
+   What Workbench has grey there is grey, not the ground */
+static HICON scaled(HINSTANCE inst, BYTE *px, long w, long ht, int tall, const BYTE *rgb)
+{
+    BYTE o[64 * 32];
+    long hh = tall ? ht * 2 : ht, side = w > hh ? w : hh, dw, dh, i, n, k;
+    HICON r, t;
+    HGLOBAL g;
+    if (side < 32)
+        side = 32;
+    dw = w * 32 / side, dh = hh * 32 / side;
+    fit(px, w, ht, rgb, o, 32, 32, dw < 1 ? 1 : dw, dh < 1 ? 1 : dh);
+    r = of_points(inst, o, 32, 32);
+    if (!r || !LOWSCR)
+        return r;
+    dw = w, dh = (hh + 1) / 2;
+    if (dw > 64)
+        dh = dh * 64 / dw, dw = 64;
+    if (dh > 32)
+        dw = dw * 32 / dh, dh = 32;
+    if (dw < 1) dw = 1;
+    if (dh < 1) dh = 1;
+    if (!rgb)
+        plate(px, w, ht);
+    fit(px, w, ht, rgb, o, dw, dh, dw, dh);
+    t = of_points(inst, o, (int)dw, (int)dh);
+    if (!t)
+        return r;
+    n = GlobalSize((HGLOBAL)r), k = GlobalSize((HGLOBAL)t);
+    {   /* (the first one's own length: a block can be longer) */
+        WORD *h = (WORD *)GlobalLock((HGLOBAL)r);       /* hot spot, cx, cy, wbytes, planes and bpp */
+        long len = 12 + (long)h[4] * h[3] + (long)((h[2] * (h[5] & 255) + 15) / 16 * 2) * h[3] * (h[5] >> 8);
+        GlobalUnlock((HGLOBAL)r);
+        if (len < n)
+            n = len;
+    }
+    g = GlobalReAlloc((HGLOBAL)r, n + 4 + k, GMEM_MOVEABLE);
+    if (g) {
+        BYTE *p = (BYTE *)GlobalLock(g);
+        *(DWORD *)(p + n) = DESK_MARK;
+        sh_move(p + n + 4, GlobalLock((HGLOBAL)t), (WORD)k);
+        GlobalUnlock((HGLOBAL)t);
+        GlobalUnlock(g);
+        r = (HICON)g;
+    }
+    GlobalFree((HGLOBAL)t);
+    return r;
 }
 
 /* bits: n numbers of depth bits, packed (counts of 8 bits: up to 127 that

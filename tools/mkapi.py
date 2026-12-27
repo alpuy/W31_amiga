@@ -11,14 +11,14 @@ W=os.environ['W16']+'/docs/exports/'
 MODS=['KERNEL','USER','GDI','DISPLAY','SYSTEM','KEYBOARD','MOUSE','SOUND','COMM','SHELL','COMMDLG','MMSYSTEM','PDFWRITE','AMIGAPRN']
 RO={'USER':'user','GDI':'gdi','DISPLAY':'display','SHELL':'shelldll','COMMDLG':'commdlg','MMSYSTEM':'mmsystem','PDFWRITE':'pdfdrv','AMIGAPRN':'amiprn'}
 DRV={'DISPLAY':'DISP_','PDFWRITE':'PDF_','AMIGAPRN':'PRN_'}      # drivers: every one has a BitBlt
-KEEP={'gdi':['gdi_init','gdi_setds'],'user':['user_init','user_setds','KBD_EVENT','MOUSE_EVENT_C','U_INITAPP','U_USERYIELD','U_SIGNALPROC','class_rebase'],
+KEEP={'gdi':['gdi_init','gdi_setds'],'user':['user_init','user_setds','KBD_EVENT','MOUSE_EVENT_C','U_INITAPP','U_USERYIELD','U_SIGNALPROC','class_rebase','desk_icon'],
       'display':['disp_init',],'shelldll':['shell_setds','shell_init','amiga_icon_mem'],'commdlg':['commdlg_setds','cd_libmain'],
       'mmsystem':['wave_event','snd_event','wave_task_gone','snd_boot','snd_exit','snd_beep']}
 EXTRA='''g_alloc64 lh_heapsize k_resfile k_resfile_free lh_alloc lh_realloc lh_free lh_lock lh_unlock lh_size lh_flags lh_countfree lh_handleof lh_init
 at_add at_find at_delete at_name at_init at_handle mk_fp memcpy memmove memset k_log k_logx k_icmp k_getattr
 GlobalHandlePtr k_nth_resource seg_limit task_exit dos_getdrive dos_setdrive dos_chdir dos_getcwd dos_getdta
 dos_setdta dos_findfirst dos_findnext dos_unlink dos_rename dos_mkdir dos_rmdir dos_now dos_hm dos_sec dos_year
-dos_md dos_wday dos_lasterr dos_free dos_label dos_setattr dos_ftime k_sys full_path long_path drive_cwd amiga_icon_mem'''.split()
+dos_md dos_wday dos_lasterr dos_free dos_label dos_setattr dos_ftime k_sys full_path long_path drive_cwd amiga_icon_mem desk_icon'''.split()
 def nm(f,opt):
     o=subprocess.run([O+'nm']+opt+[f],capture_output=True,text=True,check=True).stdout
     return [l.split()[-1] for l in o.splitlines() if l.split()]

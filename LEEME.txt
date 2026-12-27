@@ -40,7 +40,8 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
       DisplayID=0x00008000
   0x00008000  sin entrelazado, a 15 kHz (240p). No parpadea. El escritorio
               es mas bajo, de 640x232 en NTSC y 640x256 en PAL, y cabe
-              entero: letras, iconos y ventanas van a media altura.
+              entero: letras y ventanas van a media altura, y los
+              iconos, enteros (los de Amiga, a su tamano real).
               Con Lines= en la misma seccion cambias las lineas (de 200 a
               480). Con Lines=480 tienes el escritorio grande, y se
               desplaza al llevar el puntero arriba o abajo.

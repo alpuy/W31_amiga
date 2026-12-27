@@ -68,6 +68,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 ## Respecto al Workbench 3.2.3
 
+- [x] Iconos en 240p: los de Windows con todos sus puntos (64x32) y los de
+      Amiga a su tamaño real, en Program Manager, File Manager, el Panel de
+      control, el escritorio y las ventanas minimizadas
+- [ ] Lo mismo para los de Amiga en 640x480 (salen reducidos a 32x32)
 - [ ] Iconos con más de 16 colores, de más de 32x32 o en PNG y NewIcons
 - [x] Montar imágenes ADF (880 KB y 1,76 MB) como disquetes, también para
       escribir: `ADFDISK.EXE` es un dispositivo que imita a trackdisk
