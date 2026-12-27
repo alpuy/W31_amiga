@@ -189,7 +189,7 @@ void disk_copy(void)
             if (box(IDS_INSERTSRC, IDS_COPYDISK, MB_OKCANCEL) != IDOK)
                 break;
         disk_drive = from;
-        e = dk(DK_OPEN, 0, NULL);
+        e = dk(DK_OPEN, 2, NULL);
         if (e > 0 && sect && e != sect)
             e = DKE_ERROR;
         if (e < 0) {
@@ -219,7 +219,7 @@ void disk_copy(void)
                 e = 1;
         }
         if (!e) {
-            e = dk(DK_OPEN, 0, NULL);
+            e = dk(DK_OPEN, sect == 9 || sect == 18 ? sect : 0, NULL);
             if (e > 0)
                 e = e == sect ? 0 : DKE_ERROR;
             if (!e) {
@@ -330,7 +330,7 @@ void disk_label(void)
 
 /* ---- Format Disk ---- */
 
-static int fmt_ffs;
+static int fmt_ffs, fmt_pc;             /* a PC's: its sectors a track */
 static char fmt_label[NAMELEN + 2];
 static BOOL fmt_quick, fmt_system;
 
@@ -338,7 +338,7 @@ static BOOL fmt_quick, fmt_system;
 static long do_format(void)
 {
     int t;
-    long e = dk(DK_OPEN, 0, NULL);
+    long e = dk(DK_OPEN, fmt_pc, NULL);
     if (e > 0) {
         e = 0;
         if (!fmt_quick) {
@@ -349,7 +349,7 @@ static long do_format(void)
         }
         if (!e)
             e = dk(DK_INIT, fmt_ffs, fmt_label);
-        if (!e && fmt_system)
+        if (!e && fmt_system && !fmt_pc)
             e = dk(DK_BOOT, 0, NULL);
     }
     dk(DK_CLOSE, 0, NULL);
@@ -362,6 +362,8 @@ static void fill_caps(HWND h)
     SendDlgItemMessage(h, IDD_CAPACITY, CB_RESETCONTENT, 0, 0);
     SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"Amiga (FFS)");
     SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"Amiga (OFS, 1.3)");
+    SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"PC (720 KB)");
+    SendDlgItemMessage(h, IDD_CAPACITY, CB_ADDSTRING, 0, (LPARAM)(LPSTR)"PC (1.44 MB)");
     SendDlgItemMessage(h, IDD_CAPACITY, CB_SETCURSEL, 0, 0);
 }
 
@@ -407,13 +409,14 @@ BOOL CALLBACK _export FormatDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                 if (i > 0)
                     disk_drive = (t[i - 1] | 0x20) - 'a';
             }
-            fmt_ffs = SendDlgItemMessage(h, IDD_CAPACITY, CB_GETCURSEL, 0, 0) != 1;
+            i = (unsigned)SendDlgItemMessage(h, IDD_CAPACITY, CB_GETCURSEL, 0, 0);
+            fmt_ffs = i != 1, fmt_pc = i == 2 ? 9 : i == 3 ? 18 : 0;
             GetDlgItemText(h, IDD_LABEL, fmt_label, sizeof fmt_label);
             if (!good_name(fmt_label)) {
                 bad_name();
                 return TRUE;
             }
-            if (!fmt_label[0])
+            if (!fmt_label[0] && !fmt_pc)
                 s_cpy(fmt_label, "Empty", sizeof fmt_label);
             fmt_quick = IsDlgButtonChecked(h, IDD_QUICK);
             fmt_system = IsDlgButtonChecked(h, IDD_SYSTEM);

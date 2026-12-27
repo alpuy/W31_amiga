@@ -37,7 +37,8 @@ Instrucciones, teclas y límites: [LEEME.txt](LEEME.txt). Lo que falta:
   arrastrandolos sobre un programa (tambien en Program Manager).
 - Los cuadros Abrir y Guardar usan los mismos nombres. Las copias conservan la
   fecha, el comentario y la proteccion.
-- File Manager ve los disquetes de Amiga, los formatea, copia y renombra, y
+- File Manager ve los disquetes de Amiga y los de PC (720 KB, `kernel/fat.c` y
+  `kernel/mfm.c`; se prueban con `tools/fattest.py`), los formatea, copia y renombra, y
   edita los iconos (tooltypes, pila, herramienta). Hay Panel de control.
 - No ejecuta los `.EXE` x86 de Windows.
 - Probado en FS-UAE con Kickstart 3.1 y con AmigaOS 3.2, no en una máquina real.

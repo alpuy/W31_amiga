@@ -976,7 +976,7 @@ static void do_delete(LPDIRWIN d, LPCSTR list)
             if (fs_getattr(path) >= 0) {
                 char t[PATHLEN + 120];
                 HWND o = box_owner();
-                wsprintf(t, "Cannot delete %s.\n\nIt is protected (File Properties, Read Only) or in use.", (LPSTR)path);
+                wsprintf(t, "Cannot delete %s.\n\nIt is protected (File Properties, Read Only), in use, or on a write-protected disk.", (LPSTR)path);
                 MessageBox(o, t, "Error Deleting File", MB_OK | MB_ICONSTOP);
                 box_done(o);
             }

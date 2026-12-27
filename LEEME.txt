@@ -48,6 +48,8 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
   en DEVS:Monitors. Si el modo no existe, se usa el entrelazado.
 
 TECLAS
+  Alt+Tab, Ctrl+Esc      cambia de programa, tambien desde los de Amiga
+  Alt+F4                 cierra la ventana
   Alt izquierda          Alt de Windows (Alt+F abre el menu File)
   F10                    barra de menus
   Alt derecha            los simbolos Alt del teclado del Amiga
@@ -140,6 +142,23 @@ SONIDO
       [Amiga]
       SoundVolume=40
   Windows solo ocupa los canales de audio mientras suena algo.
+
+SALVAPANTALLAS Y FONDO (Control Panel > Desktop)
+  Screen Saver: cinco para elegir; Test lo prueba y Delay son los minutos.
+  No salta mientras usas un programa o juego de Amiga.
+  Wallpaper: sunset.bmp (Center), bricks.bmp, weave.bmp y blocks.bmp (Tile),
+  o cualquier .BMP de 16 colores o menos que dejes en WINDOWS. Pattern pone
+  una trama.
+
+DISQUETES DE PC
+  Los de 720 KB se usan en A: y B: como los de Amiga: ver, abrir, guardar,
+  copiar, borrar y crear carpetas, con nombres largos. Los de 1,44 MB, solo
+  con una unidad de alta densidad (la del A1200 no lo es).
+  Un disquete para el PC: Disk > Format Disk, Capacity: PC (720 KB).
+  Usa disquetes DD. Si es HD, tapa el agujero que no lleva pestana.
+  Lo que guardas se acaba de escribir unos segundos despues: ANTES DE
+  SACARLO, espera a que se apague la luz de la unidad.
+  Los programas de Amiga no los ven, salvo que tengas CrossDOS activo.
 
 DISCOS E ICONOS DE AMIGA (File Manager)
   Al meter o cambiar un disquete, su ventana se actualiza sola.

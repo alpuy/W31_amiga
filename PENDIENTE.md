@@ -48,8 +48,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Los botones que un programa añade a su barra de título quedan tapados por
       la de Windows; sin sitio para el título, la ventana conserva su marco
 - [ ] Las barras de desplazamiento y el dibujo de dentro siguen siendo de Amiga
-- [ ] Con una ventana de Amiga activa, el teclado es suyo: Alt+Tab y Ctrl+Esc no
-      llegan a Windows hasta pulsar en una de sus ventanas
+- [x] Alt+Tab, Alt+Esc, Alt+F4 y Ctrl+Esc llegan a Windows también con una
+      ventana de Amiga activa
 - [ ] Una ventana que crece mientras Windows dibuja puede quedar manchada
 - [ ] Más de 16 a la vez
 
@@ -77,14 +77,21 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 
 - [ ] Probar un volumen montado con Windows ya abierto (un disco duro o una
       tarjeta; con disquetes está probado)
-- [ ] Copiar con una sola unidad: probar el cambio de discos de principio a fin
-- [ ] Disquetes de alta densidad (1,76 MB) y de PC (CrossDOS)
+- [x] Disquetes de PC de 720 KB, y de 1,44 MB si la unidad es de alta densidad:
+      ver, abrir, guardar, borrar, renombrar, carpetas, nombres largos, formatear,
+      copiar y poner nombre. Sin CrossDOS; si está activo, se usa el suyo
+- [x] Copiar un disquete con una sola unidad, cambiando los discos
+- [ ] Disquetes de Amiga de alta densidad (1,76 MB)
+- [ ] Los programas de Amiga no ven los disquetes de PC si no hay CrossDOS
 - [x] Modos sin entrelazado (`DisplayID` en SYSTEM.INI): 15 kHz con la pantalla
       desplazable, Multiscan y DblPAL
 - [x] Escritorio que cabe entero en 240p (232 líneas en NTSC, 256 en PAL)
 - [x] Elegir el modo de pantalla desde el Panel de control (`Screen`), con
       prueba de 8 segundos, reinicio de Windows y rescate con el botón derecho
-- [ ] Panel de control: Fonts, Ports y Printers; salvapantallas y fondos
+- [ ] Panel de control: Fonts, Ports y Printers
+- [x] Salvapantallas (cinco), fondos de escritorio y tramas, en Desktop
+- [ ] En Desktop, Tab no pasa por Delay, Wallpaper ni Icons (así viene de w16);
+      se llega con Alt+letra o con el ratón
 
 ## Workbench
 

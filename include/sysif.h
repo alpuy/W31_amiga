@@ -55,7 +55,8 @@ typedef struct {
    until DK_CLOSE; the tracks are of DK_OPEN's sectors * 512 bytes, the
    two sides one after the other. Answers: DKE_* below 0 */
 #define DK_STATE    0   /* 0 a disk AmigaDOS reads, else DKE_* */
-#define DK_OPEN     1   /* sectors a track */
+#define DK_OPEN     1   /* sectors a track. arg 0 an Amiga disk, 2 as the one that is in,
+                           9 or 18 a PC's of so many: DK_INIT and the tracks are such */
 #define DK_READ     2   /* arg track, buf */
 #define DK_WRITE    3   /* arg track, buf (NULL: empty): formats, and reads it back */
 #define DK_CLOSE    4

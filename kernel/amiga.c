@@ -187,6 +187,9 @@ static void lognum(const char *s, U32 v)
 static char drv[NDRV][64];
 static U8 on[NDRV];                     /* a letter in use now */
 static U32 vols[NDRV];                  /* what is in it: its volume */
+static U32 *dreq;                       /* Disk menu's work (below) */
+static void *dport;
+static long ddrive;
 static U32 changed;                     /* drives changed, for SE_DISK */
 
 static U32 locktask(const char *n)
@@ -207,12 +210,14 @@ static int same_name(const char *a, const char *b)
 }
 /* the volumes there are now: what is in A: and B:, a letter for each of the
    others. A letter stays its volume's while it is away. */
+static U8 pc[2], cross[2];
+static void pcross(int d);
 static void volumes(void)
 {
     static char name[16][34];
     static U32 node[16];
     static U32 fixed[3];
-    U32 d, e, fl[2], in[2] = { 0, 0 };
+    U32 d, e, fl[2], cd[2] = { 0, 0 }, in[2] = { 0, 0 };
     U8 seen[NDRV];
     long n = 0, i, k;
     if (!fixed[1])
@@ -227,7 +232,13 @@ static void volumes(void)
             cpy(drv[k], k ? "DF1:" : "DF0:");
             on[k] = 1;
         }
+        if (b[0] == 3 && up(b[1]) == 'P' && up(b[2]) == 'C' && (b[3] == '0' || b[3] == '1'))
+            cd[b[3] - '0'] = L(e, 8);
     }
+    cross[0] = cd[0] != 0, cross[1] = cd[1] != 0;
+    for (k = 0; k < 2; k++)
+        if (cross[k] && pc[k])          /* CrossDOS has just started */
+            pcross(k);
     UnLockDosList(4 | 1);
     for (d = LockDosList(8 | 1), e = d; (e = NextDosEntry(e, 8)) != 0; ) {     /* volumes */
         U8 *b = (U8 *)(L(e, 40) << 2);
@@ -236,6 +247,12 @@ static void volumes(void)
             continue;
         if (t == fl[0] || t == fl[1]) {
             in[t == fl[0] ? 0 : 1] = e ^ L(e, 40);
+            continue;
+        }
+        if (t == cd[0] || t == cd[1]) { /* CrossDOS has the disk */
+            k = t != cd[0];
+            in[k] = e ^ L(e, 40);
+            cpy(drv[k], k ? "PC1:" : "PC0:");
             continue;
         }
         if (t == fixed[0] || t == fixed[1] || t == fixed[2] || n == 16)
@@ -247,7 +264,7 @@ static void volumes(void)
     }
     UnLockDosList(8 | 1);
     for (k = 0; k < 2; k++)
-        if (in[k] != vols[k])
+        if (!pc[k] && in[k] != vols[k])
             vols[k] = in[k], changed |= 1UL << k;
     for (i = 0; i < NDRV; i++)
         seen[i] = 0;
@@ -275,6 +292,7 @@ static void volumes(void)
 }
 /* has any come or gone? Only looks at the list, so it can be often */
 static U32 volsum;
+static void pcpoll(void);
 static void volumes_poll(void)
 {
     U32 d = AttemptLockDosList(8 | 1), e, h = 1;
@@ -286,6 +304,8 @@ static void volumes_poll(void)
     UnLockDosList(8 | 1);
     if (h != volsum)
         volsum = h, volumes();
+    if (scr)
+        pcpoll();
 }
 static void drives(void)
 {
@@ -405,10 +425,17 @@ static U32 setting(const char *key, long base)
     return 0;
 }
 
+#include "pcdisk.h"
+
 /* ---- files ---- */
 static long a_isdir(const char *p)
 {
-    long l = Lock(path(p, 0)), r = 0;
+    int d = pcd(p);
+    FATENT e;
+    long l, r = 0;
+    if (d >= 0)
+        return fat_stat(d, p + 2, &e) && e.attr & 0x10;
+    l = Lock(path(p, 0));
     if (!l)
         return 0;
     if (Examine(l, fibs[0]))
@@ -423,15 +450,20 @@ static long a_open(const char *p, long m)
     if (f > 7 && p[f - 7] == '\\' && up(p[f - 6]) == 'A' && up(p[f - 5]) == 'M' && up(p[f - 4]) == 'I' &&
         up(p[f - 3]) == 'G' && up(p[f - 2]) == 'A' && p[f - 1] == '$')
         return amiga_list();
+    if (pcd(p) >= 0)
+        return fat_open(pcd(p), p + 2, m == 3);
     f = Open(path(p, 0), m == 3 ? 1006 : 1005);
     return f ? f : -1;
 }
-static long a_close(long h) { return Close(h); }
-static long a_read(long h, void *b, long n) { return Read(h, b, n); }
-static long a_write(long h, const void *b, long n) { return n ? Write(h, b, n) : 0; }
+static long a_close(long h) { return h >= FAT_H0 ? fat_close(h) : Close(h); }
+static long a_read(long h, void *b, long n) { return h >= FAT_H0 ? pused = a_ticks(), fat_read(h, b, n) : Read(h, b, n); }
+static long a_write(long h, const void *b, long n) { return h >= FAT_H0 ? pused = a_ticks(), fat_write(h, b, n) : n ? Write(h, b, n) : 0; }
 static long a_seek(long h, long o, long w)
 {
-    long r = Seek(h, o, w - 1);
+    long r;
+    if (h >= FAT_H0)
+        return fat_seek(h, o, (int)w);
+    r = Seek(h, o, w - 1);
     if (r < 0)
         return -1;
     return w == 0 ? o : Seek(h, 0, 0);
@@ -444,17 +476,26 @@ static long err(long ok)
     e = IoErr();
     return e == 205 || e == 218 ? 2 : e == 204 ? 3 : 5;
 }
-static long a_unlink(const char *p) { return err(DeleteFile(path(p, 0))); }
-static long a_rename(const char *a, const char *b) { path(a, 0); path(b, 1); return err(Rename(pb[0], pb[1])); }
+static long a_unlink(const char *p) { return pcd(p) >= 0 ? fat_unlink(pcd(p), p + 2) : err(DeleteFile(path(p, 0))); }
+static long a_rename(const char *a, const char *b)
+{
+    if (pcd(a) >= 0 || pcd(b) >= 0)
+        return pcd(a) != pcd(b) ? 17 : fat_rename(pcd(a), a + 2, b + 2);
+    path(a, 0); path(b, 1); 
+    return err(Rename(pb[0], pb[1]));
+}
 static long a_mkdir(const char *p)
 {
-    long l = CreateDir(path(p, 0));
+    long l;
+    if (pcd(p) >= 0)
+        return fat_mkdir(pcd(p), p + 2);
+    l = CreateDir(path(p, 0));
     if (!l)
         return err(0);
     UnLock(l);
     return 0;
 }
-static long a_rmdir(const char *p) { return a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
+static long a_rmdir(const char *p) { return pcd(p) >= 0 ? fat_rmdir(pcd(p), p + 2) : a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
 #define NFIND 16
 static struct { U32 fib[66]; long lock; } fnd[NFIND] __attribute__((aligned(4)));
 /* dir: the directory's lock */
@@ -499,7 +540,15 @@ static long fnext(int i, SYSFIND *f)
 }
 static long a_stat(const char *p, SYSFIND *f)
 {
-    long l = Lock(path(p, 0)), dir, r = 0;
+    FATENT e;
+    long l, dir, r = 0;
+    if (pcd(p) >= 0) {
+        if (!fat_stat(pcd(p), p + 2, &e))
+            return 0;
+        pcentry(&e, f);
+        return 1;
+    }
+    l = Lock(path(p, 0));
     if (!l)
         return 0;
     if (Examine(l, fibs[0])) {
@@ -515,8 +564,25 @@ static long a_stat(const char *p, SYSFIND *f)
 /* (the protection last: it may forbid the rest) */
 static long a_likeness(const char *from, const char *to)
 {
-    long l = Lock(path(from, 0)), ok;
+    long l, ok;
     U32 *b = (U32 *)fibs[0];
+    static SYSFIND s;
+    if (pcd(from) >= 0 || pcd(to) >= 0) {       /* only the date goes from one to the other */
+        if (!a_stat(from, &s))
+            return 2;
+        if (pcd(to) >= 0)
+            return fat_setdate(pcd(to), to + 2, s.date, s.time);
+        {
+            U32 t[3], y = 1978 + 2, m = s.date >> 5 & 15, d = 730;      /* 1 January 1980 */
+            for (; y < 1980 + (s.date >> 9); y++)
+                d += y & 3 ? 365 : 366;
+            for (; m > 1; m--)
+                d += m - 1 == 2 ? (y & 3 ? 28 : 29) : (0xAD5 >> (m - 2) & 1) ? 31 : 30;
+            t[0] = d + (s.date & 31) - 1, t[1] = (s.time >> 11) * 60 + (s.time >> 5 & 63), t[2] = (s.time & 31) * 100;
+            return SetFileDate(path(to, 1), t) ? 0 : 5;
+        }
+    }
+    l = Lock(path(from, 0));
     if (!l)
         return err(0);
     ok = Examine(l, fibs[0]);
@@ -533,7 +599,10 @@ static long a_likeness(const char *from, const char *to)
    file is to be kept yet */
 static long a_setattr(const char *p, long a)
 {
-    long l = Lock(path(p, 0)), ok, v;
+    long l, ok, v;
+    if (pcd(p) >= 0)
+        return fat_setattr(pcd(p), p + 2, !(a & SP_SET) ? a : (a & (SP_DELETE | SP_WRITE) ? 1 : 0) | (a & SP_ARCHIVE ? 0 : 0x20));
+    l = Lock(path(p, 0));
     if (!l)
         return err(0);
     ok = Examine(l, fibs[0]);
@@ -548,6 +617,13 @@ static long a_findfirst(const char *p, SYSFIND *f)
 {
     int i;
     long l;
+    if (pcd(p) >= 0) {
+        FATENT e;
+        l = fat_findfirst(pcd(p), p + 2, &e);
+        if (l)
+            pcentry(&e, f);
+        return l;
+    }
     for (i = 0; i < NFIND && fnd[i].lock; i++)
         ;
     if (i == NFIND)
@@ -562,9 +638,23 @@ static long a_findfirst(const char *p, SYSFIND *f)
     fnd[i].lock = l;
     return fnext(i, f) ? i + 1 : 0;
 }
-static long a_findnext(long h, SYSFIND *f) { return fnd[h - 1].lock ? fnext((int)h - 1, f) : 0; }
+static long a_findnext(long h, SYSFIND *f)
+{
+    FATENT e;
+    if (h >= FAT_F0) {
+        if (!fat_findnext(h, &e))
+            return 0;
+        pcentry(&e, f);
+        return 1;
+    }
+    return fnd[h - 1].lock ? fnext((int)h - 1, f) : 0;
+}
 static void a_findclose(long h)
 {
+    if (h >= FAT_F0) {
+        fat_findclose(h);
+        return;
+    }
     if (fnd[h - 1].lock)
         UnLock(fnd[h - 1].lock);
     fnd[h - 1].lock = 0;
@@ -587,6 +677,13 @@ static long a_volume(long d, char *label, U32 *total, U32 *fr)
     static U32 id[9] __attribute__((aligned(4)));
     long l, i, sh;
     U32 v;
+    if (d >= 0 && d < 2 && pc[d]) {
+        pused = a_ticks();
+        fat_volume((int)d, label, total, fr);
+        if (!label[0])
+            cpy(label, "PC Disk");
+        return 1;
+    }
     if (!a_drivetype(d) || !(l = Lock(drv[d])))
         return 0;
     if (!Info(l, id)) {
@@ -847,6 +944,9 @@ static long a_exec(const char *p, const char *a, const char *dir)
         return 8;
     while (*a == ' ')
         a++;
+    if (pcd(p) >= 0 || (*a == 1 && pcd(a + 1) >= 0))    /* an Amiga program knows nothing of it */
+        return 5;
+    pflush(0), pflush(1);
     b = path(p, 0);
     realname(b);
     n = isinfo(b);
@@ -915,7 +1015,7 @@ static long a_exec(const char *p, const char *a, const char *dir)
     if (j->stack > 200000L)
         j->stack = 200000L;
     if (!l)
-        l = dir && dir[0] ? Lock(path(dir, 1)) : 0;
+        l = dir && dir[0] && pcd(dir) < 0 ? Lock(path(dir, 1)) : 0;
     t[k++] = 0x800003EBUL, t[k++] = P(launcher);        /* NP_Entry */
     t[k++] = 0x800003F3UL, t[k++] = 12000;
     t[k++] = 0x800003F4UL, t[k++] = P("Windows launcher");
@@ -2124,10 +2224,8 @@ static void a_exit(long c) { restart = c == EXIT_RESTART; ami_done(); }
 
 /* ---- a floppy drive's own work: trackdisk.device, with AmigaDOS kept
    away from the drive meanwhile ---- */
-static U32 *dreq;
-static void *dport;
 static U8 *dbuf;
-static long dsect, ddrive;
+static long dsect;
 #define DBUF (22 * 512L * 2)            /* a track and the one read back */
 static long td(long cmd, void *b, U32 n, U32 at)
 {
@@ -2145,7 +2243,9 @@ static void dclose(void)
             td(5, 0, 0, 0);             /* CMD_CLEAR */
             td(9, 0, 0, 0);             /* TD_MOTOR: off */
             CloseDevice(dreq);
-            Inhibit(drv[ddrive], 0);
+            Inhibit(ddrive ? "DF1:" : "DF0:", 0);
+            if (cross[ddrive])
+                Inhibit(ddrive ? "PC1:" : "PC0:", 0);
         }
         DeleteIORequest(dreq);
     }
@@ -2168,7 +2268,9 @@ static long dopen(long d)
         dclose();
         return DKE_NODRIVE;
     }
-    Inhibit(drv[d], -1);
+    Inhibit(d ? "DF1:" : "DF0:", -1);
+    if (cross[d])
+        Inhibit(d ? "PC1:" : "PC0:", -1);
     if (td(14, 0, 0, 0) || L(dreq, 32)) {               /* TD_CHANGESTATE */
         dclose();
         return DKE_NODISK;
@@ -2201,6 +2303,14 @@ static long a_disk(long op, long d, long arg, void *buf)
     U32 *w, s;
     if (d < 0 || d >= NDRV || !on[d])
         return DKE_NODRIVE;
+    if (op == DK_STATE && d < 2 && pc[d])
+        return 0;
+    if (op == DK_LABEL && d < 2 && pc[d]) {
+        if (pprot[d])
+            return DKE_PROTECT;
+        changed |= 1UL << d;
+        return fat_label((int)d, buf) ? DKE_ERROR : 0;
+    }
     if (op == DK_STATE) {
         l = Lock(drv[d]);
         if (!l)
@@ -2235,11 +2345,43 @@ static long a_disk(long op, long d, long arg, void *buf)
     }
     if (d > 1)
         return DKE_NODRIVE;
-    if (op == DK_OPEN)
-        return dopen(d);
+    if (op == DK_OPEN) {
+        int k = (int)d;
+        if (!popen_(k))
+            return DKE_NODRIVE;
+        pflush(k), fat_umount(k), pc[k] = 0, dpc = 0;
+        l = dopen(d);
+        if (l < 0)
+            return l;
+        ptd(k, 13, 0, 0, 0), pnum[k] = L(preq[k], 32);
+        pprot[k] = protected_() != 0;
+        if (arg == 2 && td(2, dbuf, 512, 0) && fat_mount(k))    /* the disk that is in: a PC's */
+            dpc = fat_spt(k), fat_umount(k);
+        else if (arg > 2)               /* one for a PC, of so many sectors */
+            dpc = arg == 18 && dsect < 22 ? 0 : arg;
+        if (arg > 2 && !dpc)
+            return DKE_ERROR;
+        return dpc ? dpc : l;
+    }
     if (!dport || d != ddrive)
         return DKE_ERROR;
-    n = dsect * 512;
+    n = (dpc ? dpc : dsect) * 512;
+    if (dpc)
+        switch (op) {
+        case DK_READ:
+            return fat_rdtrack((int)d, (int)arg, (int)dpc, buf) == (1UL << dpc) - 1 ? 0 : DKE_ERROR;
+        case DK_WRITE:
+            if (pprot[d])
+                return DKE_PROTECT;
+            if (!buf)
+                for (buf = dbuf, i = 0; i < n / 4; i++)
+                    ((U32 *)buf)[i] = 0;
+            return fat_wrtrack((int)d, (int)arg, (int)dpc, buf) ? DKE_ERROR : 0;
+        case DK_INIT:
+            return pprot[d] ? DKE_PROTECT : fat_init((int)d, (int)dpc, buf) ? DKE_ERROR : 0;
+        case DK_BOOT:
+            return DKE_ERROR;
+        }
     switch (op) {
     case DK_READ:
         if (td(2, dbuf, n, arg * n))
@@ -2267,6 +2409,13 @@ static long a_disk(long op, long d, long arg, void *buf)
         return e ? DKE_ERROR : 0;
     case DK_CLOSE:
         dclose();
+        if (dpc) {
+            if (!cross[d])
+                pread((int)d);
+            vols[d] = pc[d] ? fat_serial((int)d) | 1 : 0, changed |= 1UL << d;
+        } else
+            pwait[d] = 4;
+        dpc = 0;
         return 0;
     case DK_INIT:
         if (protected_())
@@ -2366,6 +2515,8 @@ static long a_icon(long set, const char *p, SYSICON *ic)
     U32 *t;
     if (!Icon)
         return 2;
+    if (pcd(p) >= 0)                    /* a PC's drawers have none */
+        return set == 2 ? 0 : 2;
     b = path(p, 0);
     if (isinfo(b))
         b[len(b) - 5] = 0;
@@ -2807,6 +2958,8 @@ static long apps_send(long serial, const char *p, long at)
         n += *s == 1;
     if (n > 200)
         n = 200;
+    if (n && pcd(p + 1) >= 0)
+        return 1;
     size = 86 + n * (8 + 110);
     m = P(AllocMem(size, 0x10001));
     if (!m)
@@ -3084,6 +3237,7 @@ U32 ami_close(void)
         apps_unpatch();
     }
     dclose();
+    pcclose();
     if (prefsset)
         call(Int, -324, 232, 0, 0, 0, P(prefs0), 0, 0);
     for (i = 0; i < NFIND; i++)
