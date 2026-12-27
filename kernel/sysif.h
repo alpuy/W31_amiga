@@ -96,6 +96,7 @@ typedef struct {
 #define ST_TEST  5      /* a, b as ST_LINES: a picture in that mode for 8 s; 0 done */
 #define ST_IDLE  6      /* ms since a key or the mouse, the machine's programs' too */
 #define EXIT_RESTART 0x42       /* exit(): start again (ExitWindows' EW_RESTARTWINDOWS) */
+#define EXIT_REBOOT  0x43       /* exit(): restart the Amiga (EW_REBOOTSYSTEM) */
 
 /* sound(): one sound at a time, from memory that stays until it ends */
 #define SO_CAPS   0     /* 1: there is sound */

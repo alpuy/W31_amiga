@@ -424,6 +424,7 @@ static void swap_program(JOB *j, const char *path)
     append(j->cmd, &n, rest, sizeof j->cmd);
 }
 
+void adf_write(HWND owner, LPCSTR file);
 /* a disk image: into a drive, and File Manager shows it */
 static UINT disk_image(HWND w, const char *file)
 {
@@ -432,9 +433,12 @@ static UINT disk_image(HWND w, const char *file)
     HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
     long d = k_sys()->disk(DK_MOUNT, 0, 0, (void *)file);
     SetCursor(old);
+    if (d == DKE_NOTDOS) {
+        adf_write(w, file);             /* it starts by itself: to a real disk */
+        return 33;
+    }
     if (d < 0) {
-        wsprintf(t, d == DKE_NOTDOS ? "%s is not an AmigaDOS disk.\n\nA game that starts by itself from its disk cannot be opened this way: write it to a real disk, or use its WHDLoad version." :
-                 d == DKE_FULL ? "Cannot open %s.\n\nThere are four disk images of that size open. Eject one first." :
+        wsprintf(t, d == DKE_FULL ? "Cannot open %s.\n\nThere are four disk images of that size open. Eject one first." :
                  d == DKE_COPY ? "Cannot open %s.\n\nIt is a copy of a disk image that is open: the Amiga cannot tell them apart. Eject the other one first." :
                  d == DKE_NODISK ? "Cannot find %s." : "Cannot open the disk image %s.\n\nIt must be on an Amiga disk.", (LPSTR)file);
         MessageBox(w, t, "Disk Image", MB_OK | MB_ICONEXCLAMATION);

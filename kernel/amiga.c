@@ -2285,7 +2285,7 @@ static void a_blit(const SYSBLIT *b, long n)
     GFX0(-462);                         /* DisownBlitter: it may still run */
 }
 static long restart;
-static void a_exit(long c) { restart = c == EXIT_RESTART; ami_done(); }
+static void a_exit(long c) { restart = c == EXIT_RESTART ? 1 : c == EXIT_REBOOT ? 2 : 0; ami_done(); }
 
 /* ---- a floppy drive's own work: trackdisk.device, with AmigaDOS kept
    away from the drive meanwhile ---- */
@@ -3362,6 +3362,10 @@ U32 ami_close(void)
     }
     dclose();
     pcclose();
+    if (restart == 2 && Dos) {
+        Delay(125);                     /* the file systems write what they keep */
+        call(Exec, -726, 0, 0, 0, 0, 0, 0, 0);  /* ColdReboot */
+    }
     if (prefsset)
         call(Int, -324, 232, 0, 0, 0, P(prefs0), 0, 0);
     for (i = 0; i < NFIND; i++)

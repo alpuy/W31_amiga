@@ -161,7 +161,10 @@ IMAGENES DE DISCO (ADF)
   Para quitarlo: Disk > Eject Disk Image, o el menu de su icono.
   Caben cuatro de 880 KB y cuatro de 1,76 MB. Al salir de Windows siguen
   puestas; al reiniciar el Amiga, no.
-  Un juego que arranca solo de su disquete no se puede abrir asi.
+  Un juego que arranca solo no se puede abrir asi. Windows te explica por que
+  y te ofrece grabarlo en un disquete de verdad: mete uno DD en A: (se borra
+  entero), pulsa Write y sigue la barra. Al acabar puedes reiniciar el Amiga
+  para jugar. Para volver: saca el disquete y pulsa Ctrl+Amiga+Amiga.
 
 DISQUETES DE PC
   Los de 720 KB se usan en A: y B: como los de Amiga: ver, abrir, guardar,

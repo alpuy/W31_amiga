@@ -71,8 +71,11 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Iconos con más de 16 colores, de más de 32x32 o en PNG y NewIcons
 - [x] Montar imágenes ADF (880 KB y 1,76 MB) como disquetes, también para
       escribir: `ADFDISK.EXE` es un dispositivo que imita a trackdisk
+- [x] Un ADF que arranca solo: explica por qué no se puede abrir, lo graba en un
+      disquete (con progreso y comprobando cada pista) y reinicia el Amiga
+- [ ] Arrancar un ADF así desde la memoria, sin disquete
 - [ ] Imágenes comprimidas (ADZ, DMS), crear un ADF vacío, pasar un disquete a
-      ADF y al revés
+      ADF, y grabar en un disquete un ADF de AmigaDOS
 - [ ] Sacar ventanas fuera de la pantalla
 - [ ] Ayuda y textos en el idioma del sistema
 
