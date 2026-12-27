@@ -8,14 +8,14 @@ int cd_getdrive(void) { return dos_getdrive(); }
 void cd_setdrive(int d) { dos_setdrive(d); }
 BOOL cd_chdir(LPCSTR p)
 {
-    char b[200];
+    char b[260];
     int i = 0, n;
     last = dos_chdir(p);
     if (!last)
         return TRUE;
     /* too long, perhaps: by DOS's names */
     while (*p && i < 180) {
-        char c[108];
+        char c[260];
         if (*p == '\\' || *p == ':') {
             b[i++] = *p++;
             continue;
@@ -37,7 +37,7 @@ BOOL cd_chdir(LPCSTR p)
 void cd_pretty(LPSTR s)
 {
     while (*s) {
-        char c[108], a[16];
+        char c[260], a[16];
         LPSTR p = s;
         int n = 0;
         while (*s && *s != '\\' && *s != ':' && n < 107)
@@ -107,7 +107,7 @@ int cd_findfirst(LPCSTR s, int a, LPVOID dta)
 {
     FOUND *d = dta;
     SYSFIND f;
-    char p[200];
+    char p[260];
     int k;
     full_path(s, p);
     if (a == 8) {                       /* the volume's label */

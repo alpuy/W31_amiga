@@ -61,6 +61,7 @@ WORD dos_setattr(LPCSTR n, WORD a);
 WORD dos_ftime(LPCSTR n, WORD *date, WORD *time);
 void full_path(LPCSTR p, LPSTR out);
 BOOL long_path(LPCSTR p, LPSTR out, int size);
+LPSTR cmd_unquote(LPSTR cmd);           /* crt/appmain.c */
 extern void *mk_fp(WORD sel, WORD off);
 WORD seg_limit(WORD sel);
 #endif

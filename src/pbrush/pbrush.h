@@ -20,6 +20,7 @@
 #include <windows.h>
 #include <commdlg.h>
 #include <shellapi.h>
+LPSTR cmd_unquote(LPSTR cmd);
 BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 
 /** the largest picture side w16 makes, pixels (past it: "Not enough memory
@@ -130,7 +131,7 @@ extern int g_fg, g_bg;                  /**< palette indices */
 extern COLORREF g_colors[NCOLORS];
 extern int g_brush_shape;               /**< 0 square ... 5 backslash */
 extern BOOL g_mono;                     /**< black and white pictures */
-extern char g_path[144];
+extern char g_path[260];
 /** @} */
 
 /* main.c */

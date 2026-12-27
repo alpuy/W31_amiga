@@ -12,7 +12,7 @@ static OPENFILENAME ofn;                /* kept: the filter choice stays */
 static char filter[3][160];
 static char title[40];
 static DWORD save_index = 1;           /* Save As remembers the type */
-static char next_name[144];            /* the File Name box, next time only */
+static char next_name[260];            /* the File Name box, next time only */
 
 /* the next dialog starts with this name in its File Name box (Save As
    after a save that failed, as 3.1's) */
@@ -69,7 +69,7 @@ void validate_save(void)
 
 BOOL file_dialog(int which, LPSTR path, int *fmt)
 {
-    static char file[144];
+    static char file[260];
     static BOOL inited;
     BOOL ok;
     FARPROC hook = NULL;

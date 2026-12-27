@@ -173,7 +173,7 @@ static LPSTR split(LPSTR s, LPSTR file, WORD n)
 static HDRVR open_driver(LPCSTR name, LPCSTR sec, LPARAM l, BOOL boot)
 {
     static char ent[160];       /* (not reentered before it is used up) */
-    char file[128];
+    char file[260];
     char opts[128];
     WORD h, i;
     DRV __far *d;

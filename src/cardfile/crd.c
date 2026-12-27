@@ -21,7 +21,7 @@
 #include "dosapi.h"
 #define dos_rename(a, b) (dos_rename(a, b) == 0)
 
-char g_srcpath[144];                    /* the file bodies are read from */
+char g_srcpath[260];                    /* the file bodies are read from */
 static HFILE src = HFILE_ERROR;
 
 #define ENTRY_SIZE  52
@@ -745,7 +745,7 @@ static void now_in(LPCSTR path, int fmt)
 int crd_save(LPCSTR path, int fmt)
 {
     OFSTRUCT of;
-    char full[144], tmp[144];
+    char full[260], tmp[260];
     HFILE f;
     BOOL same, exists;
     int r;

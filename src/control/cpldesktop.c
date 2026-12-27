@@ -235,7 +235,7 @@ static void add_savers(HWND cb, char *path, int n, BOOL iw)
 static void fill_savers(HWND dlg)
 {
     HWND cb = GetDlgItem(dlg, IDC_DK_SAVER);
-    char path[160], cur[160];
+    char path[260], cur[260];
     int n = windir(path, sizeof path), sel = 0;
     OFSTRUCT of;
     SendMessage(cb, CB_ADDSTRING, 0, (LPARAM)(LPSTR)s_none);
@@ -289,7 +289,7 @@ static void free_savers(HWND dlg)
 static void fill_wallpapers(HWND dlg)
 {
     HWND cb = GetDlgItem(dlg, IDC_DK_WALLPAPER);
-    char path[160], cur[160];
+    char path[260], cur[260];
     int n = windir(path, sizeof path), i;
     BOOL more;
     CPLFIND fd;
@@ -343,7 +343,7 @@ static BOOL check(HWND dlg, int id, int lo, int hi, UINT ids, int *v)
     BOOL ok;
     int n = (int)GetDlgItemInt(dlg, id, &ok, TRUE);
     if (!ok || n < lo || n > hi) {
-        char t[40], f[100], m[140];
+        char t[40], f[260], m[140];
         LoadString(g_hinst, IDS_CONTROLPANEL, t, sizeof t);
         LoadString(g_hinst, ids, f, sizeof f);
         wsprintf(m, f, lo, hi);
@@ -639,7 +639,7 @@ BOOL FAR PASCAL __loadds EditPatternProc(HWND dlg, UINT msg, WPARAM wp, LPARAM l
             return TRUE;
         }
         case IDC_EP_REMOVE: {
-            char t[40], f[100];
+            char t[40], f[260];
             HLOCAL h = win_text(GetDlgItem(dlg, IDC_EP_NAME)), hm;
             const char *name;
             if (!h)

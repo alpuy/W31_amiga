@@ -358,7 +358,7 @@ static BOOL is_geometry_key(const char *k)
 
 static void load_all(void)
 {
-    char path[160], val[160];
+    char path[260], val[160];
     HLOCAL keys;
     int n;
 
@@ -1090,7 +1090,7 @@ static void make_fonts(void)
 /** @brief The applet called name (any case, '&' ignored); -1 none. */
 static int find_applet(const char FAR *name)
 {
-    char n[128], c[128];
+    char n[260], c[260];
     int i;
     str_n(c, name, sizeof c);
     strip_amp(n, c);
@@ -1116,7 +1116,7 @@ static void message(UINT id)
  */
 static BOOL run_file(LPSTR cmd)
 {
-    char path[160];
+    char path[260];
     int n = 0, i;
     while (cmd[n] && cmd[n] != ' ' && n < (int)sizeof path - 1) {
         path[n] = cmd[n];

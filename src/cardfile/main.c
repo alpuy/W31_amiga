@@ -18,7 +18,7 @@ HWND g_frame, g_card, g_edit, g_list, g_scroll, g_viewname, g_count;
 HFONT g_font;
 int g_cx, g_cy;
 BOOL g_listview, g_picmode;
-char g_path[144];
+char g_path[260];
 BOOL g_dirty, g_carddirty;
 PICTURE g_pic;
 int g_fmt = FMT_MGC;
@@ -187,7 +187,7 @@ BOOL query_save(void)
         return TRUE;
     {
         /* the name in capitals: "(UNTITLED)" (CF9) */
-        char name[144];
+        char name[260];
         s_cpy(name, g_path[0] ? base_name(g_path) : load_str(IDS_UNTITLED), sizeof name);
         if (!g_path[0])
             AnsiUpper(name);
@@ -374,7 +374,7 @@ void enable_menus(void)
 
 void do_command(WORD id)
 {
-    char path[144];
+    char path[260];
     int fmt;
     switch (id) {
     case IDM_NEW:
@@ -574,7 +574,7 @@ LRESULT CALLBACK __export FrameWndProc(HWND w, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_DROPFILES:
         {
-            char path[144];
+            char path[260];
             DragQueryFile((HDROP)wp, 0, path, sizeof path);
             DragFinish((HDROP)wp);
             if (query_save())
@@ -678,6 +678,7 @@ static BOOL init(HINSTANCE hinst, HINSTANCE prev, LPSTR cmd, int show)
     file_new();
     ShowWindow(g_frame, show);
     UpdateWindow(g_frame);
+    cmd_unquote(cmd);
     while (*cmd == ' ')
         cmd++;
     if (*cmd)

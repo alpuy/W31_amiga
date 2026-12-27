@@ -34,8 +34,8 @@
 #define IDC_B_HELP      0x40E
 
 /* A DOS path: DOS itself bounds it (64 bytes of directory, a drive, a
-   name); OFSTRUCT holds 128. */
-#define DOS_PATH        144
+   name); OFSTRUCT holds 260. */
+#define DOS_PATH        260
 
 /* String resource `ids` as a new string, '|' becoming NUL (filters). */
 static LPSTR load_filter(int ids)

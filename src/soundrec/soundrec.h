@@ -133,7 +133,7 @@ extern long glWavePosition;
 extern BOOL gfDirty;
 extern BOOL gfEmbedded;                 /**< an embedded object's document */
 extern BOOL gfCloseAtEndOfPlay;
-extern char gachFileName[144];          /**< "(Untitled)" or the full path */
+extern char gachFileName[260];          /**< "(Untitled)" or the full path */
 extern char gachUntitled[32];
 extern char gachApp[40];
 extern char gchDecimal;

@@ -192,7 +192,7 @@ static BOOL is_port(LPCSTR out, char *dev)
 
 /* ---- "Print To File": the output file's name asked for ---- */
 
-static char ptf_name[128];
+static char ptf_name[260];
 
 /**
  * @brief The Print To File box's procedure: the name typed kept on OK.
@@ -437,7 +437,7 @@ static BOOL have_manager(void)
 {
     typedef BOOL (__far __pascal *ISWINDOW)(HWND);
     FARPROC f = user_fn("ISWINDOW");
-    char path[144];
+    char path[260];
     int n;
     if (spooler && f && ((ISWINDOW)f)(spooler))
         return TRUE;
@@ -617,7 +617,7 @@ static void net_close(HFILE f)
  */
 HANDLE GDIAPI OpenJob(LPSTR output, LPSTR title, HDC hdc)         /* GDI.240 */
 {
-    char path[128], dev[8];
+    char path[260], dev[8];
     BYTE of[136];                       /* (an OFSTRUCT) */
     int i, port;
     HFILE f;
@@ -669,7 +669,7 @@ int GDIAPI StartSpoolPage(HANDLE h)                                /* GDI.246 */
 {
     JOB *j = job_of(h);
     SPAGE FAR *g;
-    char name[144];
+    char name[260];
     if (!j)
         return SP_ERROR;
     if (!j->jcb)

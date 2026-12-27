@@ -309,7 +309,7 @@ BOOL pdf_ask(char *path, LPCSTR title)
 {
     static const char filt[] = "PDF Files (*.PDF)\0*.PDF\0All Files (*.*)\0*.*\0";
     OPENFILENAME of;
-    char dir[130];
+    char dir[260];
     int i, k;
     memset(&of, 0, sizeof of);
     propose(path, title);

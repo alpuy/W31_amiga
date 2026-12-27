@@ -36,7 +36,7 @@
 
 /* A DOS path. DOS bounds it: a drive, 64 bytes of directory, a 12-letter
    name and the NUL; OFSTRUCT's szPathName holds 128. */
-#define DOS_PATH        144
+#define DOS_PATH        260
 
 /* ---- util.c ---- */
 extern HINSTANCE cd_inst;

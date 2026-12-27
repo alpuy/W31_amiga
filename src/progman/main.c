@@ -304,7 +304,7 @@ static void run_list(const char *key, BOOL minimized)
         if (*w) {
             /* in the program's own directory (3.1 and WfW 3.11: CWD.EXE,
                tests/apps/cwd.c) */
-            char dir[128];
+            char dir[260];
             int i, n = 0;
             for (i = 0; w[i] && i < (int)sizeof dir - 1; i++) {
                 dir[i] = w[i];

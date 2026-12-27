@@ -658,7 +658,7 @@ HGLOBAL SHAPI InternalExtractIcon(HINSTANCE inst, LPCSTR file, UINT first, UINT 
 HICON SHAPI ExtractAssociatedIcon(HINSTANCE inst, LPSTR path, WORD __far *index)
 {
     HICON h = extract_icon(inst, path, *index);
-    char exe[160];
+    char exe[260];
     int dos = 0;
     if ((UINT)h > 1)
         return h;

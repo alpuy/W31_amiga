@@ -901,7 +901,7 @@ static BOOL take_name(fstate FAR *st)
             return FALSE;
         }
         /* as the disk has it, or DOS's names if the caller has no room */
-        long_path(full, full, o->nMaxFile < 126 ? (int)o->nMaxFile : 126);
+        long_path(full, full, o->nMaxFile < 260 ? (int)o->nMaxFile : 260);
         if (st->save && (fl & OFN_NOREADONLYRETURN) && (a & 0x01)) {
             cd_msgbox(dlg, st->caption, IDS_READONLY, full, MB_OK | MB_ICONEXCLAMATION);
             return FALSE;

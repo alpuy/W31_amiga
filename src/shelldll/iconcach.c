@@ -29,7 +29,7 @@ static DWORD since;
 
 static HFILE file(int make)
 {
-    char p[160];
+    char p[260];
     int n = GetWindowsDirectory(p, 140);
     if (n && p[n - 1] != '\\')
         lstrcat(p, "\\");

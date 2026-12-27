@@ -30,7 +30,7 @@ typedef struct { const char *name; VPROC fn; WORD mod, ord; } APIENT;
 typedef struct MOD {
     struct MOD *next;
     char name[16];
-    char path[128];
+    char path[260];
     HMODULE hmod;
     HINSTANCE hinst;            /* a library's */
     WORD usage, isapp, ninst;
@@ -74,8 +74,8 @@ typedef struct TASK {
     HINSTANCE hinst;
     WORD ds;
     WORD errmode;
-    char cwd[128];
-    char cmd[130];
+    char cwd[130];
+    char cmd[400];
     int show;
     unsigned char *image;
     DWORD imgsize;

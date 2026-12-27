@@ -30,7 +30,7 @@ typedef struct {
     short pdType;                       /* PDEV_TYPE: not 0, a PBITMAP's */
     DEVMODE dm;
     short width, height;                /* the printable area, dots */
-    char output[130], file[130];
+    char output[260], file[260];
     WORD hdc;
     short job;
     BYTE indoc, inpage, aborted, spage, band;

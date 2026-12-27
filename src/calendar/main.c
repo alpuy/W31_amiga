@@ -72,7 +72,7 @@ int MsgBox(HWND h, int ids, UINT style, LPCSTR arg)
 /** @brief "Calendar - NAME" (or "(Untitled)"). */
 void CalSetTitle(void)
 {
-    char t[200], name[100], app[40];
+    char t[200], name[260], app[40];
     LoadStr(IDS_APPNAME, app, sizeof app);
     if (vszFile[0]) {
         LPCSTR p = vszFile, q;
@@ -285,7 +285,7 @@ static void CreateChildren(void)
 static BOOL AskSave(void)
 {
     int r;
-    char name[100];
+    char name[260];
     if (vfDayView)
         DayCommit();
     SaveNotes();
@@ -329,7 +329,7 @@ static void AfterLoad(BOOL fOpened)
 
 static void LoadFile(LPCSTR path)
 {
-    char p[144];
+    char p[260];
     lstrcpyn(p, path, sizeof p - 4);
     {
         /* (.CAL when the name has no extension) */
@@ -368,7 +368,7 @@ static BOOL FileDialog(BOOL fSave, LPSTR path)
     of.hwndOwner = vhwndMain;
     of.lpstrFilter = filter;
     of.lpstrFile = path;
-    of.nMaxFile = 144;
+    of.nMaxFile = 260;
     of.lpstrDefExt = "cal";
     of.Flags = fSave ? OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY : OFN_FILEMUSTEXIST;
     path[0] = 0;
@@ -525,7 +525,7 @@ static void EnableMenus(HMENU m)
 
 static void Command(WORD id)
 {
-    char path[144];
+    char path[260];
     switch (id) {
     case IDM_NEW:
         if (AskSave()) {
@@ -724,7 +724,7 @@ LRESULT CALLBACK __export CalWndProc(HWND h, UINT m, WPARAM w, LPARAM l)
             return 0;
         }
         case WM_DROPFILES: {
-            char path[144];
+            char path[260];
             DragQueryFile((HDROP)w, 0, path, sizeof path);
             if (AskSave()) {
                 if (IsIconic(h))
@@ -940,6 +940,7 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE prev, LPSTR cmd, int show)
         DestroyWindow(vhwndMain);
         return 0;
     }
+    cmd_unquote(cmd);
     while (*cmd == ' ')
         cmd++;
     if (cmd[0] == '/' && (cmd[1] | 0x20) == 'p' && (cmd[2] == ' ' || cmd[2] == '\t')) {

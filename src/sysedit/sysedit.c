@@ -20,7 +20,7 @@
 #define GWW_EDIT        0               /* its text field */
 #define GWW_CHANGED     2
 #define GWW_PARTIAL     4               /* the file is not all here: never saved over it */
-#define TITLE_MAX       130
+#define TITLE_MAX       260
 
 int FAR PASCAL ShellAbout(HWND owner, LPCSTR name, LPCSTR other, HICON icon);    /* (not in shellapi.h) */
 
@@ -36,7 +36,7 @@ static HACCEL keys;
  *  @param ids its text, with a %s @param arg what goes there @return the button */
 static int say(UINT flags, UINT ids, LPCSTR arg)
 {
-    char fmt[128], text[300];
+    char fmt[128], text[400];
     LoadString(inst, ids, fmt, sizeof fmt);
     wsprintf(text, fmt, arg);
     return MessageBox(frame, text, app, flags);
@@ -136,7 +136,7 @@ static void open_all(void)
 static BOOL save(HWND doc)
 {
     HWND edit = (HWND)GetWindowWord(doc, GWW_EDIT);
-    char name[TITLE_MAX], back[TITLE_MAX + 4], temp[144], oem[TITLE_MAX], oem2[TITLE_MAX + 4];
+    char name[TITLE_MAX], back[TITLE_MAX + 4], temp[260], oem[TITLE_MAX], oem2[TITLE_MAX + 4];
     OFSTRUCT of;
     HFILE f;
     HLOCAL h;
@@ -309,7 +309,7 @@ typedef int (FAR PASCAL *EXTDEVMODE)(HWND, HMODULE, LPDEVMODE, LPSTR, LPSTR, LPD
 /** @brief The printer's driver. @return it, below 32: none; to be freed */
 static HINSTANCE driver(void)
 {
-    char file[80];
+    char file[260];
     wsprintf(file, "%s.drv", (LPSTR)prdriver);
     return LoadLibrary(file);
 }

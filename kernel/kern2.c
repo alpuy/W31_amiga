@@ -282,7 +282,7 @@ int DISP_disp_init(void);
 static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
 {
     static const char *const dirs[] = { "", windir, sysdir };
-    char n[128];
+    char n[260];
     int i;
     long h;
     BOOL dot = FALSE;
@@ -290,7 +290,7 @@ static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
     for (p = base(name); *p; p++)
         if (*p == '.')
             dot = TRUE;
-    lstrcpyn(n, name, 120);
+    lstrcpyn(n, name, 255);
     if (!dot && ext)
         lstrcat(n, ext);
     i = lstrlen(n);
@@ -304,7 +304,7 @@ static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
         }
     }
     for (i = 0; i < 4; i++) {
-        char t[200];
+        char t[260];
         if (i == 0)
             full_path(n, out);
         else if (i == 3) {
@@ -332,7 +332,7 @@ static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
 HINSTANCE WINAPI LoadLibrary(LPCSTR name)
 {
     MOD *m;
-    char p[200];
+    char p[260];
     if (!HIWORD(name))
         return 2;
     /* 3.1's names for SYSTEM.INI's boot fonts */
@@ -885,12 +885,12 @@ out:
 static BOOL find_there(LPCSTR name, char *out)
 {
     LPCSTR p;
-    char n[200];
+    char n[260];
     long h;
     int i;
     for (p = name; *p && *p != '\\' && *p != ':'; p++)
         ;
-    if (!*p || lstrlen(name) > 190)
+    if (!*p || lstrlen(name) > 250)
         return 0;
     for (i = 0; i < 2; i++) {
         lstrcpy(n, name);
@@ -908,7 +908,7 @@ static BOOL find_there(LPCSTR name, char *out)
 
 HINSTANCE run_program(LPCSTR name, LPCSTR args, int show)
 {
-    char path[200], *sp_;
+    char path[260], *sp_;
     TASK *t, **l;
     MOD *m;
     HGLOBAL g;
@@ -1011,7 +1011,7 @@ HINSTANCE WINAPI LoadModule(LPCSTR name, LPVOID parm)
 }
 UINT WINAPI WinExec(LPCSTR cmd, UINT show)
 {
-    char n[130];
+    char n[260];
     int i = 0;
     HINSTANCE h;
     BYTE q = 0;
@@ -1019,7 +1019,7 @@ UINT WINAPI WinExec(LPCSTR cmd, UINT show)
         cmd++;
     if (*cmd == '"')
         q = 1, cmd++;
-    while (*cmd && (q ? *cmd != '"' : *cmd != ' ') && i < 126)
+    while (*cmd && (q ? *cmd != '"' : *cmd != ' ') && i < 258)
         n[i++] = *cmd++;
     n[i] = 0;
     if (*cmd == '"')
@@ -1129,13 +1129,12 @@ void WINAPI SND_DOBEEP(UINT t) { if (!snd_beep(t)) sys->beep(); }
 
 /* ---- paths and files ---- */
 static char *cwd_(void) { return cur->cwd; }
+#define MAXP 258                       /* letters in a path */
 /* p as "X:\DIR\FILE", the letters as given, "." and ".." taken out */
 void full_path(LPCSTR p, LPSTR out)
 {
-    char b[260];
+    char b[400];
     int i = 0, o;
-    static const char hexd[] = "0123456789ABCDEF";
-    (void)hexd;
     if (p[0] && p[1] == ':') {
         b[0] = UP(p[0]), b[1] = ':', i = 2;
         p += 2;
@@ -1156,7 +1155,7 @@ void full_path(LPCSTR p, LPSTR out)
                 b[i++] = '\\';
         }
     }
-    while (*p && i < 250) {
+    while (*p && i < 398) {
         b[i++] = *p == '/' ? '\\' : *p;
         p++;
     }
@@ -1180,11 +1179,13 @@ void full_path(LPCSTR p, LPSTR out)
         } else {
             if (o > 3 && out[o - 1] != '\\')
                 out[o++] = '\\';
-            while (n-- && o < 126)
+            if (o + n > MAXP) {        /* no file, rather than another one */
+                out[o++] = ':';
+                break;
+            }
+            while (n--)
                 out[o++] = b[i++];
-            if (b[i])
-                ;
-            if (o < 126 && b[i])
+            if (o < MAXP && b[i])
                 out[o++] = '\\';
             continue;
         }
@@ -1200,11 +1201,11 @@ void full_path(LPCSTR p, LPSTR out)
    than size (its end included), with DOS's. FALSE: neither fits */
 BOOL long_path(LPCSTR p, LPSTR out, int size)
 {
-    char f[200], o[320], c[128];
+    char f[260], o[600], c[260];
     SYSFIND s;
     int pass, i, k, n, at;
-    if (size > 126)
-        size = 126;
+    if (size > MAXP + 2)
+        size = MAXP + 2;
     full_path(p, f);
     for (pass = 0; pass < 2; pass++) {
         lstrcpyn(o, f, 4);
@@ -1230,7 +1231,7 @@ BOOL long_path(LPCSTR p, LPSTR out, int size)
                 }
             }
             k += lstrlen(o + at);
-            if (k > 180)
+            if (k > 330)
                 break;
         }
         if (k < size) {
@@ -1272,7 +1273,7 @@ void k_files_close(HTASK t)
 }
 HFILE WINAPI _lopen(LPCSTR p, int mode)
 {
-    char b[200];
+    char b[260];
     long h;
     full_path(p, b);
     h = sys->open(b, (mode & 3) == 0 ? 0 : 2);
@@ -1281,7 +1282,7 @@ HFILE WINAPI _lopen(LPCSTR p, int mode)
 }
 HFILE WINAPI _lcreat(LPCSTR p, int attr)
 {
-    char b[200];
+    char b[260];
     long h;
     full_path(p, b);
     res_close();
@@ -1310,11 +1311,11 @@ LONG WINAPI _llseek(HFILE f, LONG o, int how) { return FH(f) ? sys->seek(ftab[f]
 
 HFILE WINAPI OpenFile(LPCSTR name, OFSTRUCT FAR *o, UINT mode)
 {
-    char p[200];
+    char p[260];
     long h;
     HFILE f;
     bzero_(o, 8);
-    o->cBytes = sizeof(OFSTRUCT);
+    o->cBytes = 255;
     if (mode & OF_REOPEN)
         lstrcpy(p, o->szPathName);
     else if (mode & (OF_CREATE | OF_PARSE))
@@ -1396,14 +1397,17 @@ void dos_setdrive(WORD d)
 }
 WORD dos_chdir(LPCSTR p)
 {
-    char b[200];
+    char b[260];
     full_path(p, b);
     if (!sys->isdir(b)) {
         doserr = 3;
         return 3;
     }
     /* (room left for a file's name after it) */
-    long_path(b, b, 92);
+    if (!long_path(b, b, 92) && !long_path(b, b, 126)) {
+        doserr = 3;                     /* (a program has that much for it) */
+        return 3;
+    }
     if (b[0] == cur->cwd[0])
         lstrcpy(cur->cwd, b);
     else
@@ -1469,7 +1473,7 @@ static WORD give(FSTATE *s, SYSFIND *f)
 }
 WORD dos_findfirst(LPCSTR spec, WORD attr)
 {
-    char p[200], *b;
+    char p[260], *b;
     SYSFIND f;
     FSTATE *s = (FSTATE *)dta->reserved;
     full_path(spec, p);
@@ -1510,7 +1514,7 @@ WORD dos_findnext(void)
 /* one entry by its full name: attributes, 0xFFFF none */
 WORD k_getattr(LPCSTR name, SYSFIND *f)
 {
-    char p[200];
+    char p[260];
     full_path(name, p);
     if (!p[3]) {
         bzero_(f, sizeof *f);
@@ -1521,10 +1525,10 @@ WORD k_getattr(LPCSTR name, SYSFIND *f)
     doserr = 2;
     return 0xFFFF;
 }
-WORD dos_unlink(LPCSTR n) { char p[200]; res_close(); full_path(n, p); return doserr = (int)sys->unlink(p); }
-WORD dos_rename(LPCSTR a, LPCSTR b) { char p[200], q[200]; res_close(); full_path(a, p); full_path(b, q); return doserr = (int)sys->rename(p, q); }
-WORD dos_mkdir(LPCSTR n) { char p[200]; full_path(n, p); return doserr = (int)sys->mkdir(p); }
-WORD dos_rmdir(LPCSTR n) { char p[200]; full_path(n, p); return doserr = (int)sys->rmdir(p); }
+WORD dos_unlink(LPCSTR n) { char p[260]; res_close(); full_path(n, p); return doserr = (int)sys->unlink(p); }
+WORD dos_rename(LPCSTR a, LPCSTR b) { char p[260], q[260]; res_close(); full_path(a, p); full_path(b, q); return doserr = (int)sys->rename(p, q); }
+WORD dos_mkdir(LPCSTR n) { char p[260]; full_path(n, p); return doserr = (int)sys->mkdir(p); }
+WORD dos_rmdir(LPCSTR n) { char p[260]; full_path(n, p); return doserr = (int)sys->rmdir(p); }
 void dos_now(long t[7]) { sys->gettime(t); }
 WORD dos_hm(void) { long t[7]; sys->gettime(t); return (WORD)((t[3] << 8) | t[4]); }
 WORD dos_sec(void) { long t[7]; sys->gettime(t); return (WORD)(t[5] << 8); }
@@ -1533,7 +1537,7 @@ WORD dos_md(void) { long t[7]; sys->gettime(t); return (WORD)((t[1] << 8) | t[2]
 BYTE dos_wday(void) { long t[7]; sys->gettime(t); return (BYTE)t[6]; }
 
 /* ---- profile files: a file is kept whole while it is the last used ---- */
-static char ini_path[128];
+static char ini_path[260];
 static HGLOBAL ini_h;
 static DWORD ini_len;
 static WORD ini_dirty;
@@ -1552,7 +1556,7 @@ static void ini_flush(void)
 }
 static char *ini_load(LPCSTR file)
 {
-    char p[200];
+    char p[260];
     LPCSTR c;
     long h, n;
     if (!file) {

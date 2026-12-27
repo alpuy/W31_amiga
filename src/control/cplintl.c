@@ -215,7 +215,7 @@ static void lb_free(HGLOBAL h)
    the section is not there */
 static BOOL inf_lines(const char *file, const char *section, HWND lb)
 {
-    char path[160], buf[512], line[256];
+    char path[260], buf[512], line[256];
     OFSTRUCT of;
     HFILE f;
     UINT got, k;
@@ -371,7 +371,7 @@ static void country_field(const char FAR *l, int k, char *out, int size)
 
 static void load_country(const char FAR *l, INTL *t)
 {
-    char f[96];
+    char f[260];
     int *ints[10];
     char *strs[10];
     int sizes[10];
@@ -424,7 +424,7 @@ static void put_s(const char *key, const char *v)
 {
     int n = lstrlen(v);
     if (n && (v[0] == ' ' || v[n - 1] == ' ')) {
-        char q[128];
+        char q[260];
         wsprintf(q, "\"%s\"", (LPSTR)v);
         WriteProfileString(s_intl, key, q);
     } else
@@ -720,7 +720,7 @@ static void show_time(HWND dlg)
 
 static void show_samples(HWND dlg)
 {
-    char b[128], n[48];
+    char b[260], n[48];
     int y, m, d;
     today(&y, &m, &d);
     render_short(b, cur.sShortDate, cur.sDate, y, m, d);
@@ -852,7 +852,7 @@ static void country_chosen(HWND dlg)
 
 /* ---- Install Driver ---- */
 
-static char drv_prompt[160], drv_path[144];
+static char drv_prompt[160], drv_path[260];
 
 BOOL FAR PASCAL __loadds InstallDrvProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
@@ -876,7 +876,7 @@ BOOL FAR PASCAL __loadds InstallDrvProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp
             /* UNVERIFIED: 3.1's Browse dialog (w16: COMMDLG's, its folder
                taken) */
             OPENFILENAME o;
-            char file[144];
+            char file[260];
             int k;
             file[0] = 0;
             {
@@ -912,7 +912,7 @@ BOOL FAR PASCAL __loadds InstallDrvProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp
    into the System directory, expanded */
 static BOOL lz_install(const char *dir, const char *file)
 {
-    char src[160], dst[160];
+    char src[260], dst[260];
     OFSTRUCT os, od;
     HFILE hs, hd;
     LONG r;
@@ -926,7 +926,7 @@ static BOOL lz_install(const char *dir, const char *file)
    there; FALSE when the user gave up */
 static BOOL install_file(HWND dlg, const INFENT *e)
 {
-    char up[24], v[8], path[160];
+    char up[24], v[8], path[260];
     if (!e->file[0])
         return TRUE;
     lstrcpy(up, e->file);
@@ -1117,7 +1117,7 @@ static void read_long(HWND dlg)
 /* the sample: Sunday, March 5 of this year (as 3.1 shows it) */
 static void long_sample(HWND dlg)
 {
-    char pat[96], b[128];
+    char pat[96], b[260];
     int y, m, d;
     today(&y, &m, &d);
     if (long_dirty) {

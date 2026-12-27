@@ -26,7 +26,7 @@ WORD g_cur;
 static LPCARD *segs;
 static WORD nsegs;
 
-static char temp_path[144];             /* the scratch file */
+static char temp_path[260];             /* the scratch file */
 static HFILE temp = HFILE_ERROR;
 static DWORD temp_end;
 

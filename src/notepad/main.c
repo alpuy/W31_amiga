@@ -518,10 +518,12 @@ static BOOL g_setup;                    /* /.SETUP: Esc is Exit */
    3.1 (tests/scripts/np/npsetup.txt): the file opens as usual, the menu
    bar stays, and Esc ends Notepad. UNVERIFIED: the other keys said to
    end it there (Ctrl+C, Ctrl+D, Ctrl+Z), and Esc with changes made. */
+LPSTR cmd_unquote(LPSTR cmd);           /* crt/appmain.c */
 static BOOL parse_cmdline(LPSTR cmd, char *file)
 {
     BOOL print = FALSE;
     int n;
+    cmd = cmd_unquote(cmd);
     while (*cmd == ' ' || *cmd == '\t')
         cmd++;
     if (cmd[0] == '/' && cmd[1] == '.' && cmd[2] == 'S' && cmd[3] == 'E' && cmd[4] == 'T' &&

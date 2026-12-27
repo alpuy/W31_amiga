@@ -35,11 +35,11 @@ struct sysif *k_sys(void);
 #define CANCEL_RESULT   15              /* the dialog cancelled (SH11) */
 
 typedef struct {
-    char full[160];             /* the document or program, full path */
+    char full[260];             /* the document or program, full path */
     char cmd[512];              /* the command line */
-    char prog[160];             /* the command's program (first word) */
-    char regprog[160];          /* the registered command's program */
-    char given[160];            /* the file with the extension found for it, or empty */
+    char prog[260];             /* the command's program (first word) */
+    char regprog[260];          /* the registered command's program */
+    char given[260];            /* the file with the extension found for it, or empty */
     char ext[8];
     int is_program;
     int registered;             /* the class came from the database */
@@ -48,7 +48,7 @@ typedef struct {
 #define dos_drive() dos_getdrive()
 #define dos_getdir(p) dos_getcwd(0, (p))
 
-typedef struct { WORD drive; char dir[80]; int changed; } CWD;
+typedef struct { WORD drive; char dir[260]; int changed; } CWD;
 
 static void enter_dir(CWD *c, LPCSTR dir)
 {
@@ -102,6 +102,8 @@ static void append(char __far *out, WORD *n, const char __far *s, WORD cb)
     out[*n] = 0;
 }
 
+static int blanks(LPCSTR s) { while (*s && *s != ' ') s++; return *s != 0; }
+
 /* the association of a document: 0, or SE_ERR_* */
 static int association(JOB *j, LPCSTR op, LPCSTR params, int verbonly)
 {
@@ -136,8 +138,12 @@ static int association(JOB *j, LPCSTR op, LPCSTR params, int verbonly)
                     continue;
                 }
                 s++;
-                if (*s == '1')
+                if (*s == '1') {        /* (in quotes, if it has blanks and they are not there) */
+                    int q = blanks(j->full) && !(n && j->cmd[n - 1] == '"');
+                    append(j->cmd, &n, q ? "\"" : "", sizeof j->cmd);
                     append(j->cmd, &n, j->full, sizeof j->cmd);
+                    append(j->cmd, &n, q ? "\"" : "", sizeof j->cmd);
+                }
                 else if (*s == '2')
                     append(j->cmd, &n, params, sizeof j->cmd);
                 else if (*s >= '3' && *s <= '9')
@@ -163,9 +169,17 @@ static int association(JOB *j, LPCSTR op, LPCSTR params, int verbonly)
         if (*s == '^') {
             /* the document's path without its extension */
             const char __far *e = sh_ext(j->full);
+            int q = blanks(j->full) && !(n && j->cmd[n - 1] == '"');
             WORD k = e ? (WORD)(e - (const char __far *)j->full) - 1 : sh_len(j->full), i;
+            append(j->cmd, &n, q ? "\"" : "", sizeof j->cmd);
             for (i = 0; i < k && n + 1 < sizeof j->cmd; i++)
                 j->cmd[n++] = j->full[i];
+            if (q) {                    /* its extension is inside too */
+                while (s[1] && s[1] != ' ' && n + 1 < sizeof j->cmd)
+                    j->cmd[n++] = *++s;
+                j->cmd[n] = 0;
+                append(j->cmd, &n, "\"", sizeof j->cmd);
+            }
         } else if (n + 1 < sizeof j->cmd) {
             j->cmd[n++] = *s;
         }
@@ -197,7 +211,7 @@ static int prepare(JOB *j, LPCSTR file, LPCSTR op, LPCSTR params)
     char *p, *stem = NULL;
     int err;
     OFSTRUCT of;
-    char name[160];
+    char name[260];
     const char __far *e;
     j->cmd[0] = j->prog[0] = j->regprog[0] = j->given[0] = 0;
     /* a program has no association: without this, a program WinExec
@@ -253,6 +267,7 @@ static int prepare(JOB *j, LPCSTR file, LPCSTR op, LPCSTR params)
     j->is_program = sh_is_program(j->full);
     if (j->is_program)
         return 0;
+    long_path(j->full, j->full, sizeof j->full);        /* as the disk has it */
     err = association(j, op, params, 0);
     if (err == SE_ERR_NOASSOC && same_verb(op) && !result_only) {
         /* the Amiga may have a program for it: its icon's default tool */
@@ -291,9 +306,9 @@ HINSTANCE SHAPI FindExecutable(LPCSTR file, LPCSTR dir, LPSTR result)
 /* ---- the Program Not Found dialog ---- */
 
 typedef struct {
-    char name[80];              /* NAME.EXT of the program */
+    char name[260];              /* NAME.EXT of the program */
     char ext[8];                /* the document's extension, upper case */
-    char found[200];            /* the path chosen */
+    char found[260];            /* the path chosen */
 } FINDEXE;
 
 /* each dialog's FINDEXE is in its DWL_USER: two programs may each have
@@ -318,7 +333,7 @@ static void locate(HWND dlg)
         LPCSTR lpstrTitle; DWORD Flags; UINT nFileOffset; UINT nFileExtension;
         LPCSTR lpstrDefExt; LPARAM lCustData; void FAR *lpfnHook; LPCSTR lpTemplateName;
     } ofn;
-    char file[160], filter[2 * sizeof fe->name + 2], msg[80];
+    char file[260], filter[2 * sizeof fe->name + 2], msg[80];
     WORD n;
     UINT old = SetErrorMode(0x8000);
     cd = LoadLibrary("COMMDLG.DLL");
@@ -352,7 +367,7 @@ static void locate(HWND dlg)
 
 BOOL SHAPI FindExeDlgProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
 {
-    char t[300], f[200];
+    char t[400], f[260];
     FINDEXE __far *fe;
     switch (msg) {
     case WM_INITDIALOG:
@@ -434,7 +449,7 @@ static BOOL is_adz(LPCSTR f)
 
 static UINT disk_image(HWND w, const char *file)
 {
-    char t[300];
+    char t[500];
     HWND f;
     HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
     long d = k_sys()->disk(DK_MOUNT, 0, 0, (void *)file);
@@ -515,7 +530,7 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
     if (h == 2 && j.registered) {
         FINDEXE f;
         const char __far *base = j.regprog, *s;
-        char path[160];
+        char path[260];
         for (s = j.regprog; *s; s++)
             if (*s == '\\' || *s == ':')
                 base = s + 1;

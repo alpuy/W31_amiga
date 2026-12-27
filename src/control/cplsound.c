@@ -24,7 +24,7 @@
 
 #define MAX_EVENTS 64
 #define WM_SHOWN (WM_USER + 100)
-#define MAX_PATHLEN 128
+#define MAX_PATHLEN 260
 
 /** @brief A line of [sounds]. */
 typedef struct {

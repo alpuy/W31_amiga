@@ -57,6 +57,7 @@
  */
 #include "progman.h"
 #include "sysif.h"
+BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 #include "openwith.h"
 #include "trash.h"
 #include "low.h"
@@ -278,7 +279,7 @@ static void free_item(item FAR *t)
 LPSTR icon_file(const char FAR *name)
 {
     OFSTRUCT of;
-    char own[144];                      /* DOS paths: OFSTRUCT's own bound */
+    char own[260];                      /* DOS paths: OFSTRUCT's own bound */
     if (!s_icmp(name, "PROGMAN.EXE") && GetModuleFileName(g_hinst, own, sizeof own))
         return s_dup(own);
     if (OpenFile(name, &of, OF_EXIST) != HFILE_ERROR)
@@ -1895,7 +1896,7 @@ static void set_icon(item FAR *t, const char FAR *path, WORD index)
 static void choose_icon(item FAR *t, const char FAR *cmd)
 {
     LPSTR file = first_word(cmd);
-    char found[144];                    /* DOS paths: OFSTRUCT's own bound */
+    char found[260];                    /* DOS paths: OFSTRUCT's own bound */
     OFSTRUCT of;
 
     t->iicon = 0;
@@ -2758,7 +2759,7 @@ typedef HICON (FAR PASCAL *EXTRACTASSOC)(HINSTANCE, LPSTR, UINT FAR *);
 static BOOL dropped_icon(item FAR *t, const char FAR *file)
 {
     static EXTRACTASSOC fn;
-    char own[144];                      /* DOS paths: OFSTRUCT's own bound */
+    char own[260];                      /* DOS paths: OFSTRUCT's own bound */
     LPSTR buf;
     UINT index = 0;
     HICON h;
@@ -2805,8 +2806,8 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
     item FAR *t;
     LPSTR desc, dir;
     int n = s_len(file), d = dir_part(file, n), e;
-    char found[144];                    /* FindExecutable's: DOS paths */
-
+    char found[260], quoted[264];       /* FindExecutable's: DOS paths */
+    LPSTR given = file;
     BOOL noassoc = FALSE;
 
     /* a document needs an association (observed message) */
@@ -2865,6 +2866,12 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
     s_cpy(dir, file, d + 1);
     if (d > 1 && dir[d - 1] == '\\' && !(d == 3 && dir[1] == ':'))
         dir[d - 1] = 0;
+    if (long_path(file, found, sizeof found)) { /* as the disk has it; in quotes if it has blanks */
+        for (e = 0; found[e] && found[e] != ' '; e++)
+            ;
+        wsprintf(quoted, found[e] ? "\"%s\"" : "%s", (LPSTR)found);
+        file = quoted;
+    }
     if (!set_fields(t, desc, file, dir, 0, FALSE)) {
         mem_free(desc);
         mem_free(dir);
@@ -2878,8 +2885,8 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
         t->iicon = 6;
         fetch_bits(t, "PROGMAN.EXE", 6);
         make_icon(t);
-    } else if (!dropped_icon(t, file)) {
-        choose_icon(t, file);
+    } else if (!dropped_icon(t, given)) {
+        choose_icon(t, given);
     }
     if (at_point) {
         t->x = x;
@@ -2958,14 +2965,14 @@ static BOOL drop_on_item(HWND hwnd, group FAR *g, HDROP h, UINT n, POINT pt)
     if (!t || !item_props(t, &ip))
         return FALSE;
     if (ip.cmd[0]) {                    /* its command's first word */
-        char prog[144];
+        char prog[260];
         OFSTRUCT of;
         LPSTR p = ip.cmd;
         BOOL q = *p == '"';
         int j = 0;
         if (q)
             p++;
-        while (*p && *p != (q ? '"' : ' ') && j < 143)
+        while (*p && *p != (q ? '"' : ' ') && j < 259)
             prog[j++] = *p++;
         prog[j] = 0;
         if (OpenFile(prog, &of, OF_EXIST) != HFILE_ERROR) {
@@ -3402,7 +3409,7 @@ void group_path_moved(LPCSTR real, LPCSTR dos, LPCSTR now)
 static BOOL find_again(item FAR *t)
 {
     LPSTR file = first_word(t->cmd);
-    char now[144];
+    char now[260];
     LPSTR q;
     SYSFIND f;
     group FAR *g;

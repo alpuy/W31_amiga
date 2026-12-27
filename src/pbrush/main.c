@@ -28,7 +28,7 @@ int g_size_cur;
 int g_fg = 1, g_bg = 0;                 /* black on white */
 int g_brush_shape;
 BOOL g_mono;
-char g_path[144];
+char g_path[260];
 static BOOL show_tools = TRUE, show_palette = TRUE;
 static HACCEL accel;
 
@@ -222,7 +222,7 @@ static BOOL save_changes(void);
 static BOOL file_dialog(BOOL save, char *out)
 {
     OPENFILENAME of;
-    char f[144];
+    char f[260];
     lstrcpy(f, g_path[0] ? g_path : "");
     pb_zero(&of, sizeof of);
     of.lStructSize = sizeof of;
@@ -276,7 +276,7 @@ static BOOL file_dialog(BOOL save, char *out)
  */
 static BOOL save(BOOL ask)
 {
-    char p[144];
+    char p[260];
     if (!ask && g_path[0] && g_ftype == FT_MSP) {
         /* MSP is read only: Save asks for a bitmap's name instead */
         if (MessageBox(g_frame, "Paintbrush cannot save files in MSP format. Do you want to save it as a bitmap?",
@@ -350,7 +350,7 @@ static void check(UINT id, BOOL on)
  */
 static void command(UINT id)
 {
-    char p[144];
+    char p[260];
     switch (id) {
     case CMD_NEW:
         if (g_embedded) {
@@ -505,7 +505,7 @@ LRESULT CALLBACK _export frame_proc(HWND h, UINT m, WPARAM w, LPARAM l)
             DestroyWindow(h);
         return 0;
     case WM_DROPFILES: {
-        char p[144];
+        char p[260];
         DragQueryFile((HDROP)w, 0, p, sizeof p);
         DragFinish((HDROP)w);
         if (!g_embedded && save_changes()) {
@@ -593,7 +593,7 @@ int PASCAL WinMain(HINSTANCE inst, HINSTANCE prev, LPSTR cmd, int show)
         goto loop;
     }
     if (cmd && *cmd) {
-        lstrcpy(g_path, cmd);
+        lstrcpyn(g_path, cmd_unquote(cmd), sizeof g_path);
         if (!file_load(g_path))
             g_path[0] = 0;
         else

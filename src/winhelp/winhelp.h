@@ -181,7 +181,7 @@ typedef struct VIEW {
 
 #define MAXHIST     40
 #define MAXBACK     40
-#define PATHMAX     144
+#define PATHMAX     260
 
 typedef struct {
     char file[PATHMAX];

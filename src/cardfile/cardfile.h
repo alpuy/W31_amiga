@@ -15,6 +15,7 @@
 #include <shellapi.h>
 #include <commdlg.h>
 #include <ole.h>
+LPSTR cmd_unquote(LPSTR cmd);
 BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 /* SHELL.22, documented in the 3.1 SDK; not in every shellapi.h */
 int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);

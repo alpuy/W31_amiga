@@ -640,6 +640,7 @@ int PASCAL WinMain(HINSTANCE hi, HINSTANCE prev, LPSTR cmd, int show)
                  CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, hi, NULL);
     if (!g_frame)
         return 0;
+    cmd_unquote(cmd);
     for (i = 0; cmd[i] == ' '; i++)
         ;
     s_cpy(path, cmd + i, sizeof path);

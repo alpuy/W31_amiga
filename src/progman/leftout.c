@@ -35,7 +35,7 @@ typedef struct {                        /* USER's (winfile/dnd.c) */
 } DRAGINFO;
 
 #define LEFT_MAX 40
-#define PATHMAX  200
+#define PATHMAX  260
 #define ID_OPEN  0x10
 #define ID_SHOW  0x20
 #define ID_AWAY  0x30

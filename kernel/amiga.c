@@ -162,6 +162,7 @@ static void *Exec, *Dos, *Int, *Gfx, *Key, *Timer, *Icon;
 #define LockDosList(f) DOS(-654, f, 0, 0)
 #define UnLockDosList(f) DOS(-660, f, 0, 0)
 #define AttemptLockDosList(f) ((U32)DOS(-666, f, 0, 0))
+#define AssignLock(n, l) DOS(-612, n, l, 0)
 #define Inhibit(n, f) DOS(-726, n, f, 0)
 #define NextDosEntry(d, f) DOS(-690, d, f, 0)
 
@@ -423,10 +424,25 @@ static long same(const char *a, const char *b)
         a++, b++;
     return *a == *b;
 }
+/* AmigaDOS takes no more than 255 letters in a name: what is before them
+   gets one of its own (an assign), until the next path is asked for */
+static U8 longp[2];
+static char longn[] = "W31LONG0:";
+static void unlong(int k)
+{
+    if (longp[k]) {
+        longn[7] = '0' + k, longn[8] = 0;
+        AssignLock(longn, 0);
+        longp[k] = 0;
+    }
+}
 static char *path(const char *p, int k)
 {
     char *o, *b = pb[k];
     long d = up(*p) - 'A';
+    unlong(k);
+    if (!k)
+        unlong(1);
     if (d < 0 || d >= NDRV || !drv[d][0])
         return cpy(b, "NIL:x"), b;
     o = cpy(b, drv[d]);
@@ -453,7 +469,7 @@ static char *path(const char *p, int k)
             for (j = 0; j < n; j++)
                 c[j] = up(c[j]);
             for (j = 0; j < 4; j++)
-                if (known[j].as[0] && (U16)(beat - known[j].at) < 10 && same(known[j].as, c) && same(known[j].dir, b))
+                if (!longp[k] && known[j].as[0] && (U16)(beat - known[j].at) < 10 && same(known[j].as, c) && same(known[j].dir, b))
                     break;
             l = j < 4 ? 0 : Lock(b);
             if (j < 4)
@@ -467,7 +483,7 @@ static char *path(const char *p, int k)
                             ;
                         if (!m[i] && !c[i]) {
                             j = known_at++ & 3;
-                            if (o - b < 284)
+                            if (!longp[k] && o - b < 284)
                                 cpy(known[j].dir, b), cpy(known[j].as, c), cpy(known[j].real, (char *)fibs[2] + 8), known[j].at = beat;
                             cpy(c, (char *)fibs[2] + 8);
                             break;
@@ -479,8 +495,21 @@ static char *path(const char *p, int k)
         if (o[-1] != ':' && o[-1] != '/')
             *o++ = '/';
         (void)start;
-        if (o - b + len(c) > 280)
-            break;
+        if (o - b + len(c) > 240) {
+            long l;
+            if (o[-1] == '/')
+                o[-1] = 0;
+            l = Lock(b);
+            longn[7] = '0' + k, longn[8] = 0;
+            if (l && AssignLock(longn, l))
+                longp[k] = 1, o = cpy(b, longn), *o++ = ':', *o = 0;
+            else {                      /* it is not there: neither what follows */
+                if (l)
+                    UnLock(l);
+                cpy(b + len(b), "/x");
+                return b;
+            }
+        }
         o = cpy(o, c);
     }
     return b;
@@ -1043,6 +1072,18 @@ static void realname(char *b)
         cpy(n, (char *)fibs[0] + 8);
     UnLock(l);
 }
+/* a name for an Amiga program: all of it. 0: AmigaDOS has no room for it */
+static int whole(char *b, int k)
+{
+    long l, ok = 1;
+    if (longp[k]) {
+        l = Lock(b);
+        ok = l && NameFromLock(l, b, 250);
+        if (l)
+            UnLock(l);
+    }
+    return ok && len(b) < 250;
+}
 static long a_exec(const char *p, const char *a, const char *dir)
 {
     U32 t[12];
@@ -1063,6 +1104,8 @@ static long a_exec(const char *p, const char *a, const char *dir)
     if (n > 4 && p[n - 4] == '.' && up(p[n - 3]) == 'A' && up(p[n - 2]) == 'D' && up(p[n - 1]) == 'F')
         return mount(p) < 0 ? 11 : 0;   /* a disk image */
     b = path(p, 0);
+    if (!whole(b, 0))
+        return 2;
     realname(b);
     n = isinfo(b);
     if (n)
@@ -1077,6 +1120,8 @@ static long a_exec(const char *p, const char *a, const char *dir)
                 one[n++] = *a;
         one[n] = 0;
         q = path(one, 1);
+        if (!whole(q, 1))
+            return 2;
         realname(q);
         if (o + len(q) + 1 > j->proj + sizeof j->proj)
             break;
@@ -1116,6 +1161,8 @@ static long a_exec(const char *p, const char *a, const char *dir)
                     one[n++] = *a++;
                 one[n] = 0;
                 q = path(one, 1);
+                if (!whole(q, 1))
+                    return 2;
                 realname(q);
                 if (end == ' ')
                     o = quote(o, q) - 1;
@@ -2669,7 +2716,7 @@ static long a_disk(long op, long d, long arg, void *buf)
         if (td(2, dbuf, 1024, 0))
             return DKE_ERROR;
         w = (U32 *)dbuf;
-        w[1] = 0, w[2] = 880;
+        w[1] = 0, w[2] = dsect * 80;           /* its root */
         for (i = 0; i < 253; i++)
             w[3 + i] = i < (long)(sizeof boot / 4) ? boot[i] : 0;
         for (s = 0, i = 0; i < 256; i++) {

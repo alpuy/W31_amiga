@@ -16,3 +16,21 @@ int app_main(HINSTANCE h, HINSTANCE prev, LPSTR cmd, int show)
     U_INITAPP(h);
     return WinMain(h, prev, cmd, show);
 }
+
+/* a command line that is a file, perhaps after /P: its quotes go (the Amiga's
+   names may have blanks, and whoever starts us puts them) */
+LPSTR cmd_unquote(LPSTR cmd)
+{
+    LPSTR p = cmd, o;
+    while (*p == ' ')
+        p++;
+    if ((*p == '/' || *p == '-') && (p[1] | 32) == 'p')
+        for (p += 2; *p == ' '; p++)
+            ;
+    if (*p == '"') {
+        for (o = p++; *p && *p != '"'; )
+            *o++ = *p++;
+        *o = 0;
+    }
+    return cmd;
+}

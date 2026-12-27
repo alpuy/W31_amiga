@@ -126,7 +126,7 @@ static BOOL drive_cwd(int drive, char *buf)
 BOOL pm_exec(HWND owner, const char FAR *cmd, const char FAR *dir, BOOL minimized,
              BOOL run)
 {
-    char here[144], there[144];         /* DOS paths (OFSTRUCT's bound) */
+    char here[260], there[260];         /* DOS paths (OFSTRUCT's bound) */
     int drive = dos_getdrive(), to = -1;
     BOOL saved, saved2 = FALSE, ok;
 
@@ -482,7 +482,7 @@ static LPSTR join_path(const char FAR *dir, const char FAR *name, const char FAR
 
 static LPSTR group_file_name(const char FAR *desc, const char FAR *typed)
 {
-    char windir[144];                   /* DOS path bound (OFSTRUCT) */
+    char windir[260];                   /* DOS path bound (OFSTRUCT) */
     char base[9];
     LPSTR path = NULL;
     OFSTRUCT of;

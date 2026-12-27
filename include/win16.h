@@ -700,7 +700,7 @@ typedef struct tagOFSTRUCT {
     BYTE    fFixedDisk;
     UINT    nErrCode;
     BYTE    reserved[4];
-    char    szPathName[128];
+    char    szPathName[260];
 } OFSTRUCT;
 typedef OFSTRUCT        *POFSTRUCT;
 typedef OFSTRUCT NEAR   *NPOFSTRUCT;

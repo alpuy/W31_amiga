@@ -98,8 +98,8 @@
 #define IDS_QUERYEND        48
 #define IDS_NODRIVER        50
 
-/* A DOS path: DOS bounds it (OFSTRUCT holds 128). */
-#define DOS_PATH            144
+/* A DOS path: DOS bounds it (OFSTRUCT holds 260). */
+#define DOS_PATH            260
 
 /* ---- main.c ---- */
 extern HINSTANCE g_hinst;

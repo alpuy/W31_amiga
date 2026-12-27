@@ -518,7 +518,7 @@ BOOL CALLBACK __export InsertDlgProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG:
         {
-            char key[64], sub[100], name[80];
+            char key[64], sub[100], name[260];
             DWORD i;
             for (i = 0; RegEnumKey(HKEY_CLASSES_ROOT, i, key, sizeof key) == ERROR_SUCCESS; i++) {
                 LONG n = sizeof name;
@@ -540,7 +540,7 @@ BOOL CALLBACK __export InsertDlgProc(HWND d, UINT msg, WPARAM wp, LPARAM lp)
         return FALSE;
     case WM_COMMAND:
         if (wp == IDOK || (wp == IDC_TYPELIST && HIWORD(lp) == LBN_DBLCLK)) {
-            char name[80], key[64];
+            char name[260], key[64];
             DWORD i;
             int sel = (int)SendDlgItemMessage(d, IDC_TYPELIST, LB_GETCURSEL, 0, 0);
             if (sel < 0)
@@ -603,7 +603,7 @@ void ole_insert(void)
    says so first), "Not enough memory to retrieve the object." */
 void ole_drop(HDROP h)
 {
-    char path[144];
+    char path[260];
     LPOLEOBJECT o = NULL;
     OLESTATUS st;
     DWORD id = g_lastobj;
@@ -731,7 +731,7 @@ BOOL CALLBACK __export PasteSpecialDlgProc(HWND d, UINT msg, WPARAM wp, LPARAM l
     switch (msg) {
     case WM_INITDIALOG:
         {
-            char name[80], obj[120];
+            char name[260], obj[120];
             name[0] = 0;
             if (OpenClipboard(d)) {
                 HGLOBAL h = GetClipboardData(RegisterClipboardFormat("OwnerLink"));
@@ -854,7 +854,7 @@ static HMENU verbs_popup;
    observed). */
 static void object_item(HMENU edit, BOOL obj)
 {
-    char cls[64], name[80], key[120], verb[200], text[200];
+    char cls[64], name[260], key[120], verb[200], text[200];
     int nverbs = 0, i;
     HMENU pop = NULL;
     if (verbs_popup) {

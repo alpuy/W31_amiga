@@ -1333,10 +1333,15 @@ static void parse_cmdline(LPSTR cmd, LPSTR file, char *opt, LPSTR arg)
         }
         {
             int n = 0;
-            for (; *cmd && *cmd != ' ' && *cmd != '\t'; cmd++)
+            BOOL q = *cmd == '"';
+            if (q)
+                cmd++;
+            for (; *cmd && (q ? *cmd != '"' : *cmd != ' ' && *cmd != '\t'); cmd++)
                 if (n < PATHMAX - 1)
                     file[n++] = *cmd;
             file[n] = 0;
+            if (q && *cmd)
+                cmd++;
         }
     }
 }

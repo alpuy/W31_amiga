@@ -36,7 +36,7 @@ typedef struct {
     BOOL dirty;                         /**< the cache changed since it came in */
     DWORD bandbytes;                    /**< a band's bytes (GetBitmapBits') */
     HFILE f;                            /**< the swap file (nbands > 1) */
-    char path[144];
+    char path[260];
 } VBM;
 
 #define MAXVBM 32

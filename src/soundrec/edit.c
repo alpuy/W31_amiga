@@ -102,7 +102,7 @@ static BOOL source(BOOL clip, BOOL mix, LPWAVEFORMAT FAR *f, UINT FAR *cb, HGLOB
         GlobalUnlock(hc);
         CloseClipboard();
     } else {
-        char path[144];
+        char path[260];
         OPENFILENAME o;
         char filter[80], *p;
         lstrcpy(filter, LoadStr(IDS_FILTER));

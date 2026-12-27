@@ -146,7 +146,7 @@ LRESULT lb_dir(HWND lb, UINT attr, LPCSTR spec)
    the path is not there */
 static BOOL go_to(LPSTR spec)
 {
-    char path[128], *p, *cut = NULL;
+    char path[260], *p, *cut = NULL;
     int n = lstrlen(spec);
     if (n >= (int)sizeof path)
         return FALSE;
@@ -185,7 +185,7 @@ static BOOL go_to(LPSTR spec)
 
 static void show_path(HWND dlg, int idStatic)
 {
-    char cwd[80];
+    char cwd[260];
     BYTE d = dos_getdrive();
     cwd[0] = (char)('A' + d);
     cwd[1] = ':';

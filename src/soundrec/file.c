@@ -236,7 +236,7 @@ static BOOL name_dialog(char *path, BOOL save)
     o.lpstrFilter = filter;
     o.nFilterIndex = 1;
     o.lpstrFile = path;
-    o.nMaxFile = 144;
+    o.nMaxFile = 260;
     o.lpstrDefExt = "wav";
     o.Flags = save ? OFN_HIDEREADONLY | OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST :
               OFN_HIDEREADONLY | OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
@@ -247,7 +247,7 @@ static BOOL name_dialog(char *path, BOOL save)
  *  @return FALSE if it was not */
 BOOL FileOpen(LPCSTR name)
 {
-    char path[144];
+    char path[260];
     OFSTRUCT of;
     HMMIO h;
     LPWAVEFORMAT f;
@@ -291,7 +291,7 @@ BOOL FileOpen(LPCSTR name)
  *  embedded, Save updates the object. @return FALSE if not saved */
 BOOL FileSave(BOOL as)
 {
-    char path[144];
+    char path[260];
     HMMIO h;
     OFSTRUCT of;
     if (gfEmbedded && !as) {
@@ -335,7 +335,7 @@ BOOL FileSave(BOOL as)
 /** @brief File > Revert: the saved file again, after asking. */
 BOOL FileRevert(void)
 {
-    char name[144];
+    char name[260];
     if (ErrorBox(IDS_REVERT, NULL, MB_YESNO | MB_ICONQUESTION) != IDYES)
         return FALSE;
     lstrcpy(name, gachFileName);

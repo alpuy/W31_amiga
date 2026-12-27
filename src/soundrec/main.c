@@ -24,7 +24,7 @@ long glWavePosition;
 BOOL gfDirty;
 BOOL gfEmbedded;
 BOOL gfCloseAtEndOfPlay;
-char gachFileName[144];
+char gachFileName[260];
 char gachUntitled[32];
 char gachApp[40];
 char gchDecimal = '.';
@@ -151,7 +151,7 @@ static void EnableButton(UINT id, BOOL on)
  *  buttons from the document's state. @param all also the length */
 void UpdateDisplay(BOOL all)
 {
-    char b[120], fmt[80];
+    char b[260], fmt[80];
     BOOL busy = ghWaveOut || ghWaveIn;
     long pos;
     if (!ghwndApp)
@@ -255,7 +255,7 @@ static void Help(UINT cmd, DWORD data)
 
 static void About(void)
 {
-    char b[80], fmt[40];
+    char b[260], fmt[40];
     PCMWAVEFORMAT FAR *p = (PCMWAVEFORMAT FAR *)gpWaveFormat;
     DWORD r = gpWaveFormat ? gpWaveFormat->nSamplesPerSec : 0;
     b[0] = 0;
@@ -349,7 +349,7 @@ static void ReadIntl(void)
 /** @brief Opens a dropped file and plays it. */
 static void OnDrop(HDROP h)
 {
-    char name[144];
+    char name[260];
     DragQueryFile(h, 0, name, sizeof name);
     DragFinish(h);
     if (!CheckDirty())
@@ -480,7 +480,7 @@ LRESULT FAR PASCAL __export HelpMsgFilter(int code, WPARAM wp, LPARAM lp)
 /** @brief The command line: -Embedding or /Embedding, then a file. */
 static void ProcessCmdLine(LPSTR cmd)
 {
-    char tok[100], emb[16];
+    char tok[260], emb[16];
     LoadString(ghInst, IDS_EMBEDDING, emb, sizeof emb);
     while (*cmd) {
         int n = 0;
@@ -488,7 +488,12 @@ static void ProcessCmdLine(LPSTR cmd)
             cmd++;
         if (!*cmd)
             break;
-        while (*cmd && *cmd != ' ' && n < (int)sizeof tok - 1)
+        if (*cmd == '"') {              /* a name with blanks */
+            for (cmd++; *cmd && *cmd != '"'; cmd++)
+                if (n < (int)sizeof tok - 1)
+                    tok[n++] = *cmd;
+        }
+        while (*cmd && *cmd != ' ' && *cmd != '"' && n < (int)sizeof tok - 1)
             tok[n++] = *cmd++;
         while (*cmd && *cmd != ' ')
             cmd++;

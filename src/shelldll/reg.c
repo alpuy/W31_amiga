@@ -73,7 +73,7 @@ static void free_doomed(void)
         delete_tree(doomed.p[i]);
     ws_free(&doomed);
 }
-static char path[160];
+static char path[260];
 
 static ENT __far *E(WORD i)
 {

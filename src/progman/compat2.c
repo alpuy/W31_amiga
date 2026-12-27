@@ -49,7 +49,7 @@ UINT FAR pm_GetWindowsDirectory(LPSTR buf, UINT size)
 static LPSTR profile_path(LPCSTR file)
 {
     const char FAR *c;
-    char dir[144];                      /* DOS path bound */
+    char dir[260];                      /* DOS path bound */
     LPSTR p;
     for (c = file; *c; c++)
         if (*c == '\\' || *c == ':')
@@ -334,9 +334,9 @@ UINT FAR pm_WinExec(LPCSTR cmd, UINT show)
             s_cat(file, ".EXE", n + 5);
     }
     c += n;
-    t = s_len(c);                       /* DOS tails are at most 126 bytes */
-    if (t > 126)
-        t = 126;
+    t = s_len(c);                       /* (a path of 259 letters, and more) */
+    if (t > 390)
+        t = 390;
     tail = mem_alloc(t + 2);
     if (!tail) {
         mem_free(file);
@@ -373,7 +373,7 @@ UINT FAR pm_WinExec(LPCSTR cmd, UINT show)
 HINSTANCE FAR pm_FindExecutable(LPCSTR file, LPCSTR dir, LPSTR result)
 {
     const char FAR *e = file + s_len(file);
-    char ext[4], assoc[144];
+    char ext[4], assoc[260];
     int n;
     (void)dir;
     result[0] = 0;
@@ -387,13 +387,13 @@ HINSTANCE FAR pm_FindExecutable(LPCSTR file, LPCSTR dir, LPSTR result)
     for (n = 0; assoc[n] && assoc[n] != ' '; n++)
         ;
     assoc[n] = 0;
-    s_cpy(result, assoc, 144);
+    s_cpy(result, assoc, 260);
     return (HINSTANCE)33;
 }
 
 HINSTANCE FAR pm_ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCSTR dir, int show)
 {
-    char prog[144];
+    char prog[260];
     LPSTR cmd;
     UINT r;
     (void)w;

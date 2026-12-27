@@ -557,7 +557,7 @@ void screensave_init(void)
 /* SC_SCREENSAVE: the saver SYSTEM.INI names, full screen */
 void screensave_run(void)
 {
-    char path[160];
+    char path[260];
     int n;
     n = GetPrivateProfileString("boot", "SCRNSAVE.EXE", "", path, sizeof path - 3, "SYSTEM.INI");
     if (!n || !lstrcmpi(path, "(None)"))

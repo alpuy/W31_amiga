@@ -14,6 +14,7 @@
 #define WRITE_H
 
 #include <windows.h>
+LPSTR cmd_unquote(LPSTR cmd);
 BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 
 /* ---- command IDs: the original's (its MW_MENU resource, tools/nerc.py),
@@ -436,7 +437,7 @@ void  cmd_header(BOOL footer);
 void  menu_update(HMENU m);
 void  set_title(void);
 extern char g_path[];                   /* document path, "" if Untitled */
-#define PATH_MAX_DOS 144                /* DOS: drive + 64-char path + name */
+#define PATH_MAX_DOS 260                /* DOS: drive + 64-char path + name */
 extern BOOL g_backup;
 HWND  find_dialog(void);
 void  dos_rename(LPCSTR from, LPCSTR to);   /* i4.asm */

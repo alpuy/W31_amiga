@@ -18,6 +18,7 @@
 #define CALENDAR_H
 
 #include <windows.h>
+LPSTR cmd_unquote(LPSTR cmd);
 BOOL long_path(LPCSTR p, LPSTR out, int size);  /* dosapi.h */
 
 /* ---- dates and times ---- */
@@ -89,7 +90,7 @@ extern DD vrgdd[CDDMAX];
 extern WORD vcdd;
 extern CALHDR vhdr;
 extern BOOL vfDirty, vfReadOnly;
-extern char vszFile[144];           /**< "" when untitled */
+extern char vszFile[260];           /**< "" when untitled */
 
 int FindDd(WORD dt, BOOL *found);
 DD *GetDd(WORD dt);

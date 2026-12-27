@@ -19,7 +19,7 @@ DD vrgdd[CDDMAX];
 WORD vcdd;
 CALHDR vhdr;
 BOOL vfDirty, vfReadOnly;
-char vszFile[144];
+char vszFile[260];
 
 /** Each descriptor's day record (a CBDR global block), or 0. */
 static HGLOBAL vrghDr[CDDMAX];
@@ -542,7 +542,7 @@ static int DosRename(LPCSTR from, LPCSTR to) { return dos_rename(from, to); }
  */
 BOOL CalSave(LPCSTR path)
 {
-    char tmp[144], oemTmp[144], oemPath[144];
+    char tmp[260], oemTmp[260], oemPath[260];
     BYTE hdr[64];
     HFILE f;
     WORD i, obk;
