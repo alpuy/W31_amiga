@@ -10,13 +10,14 @@ struct sysif *k_sys(void);
 #define ID_TEXT  101
 #define ID_STEP  102
 #define ID_WHY   105
+#define ID_MEM   106
 #define NTRACK   160
 #define TITLE    (aw_mode == AW_READ ? "Save Disk Image" : "Write Disk Image")
 #define OTHER    (-100)                 /* it has been said */
 
 static HWND aw_box;
 static int aw_mode, aw_drive, aw_bary;
-static BOOL aw_go, aw_cancel, aw_busy;
+static BOOL aw_go, aw_cancel, aw_busy, aw_mem;
 static int aw_done = -1;                /* tracks written; -1: no bar */
 
 static long dk(int op, long arg, void *buf) { return k_sys()->disk(op, aw_drive, arg, buf); }
@@ -54,6 +55,8 @@ BOOL CALLBACK AdfWriteProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_COMMAND:
         if (wp == IDOK && !aw_busy)
             aw_go = TRUE;
+        if (wp == ID_MEM && !aw_busy)
+            aw_mem = aw_cancel = TRUE;
         if (wp == IDCANCEL)
             aw_cancel = TRUE;
         return TRUE;
@@ -252,6 +255,70 @@ static LPCSTR base_name(LPCSTR p)
     return b;
 }
 
+/* does its boot block use the drive's own registers ($BFD100)? */
+static BOOL own_drive(const BYTE _huge *p)
+{
+    int i;
+    for (i = 12; i < 1020; i += 2)
+        if (*(const DWORD _huge *)(p + i) == 0xBFD100UL)
+            return TRUE;
+    return FALSE;
+}
+/* the Amiga starts from the image, which stays in memory through the reset */
+static void adf_start(HWND owner, LPCSTR file)
+{
+    static const char title[] = "Start Amiga from Image";
+    static char t[700];
+    HGLOBAL g = NULL;
+    BYTE _huge *p;
+    HFILE f = _lopen(file, OF_READ);
+    long size = f == HFILE_ERROR ? -1 : _llseek(f, 0, 2), n;
+    HCURSOR c;
+    if (size != 901120L) {
+        wsprintf(t, size == 1802240L ? "%s is a high density disk. Only images of 880 KB can be started from memory." :
+                 "%s is not a disk image, or it is damaged.", base_name(file));
+        MessageBox(owner, t, title, MB_OK | MB_ICONEXCLAMATION);
+        goto out;
+    }
+    wsprintf(t, "The Amiga will restart from %s, without a floppy disk: a copy of it is kept in memory.\n\n"
+             "Windows and all the programs will be closed: save your work in the Amiga ones first. Take out any disk that is in the drive.\n\n"
+             "What the program saves on this disk is lost. Many games read the floppy drive by themselves and do not see the copy: "
+             "if this one does not start, write the image to a floppy disk.\n\n"
+             "To come back to Windows, press Ctrl and both Amiga keys.\n\nRestart now?", base_name(file));
+    if (MessageBox(owner, t, title, MB_YESNO | MB_ICONQUESTION) != IDYES)
+        goto out;
+    c = SetCursor(LoadCursor(NULL, IDC_WAIT));
+    g = GlobalAlloc(GMEM_FIXED, size);
+    p = g ? (BYTE _huge *)GlobalLock(g) : NULL;
+    _llseek(f, 0, 0);
+    for (n = 0; p && n < size; n += 28160)
+        if (_lread(f, (LPSTR)(p + n), 28160) != 28160)
+            break;
+    if (p && n >= size && ((DWORD *)p)[0] >> 8 != 0x444F53UL) {
+        wsprintf(t, "%s cannot start an Amiga: it is not that kind of disk.", base_name(file));
+        MessageBox(owner, t, title, MB_OK | MB_ICONEXCLAMATION);
+    } else if (p && n >= size && own_drive(p)) {
+        wsprintf(t, "%s works the floppy drive by itself, without the Amiga's system, so it cannot start from memory.\n\n"
+                 "Write the image to a floppy disk to start it.", base_name(file));
+        MessageBox(owner, t, title, MB_OK | MB_ICONEXCLAMATION);
+    } else if (!p || (n >= size && k_sys()->disk(DK_RAMBOOT, 0, 0, p)))
+        MessageBox(owner, "There is not enough memory. Close some programs and try again.", title, MB_OK | MB_ICONEXCLAMATION);
+    else if (n < size)
+        MessageBox(owner, "The image file cannot be read.", title, MB_OK | MB_ICONEXCLAMATION);
+    else {
+        _lclose(f);
+        f = HFILE_ERROR;
+        ExitWindows(EXIT_REBOOT, 0);    /* returns if a program refuses */
+        k_sys()->disk(DK_RAMBOOT, 0, 0, NULL);
+    }
+    SetCursor(c);
+    if (g)
+        GlobalUnlock(g), GlobalFree(g);
+out:
+    if (f != HFILE_ERROR)
+        _lclose(f);
+}
+
 /* mode AW_*, drive 0 or 1 */
 void adf_box(HWND owner, LPCSTR file, int mode, int drive)
 {
@@ -262,6 +329,10 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
     long e = 1, size;
     int spt = 11, bad = 0, y;
     BOOL done = FALSE, boot = mode == AW_BOOT;
+    if (mode == AW_START) {
+        adf_start(owner, file);
+        return;
+    }
     if (aw_box) {
         MessageBox(owner, "Another disk image is being read or written.", "Disk Image", MB_OK | MB_ICONEXCLAMATION);
         return;
@@ -298,14 +369,14 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
         if (mode == AW_WRITE && !aw_drive && _lread(f, (LPSTR)w, 16) == 16)
             boot = w[0] >> 8 == 0x444F53UL && w[3];
     }
-    y = mode == AW_BOOT ? 51 : 21;
+    y = mode == AW_BOOT ? 60 : 21;
     dm_begin(TITLE, 250, y + (mode == AW_READ ? 98 : 117));
     wsprintf(t, mode == AW_BOOT ? "%s cannot be opened as a disk." : mode == AW_WRITE ? "%s will be written to a floppy disk." :
              "The floppy disk will be saved as %s.", base_name(file));
     dm_item(0x82, t, ID_WHY, SS_LEFT | SS_NOPREFIX, 8, 7, 234, 9);
     if (mode == AW_BOOT)
         dm_item(0x82, "Why: it has no AmigaDOS files. It is a game or a program that starts by itself: it needs the whole "
-                "Amiga, without Windows, and usually a real floppy disk.", -1, SS_LEFT, 8, 21, 234, 27);
+                "Amiga, without Windows. From Memory restarts the Amiga with a copy of it, without a floppy disk; many games need a real one.", -1, SS_LEFT, 8, 21, 234, 36);
     if (mode == AW_READ)
         wsprintf(t, "What will be done:\nThe whole disk in drive %c is read into one file. The floppy disk is not changed.\n"
                  "The copy protection of some games cannot be kept in an image.", aw_drive + 'A');
@@ -318,8 +389,10 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
     y += mode == AW_READ ? 47 : 66;
     aw_bary = y + 12;
     dm_item(0x82, "", ID_STEP, SS_LEFT, 8, y, 234, 9);
-    dm_item(0x80, mode == AW_READ ? "&Read" : "&Write", IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, 76, y + 30, 44, 14);
-    dm_item(0x80, "Cancel", IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, 130, y + 30, 44, 14);
+    dm_item(0x80, mode == AW_READ ? "&Read" : "&Write", IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, mode == AW_BOOT ? 38 : 76, y + 30, 44, 14);
+    if (mode == AW_BOOT)
+        dm_item(0x80, "From &Memory", ID_MEM, BS_PUSHBUTTON | WS_TABSTOP, 92, y + 30, 66, 14);
+    dm_item(0x80, "Cancel", IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, mode == AW_BOOT ? 168 : 130, y + 30, 44, 14);
     g = GlobalAlloc(GMEM_MOVEABLE, sizeof dm_buf);
     if (!g) {
         if (f != HFILE_ERROR)
@@ -328,7 +401,7 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
     }
     hmemcpy(GlobalLock(g), dm_buf, sizeof dm_buf);
     GlobalUnlock(g);
-    aw_go = aw_cancel = aw_busy = FALSE;
+    aw_go = aw_cancel = aw_busy = aw_mem = FALSE;
     aw_done = -1;
     while (top && GetParent(top))
         top = GetParent(top);
@@ -344,6 +417,8 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
             aw_go = FALSE;              /* (the disk may have been changed since) */
             aw_busy = TRUE;
             EnableWindow(GetDlgItem(aw_box, IDOK), FALSE);
+            if (mode == AW_BOOT)
+                EnableWindow(GetDlgItem(aw_box, ID_MEM), FALSE);
             if (mode == AW_READ || erase()) {
                 SetFocus(GetDlgItem(aw_box, IDCANCEL));
                 e = mode == AW_READ ? read_all(file, &bad) : write_all(f, spt, &bad);
@@ -372,6 +447,8 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
             }
             aw_busy = FALSE;
             EnableWindow(GetDlgItem(aw_box, IDOK), TRUE);
+            if (mode == AW_BOOT)
+                EnableWindow(GetDlgItem(aw_box, ID_MEM), TRUE);
             if (!done)
                 SetFocus(GetDlgItem(aw_box, IDOK));
         }
@@ -404,4 +481,6 @@ void adf_box(HWND owner, LPCSTR file, int mode, int drive)
     }
     if (f != HFILE_ERROR)
         _lclose(f);
+    if (aw_mem)
+        aw_mem = FALSE, adf_start(owner, file);
 }

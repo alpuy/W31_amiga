@@ -238,6 +238,7 @@ static int same_name(const char *a, const char *b)
    others. A letter stays its volume's while it is away. */
 static U8 pc[2], cross[2];
 static void pcross(int d);
+static U32 pf_dev(int d), pf_task(int d);
 static U32 anode[8];                    /* ADF0: to ADF7:'s nodes (native/adfdisk.c) */
 static U8 image[NDRV];                  /* a drive's unit there + 1 */
 static void volumes(void)
@@ -262,7 +263,8 @@ static void volumes(void)
             on[k] = 1;
         }
         if (b[0] == 3 && up(b[1]) == 'P' && up(b[2]) == 'C' && (b[3] == '0' || b[3] == '1'))
-            cd[b[3] - '0'] = L(e, 8);
+            if (e != pf_dev(b[3] - '0'))
+                cd[b[3] - '0'] = L(e, 8);
     }
     cross[0] = cd[0] != 0, cross[1] = cd[1] != 0;
     for (k = 0; k < 2; k++)
@@ -272,7 +274,7 @@ static void volumes(void)
     for (d = LockDosList(8 | 1), e = d; (e = NextDosEntry(e, 8)) != 0; ) {     /* volumes */
         U8 *b = (U8 *)(L(e, 40) << 2);
         U32 t = L(e, 8);
-        if (!t || b[0] > 30)            /* not in a drive now */
+        if (!t || b[0] > 30 || t == pf_task(0) || t == pf_task(1))      /* not in a drive now; ours */
             continue;
         if (t == fl[0] || t == fl[1]) {
             in[t == fl[0] ? 0 : 1] = e ^ L(e, 40);
@@ -445,7 +447,7 @@ static char *path(const char *p, int k)
         unlong(1);
     if (d < 0 || d >= NDRV || !drv[d][0])
         return cpy(b, "NIL:x"), b;
-    o = cpy(b, drv[d]);
+    o = cpy(b, d < 2 && pc[d] && pf_dev((int)d) ? (d ? "PC1:" : "PC0:") : drv[d]);
     p += 2;
     while (*p) {
         char c[108], *start;
@@ -565,6 +567,8 @@ static U32 setting(const char *key, long base)
 }
 
 #include "pcdisk.h"
+static U32 pf_dev(int d) { return pf.dev[d]; }
+static U32 pf_task(int d) { return pf.port[d]; }
 
 /* ---- files ---- */
 static long a_isdir(const char *p)
@@ -573,7 +577,7 @@ static long a_isdir(const char *p)
     FATENT e;
     long l, r = 0;
     if (d >= 0)
-        return fat_stat(d, p + 2, &e) && e.attr & 0x10;
+        return FS(fat_stat(d, p + 2, &e)) && e.attr & 0x10;
     l = Lock(path(p, 0));
     if (!l)
         return 0;
@@ -590,18 +594,18 @@ static long a_open(const char *p, long m)
         up(p[f - 3]) == 'G' && up(p[f - 2]) == 'A' && p[f - 1] == '$')
         return amiga_list();
     if (pcd(p) >= 0)
-        return fat_open(pcd(p), p + 2, m == 3);
+        return FS(fat_open(pcd(p), p + 2, m == 3));
     f = Open(path(p, 0), m == 3 ? 1006 : 1005);
     return f ? f : -1;
 }
-static long a_close(long h) { return h >= FAT_H0 ? fat_close(h) : Close(h); }
-static long a_read(long h, void *b, long n) { return h >= FAT_H0 ? pused = a_ticks(), fat_read(h, b, n) : Read(h, b, n); }
-static long a_write(long h, const void *b, long n) { return h >= FAT_H0 ? pused = a_ticks(), fat_write(h, b, n) : n ? Write(h, b, n) : 0; }
+static long a_close(long h) { return h >= FAT_H0 ? FS(fat_close(h)) : Close(h); }
+static long a_read(long h, void *b, long n) { return h >= FAT_H0 ? pused = a_ticks(), FS(fat_read(h, b, n)) : Read(h, b, n); }
+static long a_write(long h, const void *b, long n) { return h >= FAT_H0 ? pused = a_ticks(), FS(fat_write(h, b, n)) : n ? Write(h, b, n) : 0; }
 static long a_seek(long h, long o, long w)
 {
     long r;
     if (h >= FAT_H0)
-        return fat_seek(h, o, (int)w);
+        return FS(fat_seek(h, o, (int)w));
     r = Seek(h, o, w - 1);
     if (r < 0)
         return -1;
@@ -616,11 +620,11 @@ static long err(long ok)
     e = IoErr();
     return e == 205 || e == 218 ? 2 : e == 204 ? 3 : 5;
 }
-static long a_unlink(const char *p) { return pcd(p) >= 0 ? fat_unlink(pcd(p), p + 2) : err(DeleteFile(path(p, 0))); }
+static long a_unlink(const char *p) { return pcd(p) >= 0 ? FS(fat_unlink(pcd(p), p + 2)) : err(DeleteFile(path(p, 0))); }
 static long a_rename(const char *a, const char *b)
 {
     if (pcd(a) >= 0 || pcd(b) >= 0)
-        return pcd(a) != pcd(b) ? 17 : fat_rename(pcd(a), a + 2, b + 2);
+        return pcd(a) != pcd(b) ? 17 : FS(fat_rename(pcd(a), a + 2, b + 2));
     path(a, 0); path(b, 1); 
     return err(Rename(pb[0], pb[1]));
 }
@@ -628,14 +632,14 @@ static long a_mkdir(const char *p)
 {
     long l;
     if (pcd(p) >= 0)
-        return fat_mkdir(pcd(p), p + 2);
+        return FS(fat_mkdir(pcd(p), p + 2));
     l = CreateDir(path(p, 0));
     if (!l)
         return err(0);
     UnLock(l);
     return 0;
 }
-static long a_rmdir(const char *p) { return pcd(p) >= 0 ? fat_rmdir(pcd(p), p + 2) : a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
+static long a_rmdir(const char *p) { return pcd(p) >= 0 ? FS(fat_rmdir(pcd(p), p + 2)) : a_isdir(p) ? err(DeleteFile(pb[0])) : 3; }
 #define NFIND 16
 static struct { U32 fib[66]; long lock; } fnd[NFIND] __attribute__((aligned(4)));
 /* dir: the directory's lock */
@@ -683,7 +687,7 @@ static long a_stat(const char *p, SYSFIND *f)
     FATENT e;
     long l, dir, r = 0;
     if (pcd(p) >= 0) {
-        if (!fat_stat(pcd(p), p + 2, &e))
+        if (!FS(fat_stat(pcd(p), p + 2, &e)))
             return 0;
         pcentry(&e, f);
         return 1;
@@ -711,7 +715,7 @@ static long a_likeness(const char *from, const char *to)
         if (!a_stat(from, &s))
             return 2;
         if (pcd(to) >= 0)
-            return fat_setdate(pcd(to), to + 2, s.date, s.time);
+            return FS(fat_setdate(pcd(to), to + 2, s.date, s.time));
         {
             U32 t[3], y = 1978 + 2, m = s.date >> 5 & 15, d = 730;      /* 1 January 1980 */
             for (; y < 1980 + (s.date >> 9); y++)
@@ -741,7 +745,7 @@ static long a_setattr(const char *p, long a)
 {
     long l, ok, v;
     if (pcd(p) >= 0)
-        return fat_setattr(pcd(p), p + 2, !(a & SP_SET) ? a : (a & (SP_DELETE | SP_WRITE) ? 1 : 0) | (a & SP_ARCHIVE ? 0 : 0x20));
+        return FS(fat_setattr(pcd(p), p + 2, !(a & SP_SET) ? a : (a & (SP_DELETE | SP_WRITE) ? 1 : 0) | (a & SP_ARCHIVE ? 0 : 0x20)));
     l = Lock(path(p, 0));
     if (!l)
         return err(0);
@@ -759,7 +763,7 @@ static long a_findfirst(const char *p, SYSFIND *f)
     long l;
     if (pcd(p) >= 0) {
         FATENT e;
-        l = fat_findfirst(pcd(p), p + 2, &e);
+        l = FS(fat_findfirst(pcd(p), p + 2, &e));
         if (l)
             pcentry(&e, f);
         return l;
@@ -782,7 +786,7 @@ static long a_findnext(long h, SYSFIND *f)
 {
     FATENT e;
     if (h >= FAT_F0) {
-        if (!fat_findnext(h, &e))
+        if (!FS(fat_findnext(h, &e)))
             return 0;
         pcentry(&e, f);
         return 1;
@@ -819,7 +823,7 @@ static long a_volume(long d, char *label, U32 *total, U32 *fr)
     U32 v;
     if (d >= 0 && d < 2 && pc[d]) {
         pused = a_ticks();
-        fat_volume((int)d, label, total, fr);
+        fsget(), fat_volume((int)d, label, total, fr), fsput();
         if (!label[0])
             cpy(label, "PC Disk");
         return 1;
@@ -1097,7 +1101,7 @@ static long a_exec(const char *p, const char *a, const char *dir)
         return 8;
     while (*a == ' ')
         a++;
-    if (pcd(p) >= 0 || (*a == 1 && pcd(a + 1) >= 0))    /* an Amiga program knows nothing of it */
+    if ((pcd(p) >= 0 && !pf_has(pcd(p))) || (*a == 1 && pcd(a + 1) >= 0 && !pf_has(pcd(a + 1))))        /* an Amiga program knows nothing of it */
         return 5;
     pflush(0), pflush(1);
     n = len(p);
@@ -1177,7 +1181,7 @@ static long a_exec(const char *p, const char *a, const char *dir)
     if (j->stack > 200000L)
         j->stack = 200000L;
     if (!l)
-        l = dir && dir[0] && pcd(dir) < 0 ? Lock(path(dir, 1)) : 0;
+        l = dir && dir[0] && (pcd(dir) < 0 || pf_has(pcd(dir))) ? Lock(path(dir, 1)) : 0;
     t[k++] = 0x800003EBUL, t[k++] = P(launcher);        /* NP_Entry */
     t[k++] = 0x800003F3UL, t[k++] = 12000;
     t[k++] = 0x800003F4UL, t[k++] = P("Windows launcher");
@@ -2598,7 +2602,7 @@ static long mount(const char *p)
 {
     char v[8];
     long u, i, k, l;
-    if (pcd(p) >= 0)
+    if (pcd(p) >= 0 && !pf_has(pcd(p)))
         return DKE_ERROR;
     u = adf(1, path(p, 0), 0);
     if (u < 0)
@@ -2753,7 +2757,7 @@ static long partfmt(long type, SYSPART *p)
     volumes_poll();
     return e;
 }
-static long a_disk(long op, long d, long arg, void *buf)
+static long a_disk1(long op, long d, long arg, void *buf)
 {
     static const U32 boot[] = {         /* ours: finds dos.library and starts it */
         0x43FA001AUL,                   /* lea name(pc),a1 */
@@ -2921,6 +2925,15 @@ static long a_disk(long op, long d, long arg, void *buf)
         return td(3, dbuf, 1024, 0) || td(4, 0, 0, 0) ? DKE_ERROR : 0;
     }
     return DKE_ERROR;
+}
+#include "ramboot.h"
+static long a_disk(long op, long d, long arg, void *buf)
+{
+    if (op == DK_RAMBOOT)
+        return buf ? rb_ready(buf) : (rb_cancel(), 0);
+    if (op <= DK_LABEL && d >= 0 && d < 2)      /* (the others can use a file on a PC disk) */
+        return FS(a_disk1(op, d, arg, buf));
+    return a_disk1(op, d, arg, buf);
 }
 
 /* ---- an icon's settings ---- */
@@ -4023,7 +4036,7 @@ U32 ami_init(void)
 }
 /* the program loaded once more, for whoever unloads us: what jumps to it */
 extern U32 again_code[], again_data[];
-static U32 load_again(void)
+static U32 load_again(int stay)
 {
     U32 cli = L(self, 172) << 2, *where, *t, seg, i;
     t = AllocMem(64, 1);                /* (stays: it cannot free itself) */
@@ -4034,16 +4047,17 @@ static U32 load_again(void)
     for (i = 0; i < 16; i++)
         t[i] = again_code[i];
     i = again_data - again_code;
-    t[i] = P(Dos), t[i + 1] = *where, t[i + 2] = (seg << 2) + 4;
+    t[i] = P(Dos), t[i + 1] = stay ? 0 : *where, t[i + 2] = (seg << 2) + 4;
     *where = seg;
     call(Exec, -636, 0, 0, 0, 0, 0, 0, 0);      /* CacheClearU */
     return P(t);
 }
 U32 ami_close(void)
 {
-    int i;
+    int i, stay;
     U32 next = 0;
     if (Dos) {
+        unlong(0), unlong(1);
         watch_stop();
         sstop();
         open_unpatch();
@@ -4051,11 +4065,13 @@ U32 ami_close(void)
         apps_unpatch();
     }
     dclose();
-    pcclose();
+    stay = pcclose();
     if (restart == 2 && Dos) {
         Delay(125);                     /* the file systems write what they keep */
+        rb_set();
         call(Exec, -726, 0, 0, 0, 0, 0, 0, 0);  /* ColdReboot */
     }
+    rb_cancel();
     if (prefsset)
         call(Int, -324, 232, 0, 0, 0, P(prefs0), 0, 0);
     for (i = 0; i < NFIND; i++)
@@ -4114,12 +4130,14 @@ U32 ami_close(void)
     if (Gfx) CloseLib(Gfx);
     if (Int) CloseLib(Int);
     if (restart && Dos)
-        next = load_again();
+        next = load_again(stay);
     if (next) {
         if (wbmsg)
             PutMsg(P(self) + 92, wbmsg);        /* the next one's */
         return next;
     }
+    if (stay)                           /* pcfs.h: what is loaded of us is not taken away */
+        L(wbmsg ? P(wbmsg) + 24 : (L(self, 172) << 2) + 60, 0) = 0;
     if (Dos) CloseLib(Dos);
     if (wbmsg) {
         call(Exec, -132, 0, 0, 0, 0, 0, 0, 0);          /* Forbid: until we are gone */

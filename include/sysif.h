@@ -73,12 +73,14 @@ typedef struct {
 #define AW_BOOT     1   /* write one that cannot be opened: it starts by itself */
 #define AW_WRITE    2   /* write any */
 #define AW_READ     3   /* save the floppy as the file */
+#define AW_START    5   /* start the Amiga from it, kept in memory */
 #define AW_BLANK    4   /* make the file, an empty disk, and open it */
 /* a partition of a hard disk or a card. disk(DK_PART, 0, n, p): the n-th, 1,
    or 0 no more. disk(DK_PARTFMT, 0, the file system, p): p has its dev and the
    new name in vol; all that it has is lost */
 #define DK_PART     13
 #define DK_PARTFMT  14
+#define DK_RAMBOOT  15  /* buf: an image's 901120 bytes, which stay there: EXIT_REBOOT starts it; NULL no */
 typedef struct {
     char dev[32], vol[32];              /* "DH1:"; the volume's name, "" none it knows */
     unsigned long kb, used, dostype;    /* DOS type: 'DOS\\3' */

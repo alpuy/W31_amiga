@@ -30,6 +30,7 @@ int fat_flush(int d);                   /* 0, or it could not be */
 int fat_spt(int d);
 int fat_heads(int d);
 FU fat_serial(int d);
+int fat_gen(int d);                      /* another number each time a disk is mounted */
 /* paths: \DIR\FILE. Errors: DOS's (2, 3, 5, 80, 112), or -1 for a handle */
 FL fat_open(int d, const char *p, int create);
 FL fat_close(FL h);
@@ -44,6 +45,8 @@ int fat_stat(int d, const char *p, FATENT *e);
 FL fat_findfirst(int d, const char *dir, FATENT *e);
 int fat_findnext(FL h, FATENT *e);
 void fat_findclose(FL h);
+int fat_dirnext(int d, const char *dir, FU *at, FATENT *e);      /* from *at (0 the first), no handle */
+int fat_setsize(FL h, FL n);            /* 0, or not (full) */
 int fat_setattr(int d, const char *p, FU attr);
 int fat_setdate(int d, const char *p, FU date, FU time);
 void fat_volume(int d, char *label, FU *total, FU *free_);

@@ -312,8 +312,16 @@ static int next(DIRP *p, ENT *e, int label)
         lng[107] = 0;
         cp(e->real, lng, 108);
         e->first = first;
-    } else
+    } else {
         cp(e->real, e->name, 14);
+        for (i = k = 0; e->real[i]; i++) {      /* Windows NT's: small letters, before the point or after */
+            if (e->real[i] == '.')
+                k = 1;
+            else if (!label && s[12] & (k ? 0x10 : 8) && upl((FB)e->real[i]) == (FB)e->real[i] && ((FB)e->real[i] | 32) != (FB)e->real[i])
+                if ((e->real[i] >= 'A' && e->real[i] <= 'Z') || (FB)e->real[i] >= 0xC0)
+                    e->real[i] |= 32;
+        }
+    }
     e->attr = s[11] & 0x3F, e->time = G2(s + 22), e->date = G2(s + 24);
     e->clus = G2(s + 26), e->size = G4(s + 28);
     p->idx++;
@@ -393,7 +401,7 @@ static int make(int d, FU dir, const char *name, const FB *raw, ENT *e)
     FB s11[11], *s;
     DIRP q;
     FU idx, run = 0, lba, off;
-    int n, i, k, lfn = 0, need;
+    int n, i, k, lfn = 0, need, nt = 0, sm[2] = { 0, 0 }, cap[2] = { 0, 0 };
     for (n = 0; name[n] && name[n] != '\\' && name[n] != '/' && n < 107; n++)
         full[n] = name[n];
     while (n && (full[n - 1] == ' ' || full[n - 1] == '.'))     /* (Windows takes these off) */
@@ -406,7 +414,17 @@ static int make(int d, FU dir, const char *name, const FB *raw, ENT *e)
             if ((FB)full[i] < 32 || full[i] == "\"*<>?|"[k])
                 return 5;
     dosname(full, dos);
-    if (!same(dos, full, n)) {
+    for (i = k = 0; i < n; i++) {       /* its letters' case: NT's way, or as a long name */
+        if (full[i] == '.')
+            k = 1;
+        else if (upl((FB)full[i]) != (FB)full[i])
+            sm[k] = 1;
+        else if (((FB)full[i] >= 'A' && (FB)full[i] <= 'Z') || ((FB)full[i] >= 0xC0 && (FB)full[i] <= 0xDE))
+            cap[k] = 1;
+    }
+    nt = (sm[0] ? 8 : 0) | (sm[1] ? 0x10 : 0);
+    if (!same(dos, full, n) || (sm[0] && cap[0]) || (sm[1] && cap[1])) {
+        nt = 0;
         lfn = (n + 12) / 13;
         for (k = 0; there(d, dir, dos) && k < 256; k++) {
             for (i = 0; dos[i] && dos[i] != '~'; i++)
@@ -470,6 +488,7 @@ static int make(int d, FU dir, const char *name, const FB *raw, ENT *e)
     e->last = idx;
     cp(s, s11, 11);
     cp(s + 11, raw, 21);
+    s[12] = (FB)nt;
     return 0;
 }
 static int erase(int d, FU dir, const ENT *e)
@@ -545,6 +564,7 @@ void fat_umount(int d)
 }
 int fat_spt(int d) { return vol[d].on ? vol[d].spt : 0; }
 int fat_heads(int d) { return vol[d].heads; }
+int fat_gen(int d) { return vol[d].gen; }
 FU fat_serial(int d) { return vol[d].serial; }
 
 static void boot(FB *b, int spt, const char *label)
@@ -753,6 +773,43 @@ FL fat_seek(FL h, FL o, int how)
     fil[i].pos = (FU)p;
     return p;
 }
+int fat_setsize(FL h, FL n)
+{
+    int i = isopen(h), d;
+    FU c, nx, pos;
+    if (i < 0 || n < 0 || !fat_canwrite(d = fil[i].d))
+        return 5;
+    pos = fil[i].pos;
+    if ((FU)n > fil[i].size) {
+        static const FB nul[64];
+        FU was = fil[i].size;
+        fil[i].pos = was;
+        while (fil[i].pos < (FU)n) {
+            FL k = n - (FL)fil[i].pos < 64 ? n - (FL)fil[i].pos : 64;
+            if (fat_write(h, nul, k) != k) {
+                fat_setsize(h, (FL)was);
+                fil[i].pos = pos;
+                return 112;
+            }
+        }
+    } else {
+        c = n ? at(i, (FU)n - 1, 0) : fil[i].start;
+        if (c) {
+            nx = n ? getf(d, c) : c;
+            if (n && setf(d, c, EOC))
+                return 5;
+            if (chop(d, nx))
+                return 5;
+        }
+        if (!n)
+            fil[i].start = 0;
+        fil[i].cur = 0, fil[i].size = (FU)n, fil[i].w = 1;
+        if (pos > (FU)n)
+            pos = (FU)n;
+    }
+    fil[i].pos = pos;
+    return 0;
+}
 int fat_unlink(int d, const char *p)
 {
     ENT e;
@@ -901,6 +958,23 @@ int fat_findnext(FL h, FATENT *o)
                 return 1;
             }
     scn[i].used = 0;
+    return 0;
+}
+int fat_dirnext(int d, const char *p, FU *at, FATENT *o)
+{
+    static ENT e;
+    DIRP q;
+    FU dir;
+    if (find(d, p, &e, &dir) || !(e.attr & 0x10))
+        return 0;
+    rewind_(&q, d, e.clus);
+    q.idx = *at;
+    while (next(&q, &e, 0))
+        if (!dots(&e)) {
+            out(&e, o);
+            *at = q.idx;
+            return 1;
+        }
     return 0;
 }
 void fat_findclose(FL h) { scn[h - FAT_F0].used = 0; }

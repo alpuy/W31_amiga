@@ -825,6 +825,13 @@ void disk_imgwrite(void)
         ShellExecute(g_frame, "w31adf", file, NULL, NULL, AW_WRITE << 8 | floppy());
 }
 
+void disk_imgstart(void)
+{
+    static char file[PATHLEN];
+    image_selected(file);
+    if (image_name(file, "Start Amiga from Image", FALSE))
+        ShellExecute(g_frame, "w31adf", file, NULL, NULL, AW_START << 8);
+}
 void disk_imgread(void)
 {
     static char file[PATHLEN];
