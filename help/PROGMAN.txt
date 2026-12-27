@@ -35,6 +35,7 @@ Drag a document from File Manager onto a program's icon, and the program opens i
 == amiga : Amiga Programs and Games : Amiga programs;games;WHDLoad;Workbench
 Find Amiga Programs, in the File menu, looks for programs with an icon on your disks. It puts them in the groups Amiga
  and Amiga Games. Choose it again when you have installed something new: the groups are made afresh.
+You can go on working while it looks: a small window says how far it is. Stop leaves the groups as they are at that moment.
 A program that opens its window on the Workbench shows it here, among the other windows. A program with a screen of its
  own, as most games have, takes the whole screen. When it ends you are back here.
 Left Amiga+M switches between this screen and the Amiga's others.

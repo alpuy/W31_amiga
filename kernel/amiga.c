@@ -1206,6 +1206,8 @@ static long a_exec(const char *p, const char *a, const char *dir)
 #define DEPTH 5
 static long scanf_, scann;
 static U8 *scanfib;
+static volatile U8 scanning, scanstop;
+static void *scanme;                    /* our own drawer: not looked into */
 static void scan(char *p, char *q, long depth)  /* p AmigaDOS, q DOS: their ends */
 {
     static char ap[300], dp[200];
@@ -1220,12 +1222,12 @@ static void scan(char *p, char *q, long depth)  /* p AmigaDOS, q DOS: their ends
     l = Lock(ap);
     if (!l)
         return;
-    me = GetProgramDir();
+    me = P(scanme);
     if ((me && SameLock(l, me) == 0) || !Examine(l, f)) {
         UnLock(l);
         return;
     }
-    while (scann < 400 && ExNext(l, f)) {
+    while (scann < 400 && !scanstop && ExNext(l, f)) {
         char *s = (char *)f + 8, *e = p, *g;
         long dirp = (long)L(f, 4) > 0;
         n = len(s);
@@ -1279,22 +1281,72 @@ static void scan(char *p, char *q, long depth)  /* p AmigaDOS, q DOS: their ends
     *p = 0, *q = 0;
     UnLock(l);
 }
-static long amiga_list(void)
+static const char scanout[] = "C:\\TEMP\\AMIGA.LST";
+static long scan_begin(void)            /* 0: it cannot be */
 {
-    static const char out[] = "C:\\TEMP\\AMIGA.LST";
-    long d;
     scanfib = AllocMem(DEPTH * 264L, 1);
-    scanf_ = scanfib ? Open(path(out, 0), 1006) : 0;
-    scann = 0;
-    if (scanf_) {
-        for (d = 3; d < NDRV && Icon; d++)
-            if (d != 4 && drv[d][0])
-                scan(0, 0, d);
-        Close(scanf_);
-    }
-    if (scanfib)
+    scanf_ = scanfib ? Open(path(scanout, 0), 1006) : 0;
+    scann = scanstop = 0;
+    scanme = (void *)GetProgramDir();
+    if (!scanf_ && scanfib)
         FreeMem(scanfib, DEPTH * 264L);
-    d = Open(path(out, 0), 1005);
+    return scanf_ != 0;
+}
+static void scan_all(void)
+{
+    long d;
+    for (d = 3; d < NDRV && Icon && !scanstop; d++)
+        if (d != 4 && drv[d][0])
+            scan(0, 0, d);
+    Close(scanf_);
+    FreeMem(scanfib, DEPTH * 264L);
+}
+static void scanner(void)
+{
+    L(FindTask(0), 184) = 0xFFFFFFFFUL;         /* no requesters */
+    scan_all();
+    Forbid();                           /* until we are gone: our code may go too */
+    scanning = 0;
+}
+static void scan_end(void)              /* it runs in our code */
+{
+    scanstop = 1;
+    while (scanning)
+        Delay(5);
+}
+static long a_scan(long arg)
+{
+    U32 t[9];
+    if (arg == 2)
+        scanstop = 1;
+    if (arg)
+        return scanning ? scann + 1 : 0;
+    if (scanning)
+        return 0;
+    if (!scan_begin())
+        return DKE_ERROR;
+    t[0] = 0x800003EBUL, t[1] = P(scanner);     /* NP_Entry */
+    t[2] = 0x800003F3UL, t[3] = 12000;
+    t[4] = 0x800003F4UL, t[5] = P("Windows program search");
+    t[6] = 0;
+    scanning = 1;
+    if (!CreateNewProc(t)) {
+        scanning = 0;
+        scanstop = 1;
+        scan_all();
+        return DKE_ERROR;
+    }
+    return 0;
+}
+static long amiga_list(void)            /* all of it, while Windows waits */
+{
+    long d;
+    if (scanning)
+        while (scanning)
+            Delay(5);
+    else if (scan_begin())
+        scan_all();
+    d = Open(path(scanout, 0), 1005);
     return d ? d : -1;
 }
 
@@ -2929,6 +2981,8 @@ static long a_disk1(long op, long d, long arg, void *buf)
 #include "ramboot.h"
 static long a_disk(long op, long d, long arg, void *buf)
 {
+    if (op == DK_SCAN)
+        return a_scan(arg);
     if (op == DK_RAMBOOT)
         return buf ? rb_ready(buf) : (rb_cancel(), 0);
     if (op <= DK_LABEL && d >= 0 && d < 2)      /* (the others can use a file on a PC disk) */
@@ -4057,6 +4111,7 @@ U32 ami_close(void)
     int i, stay;
     U32 next = 0;
     if (Dos) {
+        scan_end();
         unlong(0), unlong(1);
         watch_stop();
         sstop();

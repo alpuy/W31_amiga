@@ -163,5 +163,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       30 s sin atender nada, o con Ctrl+Alt+Help; tools/hangmap.py lo lee.
       Con él se vio que el primer arranque pasaba 32 s sin atender nada al
       calcular los iconos (ahora 17-19 s): alguno de los "bloqueos" pudo ser eso
+- [x] Primer arranque sin espera: la búsqueda de programas es una tarea del Amiga
+      y los iconos se añaden de uno en uno, con progreso y botón Stop
 - [x] Caché en disco de los iconos de Amiga calculados (WINDOWS/AMIICONS.DAT,
       src/shelldll/iconcach.c): van por el contenido del .info

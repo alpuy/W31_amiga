@@ -80,6 +80,10 @@ typedef struct {
    new name in vol; all that it has is lost */
 #define DK_PART     13
 #define DK_PARTFMT  14
+/* the search for the Amiga's programs, by a process of its own while Windows
+   goes on. arg 0: begin (0, or DKE_*); 1: the number found + 1, 0 when it has
+   ended: the list is in C:\TEMP\AMIGA.LST; 2: stop it there */
+#define DK_SCAN     16
 #define DK_RAMBOOT  15  /* buf: an image's 901120 bytes, which stay there: EXIT_REBOOT starts it; NULL no */
 typedef struct {
     char dev[32], vol[32];              /* "DH1:"; the volume's name, "" none it knows */

@@ -978,6 +978,8 @@ int PASCAL WinMain(HINSTANCE hinst, HINSTANCE hprev, LPSTR cmdline, int show)
         if (shortcut_key(&msg))
             continue;
 #endif
+        if (g_finding && IsDialogMessage(g_finding, &msg))
+            continue;
         if (!TranslateMDISysAccel(g_client, &msg) &&
             !TranslateAccelerator(g_frame, acc, &msg)) {
             TranslateMessage(&msg);

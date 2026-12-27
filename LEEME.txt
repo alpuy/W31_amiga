@@ -66,6 +66,8 @@ TECLAS
 PROGRAMAS Y JUEGOS DE AMIGA
   La primera vez, Program Manager busca en los discos los programas con
   icono y crea los grupos "Amiga" y "Amiga Games" (juegos de WHDLoad).
+  Mientras tanto puedes usar Windows: una ventanita dice cuanto falta, y
+  Stop lo deja ahi.
   Si instalas algo nuevo: File > Find Amiga Programs (rehace los grupos).
   Doble clic: el programa se abre en una ventana dentro de Windows. Los
   que tienen pantalla propia, como los juegos, la ocupan entera y al
