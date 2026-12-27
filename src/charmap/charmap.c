@@ -157,7 +157,7 @@ static void pane(HDC dc, int l, int r, int tx, int bl, LPCSTR text)
     SetRect(&rc, l + 1, PANE_T + 1, r - 1, PANE_B - 1);
     SetBkMode(dc, TRANSPARENT);
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
-    ExtTextOut(dc, l + tx, PANE_T + (LOWSCR ? 0 : 1), ETO_CLIPPED, &rc, text, lstrlen(text), NULL);
+    ExtTextOut(dc, l + tx, PANE_T + 1, ETO_CLIPPED, &rc, text, lstrlen(text), NULL);
 }
 
 /**

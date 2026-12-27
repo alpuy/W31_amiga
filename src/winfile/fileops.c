@@ -1384,6 +1384,13 @@ static void prot_init(HWND h, BOOL several)
     GetClientRect(h, &c);
     SetWindowText(b, "Amiga Protection");
     MoveWindow(b, q.left, q.top, c.right - 2 * q.left, q.bottom - q.top, FALSE);
+    if (GetDlgItem(h, 254)) {           /* Help, clear of the wider frame */
+        GetWindowRect(GetDlgItem(h, 254), &u);
+        ScreenToClient(h, (LPPOINT)&u.left);
+        ScreenToClient(h, (LPPOINT)&u.right);
+        if (u.bottom > q.top)
+            MoveWindow(GetDlgItem(h, 254), u.left, q.top - (u.bottom - u.top), u.right - u.left, u.bottom - u.top, FALSE);
+    }
     SetRect(&u, 0, 0, 100, 100);
     MapDialogRect(h, &u);
     y = MulDiv(q.top, 100, u.bottom);

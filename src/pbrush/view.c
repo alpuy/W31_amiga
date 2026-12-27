@@ -57,6 +57,15 @@ BOOL CALLBACK _export pos_proc(HWND d, UINT m, WPARAM w, LPARAM l)
         /* (3.1's: 516,3 on a 640-wide screen: 52 from its right edge) */
         SetWindowPos(d, 0, GetSystemMetrics(SM_CXSCREEN) - (r.right - r.left) - 52, 3, 0, 0,
                      SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+        if (GetSystemMetrics(SM_CYSCREEN) < 350) {      /* 240p: a row over the numbers */
+            HWND k;
+            SetWindowPos(d, 0, 0, 0, r.right - r.left, r.bottom - r.top + 1, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+            for (k = GetWindow(d, GW_CHILD); k; k = GetWindow(k, GW_HWNDNEXT)) {
+                GetWindowRect(k, &r);
+                ScreenToClient(d, (LPPOINT)&r);
+                SetWindowPos(k, 0, r.left, r.top + 1, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+            }
+        }
         return TRUE;
     }
     if (m == WM_CLOSE) {

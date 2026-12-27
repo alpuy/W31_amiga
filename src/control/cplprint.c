@@ -118,12 +118,12 @@ void printers_applet(HWND parent)
     HGLOBAL t;
     if (running)
         return;
-    dm_begin("Printers", 216, 96);
+    dm_begin("Printers", 216, 100);
     dm_item(0x82, "", ID_NOW, SS_LEFT | SS_NOPREFIX, 6, 6, 136, 10);
     DM_LABEL("Installed &Printers:", 6, 20, 100);
     dm_item(0x83, "", ID_LIST, WS_BORDER | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY, 6, 31, 130, 34);
     dm_item(0x82, "PDF Writer makes a .PDF file. Amiga Printer is the one of the Amiga's Printer preferences.",
-            -1, SS_LEFT | SS_NOPREFIX, 6, 70, 204, 20);
+            -1, SS_LEFT | SS_NOPREFIX, 6, 75, 204, 20);
     dm_item(0x80, "Close", IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, 146, 6, 64, 14);
     dm_item(0x80, "&Setup...", ID_SETUP, BS_PUSHBUTTON | WS_TABSTOP, 146, 23, 64, 14);
     dm_item(0x80, "S&et As Default", ID_SET, BS_PUSHBUTTON | WS_TABSTOP, 146, 40, 64, 14);

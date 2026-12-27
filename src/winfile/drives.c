@@ -265,7 +265,7 @@ static void paint(HWND w)
         /* centred between the last drive and the right edge, 6 down */
         r = rc;
         r.left = g_ndrives * g_dxdrive;
-        r.top = 6;
+        r.top = LOWH(6);
         DrawText(dc, t, -1, &r, DT_CENTER | DT_TOP | DT_SINGLELINE | DT_NOPREFIX);
     }
     SelectObject(dc, of);

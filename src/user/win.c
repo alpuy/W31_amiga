@@ -431,6 +431,13 @@ HWND create_window(DWORD exstyle, LPCSTR clsname, LPCSTR title, DWORD style,
                 cy = sysmet[SM_CYSCREEN] - y - sysmet[SM_CYICONSPACING];
                 if (c->style & CS_BYTEALIGNCLIENT)
                     cx -= (cx - 2 * fx) % 8;
+            } else {
+                /* a size of its own that would stick out of the screen:
+                   up and to the left, as far as there is room */
+                if (x + cx > sysmet[SM_CXSCREEN])
+                    x = sysmet[SM_CXSCREEN] > cx ? sysmet[SM_CXSCREEN] - cx : 0;
+                if (y + cy > sysmet[SM_CYSCREEN])
+                    y = sysmet[SM_CYSCREEN] > cy ? sysmet[SM_CYSCREEN] - cy : 0;
             }
         } else if (cx == CW_USEDEFAULT) {
             cx = sysmet[SM_CXSCREEN] * 3 / 4;

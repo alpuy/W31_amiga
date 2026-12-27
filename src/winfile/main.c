@@ -218,7 +218,7 @@ static void make_font(void)
         GetTextMetrics(dc, &tm);
         SelectObject(dc, of);
         ReleaseDC(NULL, dc);
-        g_dystatus = tm.tmHeight + LOWH(6);
+        g_dystatus = tm.tmHeight + (LOWSCR ? 4 : 6);
     }
 }
 
@@ -333,10 +333,10 @@ static void status_paint(HDC dc)
     SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
     t = l;
     InflateRect(&t, -1, -1);
-    ExtTextOut(dc, l.left + 3, bar.top + (LOWSCR ? 1 : 3), ETO_CLIPPED, &t, left, s_len(left), NULL);
+    ExtTextOut(dc, l.left + 3, bar.top + (LOWSCR ? 2 : 3), ETO_CLIPPED, &t, left, s_len(left), NULL);
     t = r;
     InflateRect(&t, -1, -1);
-    ExtTextOut(dc, r.left + 3, bar.top + (LOWSCR ? 1 : 3), ETO_CLIPPED, &t, right, s_len(right), NULL);
+    ExtTextOut(dc, r.left + 3, bar.top + (LOWSCR ? 2 : 3), ETO_CLIPPED, &t, right, s_len(right), NULL);
     SelectObject(dc, of);
 }
 

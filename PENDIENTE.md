@@ -93,8 +93,9 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Modos sin entrelazado (`DisplayID` en SYSTEM.INI): 15 kHz con la pantalla
       desplazable, Multiscan y DblPAL
 - [x] Escritorio que cabe entero en 240p (232 líneas en NTSC, 256 en PAL)
-- [ ] En 240p: Klondike se abre saliéndose de la pantalla, y en File Manager se
-      cortan la barra de estado y el nombre del disco
+- [x] Repaso de los programas y sus cuadros en 240p (232 líneas): Klondike se
+      salía de la pantalla; textos cortados en File Manager, Character Map y
+      Paintbrush
 - [x] Elegir el modo de pantalla desde el Panel de control (`Screen`), con
       prueba de 8 segundos, reinicio de Windows y rescate con el botón derecho
 - [ ] Panel de control: Fonts y Ports

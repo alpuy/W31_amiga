@@ -219,7 +219,7 @@ static void h_blit_wait(void) {}
 static long h_screen(SYSSCREEN *s)
 {
     planes = scrmem;
-    s->planes = planes, s->width = 640, s->height = lines = sc(33, (long)"low", 0, 0, 0, 0) ? 480 : 240, s->rowbytes = 80;
+    s->planes = planes, s->width = 640, s->height = lines = sc(33, (long)"low", 0, 0, 0, 0) ? 480 : sc(33, (long)"low2", 0, 0, 0, 0) ? 240 : 232, s->rowbytes = 80;
     s->chip = chipmem, s->chipsize = sizeof chipmem;
     return 1;
 }
