@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""mkhunk ELF OUT [RESOURCES] - an ELF linked at 0 with --emit-relocs as an
+"""mkhunk ELF OUT [RESOURCES [DESCRIPTION]] - an ELF linked at 0 with --emit-relocs as an
 AmigaDOS load file of one hunk: code and data, 32-bit relocations. A
 program's resources (tools/mkres.py) are appended with "W68E" and their
-offset. BSS is in the hunk's size (AmigaDOS clears nothing we count on:
+offset, before it a description ("W68D" and 60 bytes: a screen saver's name). BSS is in the hunk's size (AmigaDOS clears nothing we count on:
 the start-up does)."""
 import struct,sys
 d=open(sys.argv[1],'rb').read()
@@ -38,6 +38,8 @@ if r:
 o+=struct.pack('>I',0x3F2)
 if len(sys.argv)>3:
     res=open(sys.argv[3],'rb').read(); off=len(o); o+=res
-    o+=bytes(-len(o)&3)+struct.pack('>4sI',b'W68E',off)
+    o+=bytes(-len(o)&3)
+    if len(sys.argv)>4: o+=b'W68D'+sys.argv[4].encode('latin-1').ljust(60,b'\0')
+    o+=struct.pack('>4sI',b'W68E',off)
 open(sys.argv[2],'wb').write(o)
 print(f'{sys.argv[2]}: {len(img)} bytes, {top-len(img)} bss, {len(r)} relocs')

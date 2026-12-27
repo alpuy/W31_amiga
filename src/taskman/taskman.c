@@ -146,7 +146,8 @@ static void fill(HWND dlg)
     char title[80];
     int i;
     for (h = GetWindow(dlg, GW_HWNDFIRST); h; h = GetWindow(h, GW_HWNDNEXT)) {
-        if (h == dlg || !IsWindowVisible(h) || GetWindow(h, GW_OWNER))
+        if (h == dlg || !IsWindowVisible(h) || GetWindow(h, GW_OWNER) ||
+            (GetWindowLong(h, GWL_EXSTYLE) & 0x20000000L))     /* WS_EX_DESKICON */
             continue;
         if (!GetWindowText(h, title, sizeof title))
             continue;

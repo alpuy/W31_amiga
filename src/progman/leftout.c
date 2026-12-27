@@ -413,7 +413,7 @@ static BOOL show(LPCSTR key, LPCSTR path, const SYSFIND *f)
     }
     lo[i].icon = picture(path, lo[i].dir, lo[i].kind);
     placing = TRUE;
-    lo[i].h = CreateWindow(cls_left, t, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
+    lo[i].h = CreateWindowEx(WS_EX_DESKICON, cls_left, t, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
                            CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, g_hinst, NULL);
     if (!lo[i].h) {
         placing = FALSE;
@@ -515,7 +515,7 @@ static void can_make(void)
     if ((UINT)can_icon <= 1)
         can_icon = CopyIcon(g_hinst, LoadIcon(NULL, IDI_APPLICATION));
     placing = TRUE;
-    h = CreateWindow(cls_can, can_key, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
+    h = CreateWindowEx(WS_EX_DESKICON, cls_can, can_key, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
                      CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, g_hinst, NULL);
     if (h) {
         own_menu(h);

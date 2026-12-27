@@ -972,6 +972,17 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         HBRUSH b = p && p->hwndParent ? ((PCLS)NP0(p->cls))->hbrBackground :
                    (HBRUSH)(COLOR_BACKGROUND + 1);
         RECT r;
+        if (!p || !p->hwndParent) {     /* the desktop's, its wallpaper too */
+            DWORD org = SetBrushOrg((HDC)wp, 0, 0), o;
+            GetWindowRect(h, &r);
+            o = SetWindowOrg((HDC)wp, r.left, r.top);
+            GetClientRect(hwndDesktop, &r);
+            UnrealizeObject(sysbrush[COLOR_BACKGROUND]);
+            deskpap_paint((HDC)wp, &r);
+            SetWindowOrg((HDC)wp, LOWORD(o), HIWORD(o));
+            SetBrushOrg((HDC)wp, LOWORD(org), HIWORD(org));
+            return 1;
+        }
         GetClientRect(h, &r);
         b = sys_brush(b);
         if (b) {
@@ -1247,7 +1258,6 @@ LRESULT WINAPI __loadds DesktopWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         return 0;
     case WM_ERASEBKGND: {
         RECT r;
-        HBRUSH old;
         DWORD org;
         GetClientRect(h, &r);
         /* the pattern aligned with the screen: a cache DC can come with
@@ -1256,9 +1266,7 @@ LRESULT WINAPI __loadds DesktopWndProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
            changed from one repaint to the next (boot-test cpclose) */
         UnrealizeObject(sysbrush[COLOR_BACKGROUND]);
         org = SetBrushOrg((HDC)wp, 0, 0);
-        old = SelectObject((HDC)wp, sysbrush[COLOR_BACKGROUND]);
-        PatBlt((HDC)wp, r.left, r.top, r.right - r.left, r.bottom - r.top, PATCOPY);
-        SelectObject((HDC)wp, old);
+        deskpap_paint((HDC)wp, &r);
         SetBrushOrg((HDC)wp, LOWORD(org), HIWORD(org));
         deskver_paint((HDC)wp, &r);     /* w16's stamp; off: nothing */
         return 1;

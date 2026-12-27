@@ -1271,6 +1271,7 @@ static U32 a_ticks(void)
         basesec = tv[0] - 1;
     return (tv[0] - basesec) * 1000 + tv[1] / 1000;
 }
+static volatile U16 grabin, grabout;
 static void a_wait(long ms)
 {
     U32 ws = win ? 1UL << B(L(win, 86), 15) : 0, ts = 1UL << B(tport, 15);
@@ -1281,7 +1282,7 @@ static void a_wait(long ms)
     W(treq, 28) = 9;                    /* TR_ADDREQUEST */
     L(treq, 32) = ms / 1000, L(treq, 36) = (ms % 1000) * 1000;
     SetSignal(0, ts);
-    if (snd.ended)
+    if (snd.ended || grabout != grabin)
         return;
     SendIO(treq);
     Wait(ws | ts | 0x8000);             /* (exposed()'s) */
@@ -1886,6 +1887,87 @@ static long key(SYSEVENT *e, long code)
     e->type = SE_KEY, e->a = v, e->b = code, e->c = (upk ? 1 : 0) | ext;
     return 1;
 }
+/* ---- Alt+Tab, Alt+Esc, Alt+F4 and Ctrl+Esc in an Amiga program's window
+   among ours ----
+   The keyboard is that program's, so these are taken before Intuition sees
+   them (an input.device handler above its own), and with them all the keys
+   until our window is the active one: those are read before its messages. */
+static volatile U8 grabq[32];           /* raw key codes */
+static volatile long grabbing, grabask;
+static volatile U16 inputs;             /* counts what comes, whoever it is for */
+static U32 lastin;
+static U32 grabreq, grabport;
+static U8 grabint[24] __attribute__((aligned(4)));
+static void *selftask;
+static void grab(U32 c)
+{
+    if ((U16)(grabin - grabout) < 32)
+        grabq[grabin++ & 31] = (U8)c;
+}
+void key_hook(U32 e)
+{
+    long some = 0;
+    for (; e; e = L(e, 0)) {
+        U32 a, c = W(e, 6), q = W(e, 8);
+        if (B(e, 4) == 1 || B(e, 4) == 2)       /* a key, the mouse: ST_IDLE */
+            inputs++;
+        if (B(e, 4) != 1 || !win)               /* IECLASS_RAWKEY */
+            continue;
+        a = L(Int, 52);
+        if (grabbing && a == P(win))
+            grabbing = 0;
+        if (!grabbing) {
+            if (!((q & 0x10) && (c == 0x42 || c == 0x45 || c == 0x53)) && !((q & 8) && c == 0x45))
+                continue;
+            if (!a || L(a, 46) != P(scr) || ours(a))
+                continue;
+            grabbing = grabask = 1;
+            if (q & 3) grab(0x60);              /* what is down already */
+            if (q & 8) grab(0x63);
+            if (q & 0x10) grab(0x64);
+        }
+        if (!(q & 0x200))                       /* not a repeat */
+            grab(c);
+        B(e, 4) = 0;                            /* IECLASS_NULL */
+        some = 1;
+    }
+    if (some)
+        call(Exec, -324, 0x8000, 0, 0, 0, 0, P(selftask), 0);   /* Signal */
+}
+__asm__(
+"	.text\n	.globl keyhook\nkeyhook:	movem.l %d1-%d7/%a0-%a6,-(%sp)\n	move.l %a0,-(%sp)\n"
+"	jsr key_hook\n	addq.l #4,%sp\n	movem.l (%sp)+,%d1-%d7/%a0-%a6\n	move.l %a0,%d0\n	rts\n");
+extern void keyhook(void);
+static void grab_start(void)
+{
+    selftask = FindTask(0);
+    grabport = P(CreateMsgPort());
+    grabreq = grabport ? P(CreateIORequest(grabport, 48)) : 0;
+    if (!grabreq)
+        return;
+    if (OpenDevice("input.device", 0, grabreq)) {
+        DeleteIORequest(grabreq);
+        grabreq = 0;
+        return;
+    }
+    grabint[8] = 2, grabint[9] = 60;            /* NT_INTERRUPT; before Intuition's 50 */
+    L(grabint, 10) = P("Windows keys");
+    L(grabint, 18) = P(keyhook);
+    W(grabreq, 28) = 9, L(grabreq, 40) = P(grabint);        /* IND_ADDHANDLER */
+    DoIO(grabreq);
+}
+static void grab_stop(void)
+{
+    if (grabreq) {
+        W(grabreq, 28) = 10, L(grabreq, 40) = P(grabint);   /* IND_REMHANDLER */
+        DoIO(grabreq);
+        CloseDevice(grabreq);
+        DeleteIORequest(grabreq);
+    }
+    if (grabport)
+        DeleteMsgPort(grabport);
+    grabreq = grabport = 0;
+}
 static long apps_changed;
 static void apps_replies(void);
 static void apps_poll(void);
@@ -1949,6 +2031,18 @@ static long a_input(SYSEVENT *e)
             call(Int, -450, 0, 0, 0, 0, P(win), 0, 0);      /* ActivateWindow */
         }
     }
+    {
+        static U16 seen;
+        if (seen != inputs || L(Int, 60) != P(scr))         /* another screen: in use */
+            seen = inputs, lastin = a_ticks();
+    }
+    if (grabask) {
+        grabask = 0;
+        call(Int, -450, 0, 0, 0, 0, P(win), 0, 0);          /* ActivateWindow */
+    }
+    while (grabout != grabin)
+        if (key(e, grabq[grabout++ & 31]))
+            return 1;
     while (win && (m = GetMsg(L(win, 86))) != 0) {
         U32 c = L(m, 20);
         long code = W(m, 24), q = W(m, 26), x = (short)W(m, 32), y = (short)W(m, 34);
@@ -2874,6 +2968,8 @@ static long a_setting(long what, long a, long b)
 {
     if (what == ST_MODE)
         return !a || !call(Gfx, -798, a, 0, 0, 0, 0, 0, 0);     /* ModeNotAvailable */
+    if (what == ST_IDLE)
+        return grabreq ? a_ticks() - lastin : 0x7FFFFFFFL;
     if (what == ST_LINES)
         return mode_lines((U32 *)&a, b);
     if (what == ST_TEST)
@@ -2911,7 +3007,7 @@ static struct sysif S = { a_pool, a_alloc, a_free, a_log, a_ticks, a_wait, a_inp
     a_volume, a_exec, a_exit, a_flush, a_blit, a_blit_wait,
     a_disk, a_icon, a_setting, a_stat, a_likeness, a_setattr, a_sound, a_apps, a_cover };
 extern void kernel_main(struct sysif *s, const char *shell);
-void ami_run(void) { apps_patch(); open_patch(); kernel_main(&S, 0); }
+void ami_run(void) { grab_start(); apps_patch(); open_patch(); kernel_main(&S, 0); }
 
 static char again_name[140] = "PROGDIR:";
 U32 ami_init(void)
@@ -2984,6 +3080,7 @@ U32 ami_close(void)
     if (Dos) {
         sstop();
         open_unpatch();
+        grab_stop();
         apps_unpatch();
     }
     dclose();

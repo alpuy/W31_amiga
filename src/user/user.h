@@ -389,6 +389,8 @@ void nc_calcsize(PWND w, RECT *rc);
 
 /* ---- the desktop's version stamp (deskver.c; [w16] DesktopVersion) ---- */
 void deskver_init(void);
+BOOL deskpap_set(BOOL paper, BOOL ini, LPCSTR s);      /* deskpap.c */
+void deskpap_paint(HDC dc, const RECT *rc);
 void deskver_paint(HDC hdc, const RECT *rc);
 
 /* ---- menus (menu.c) ---- */

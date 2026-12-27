@@ -86,6 +86,7 @@ typedef struct {
 #define ST_MODE  3      /* a: a screen mode (0 the usual): 1 it is there */
 #define ST_LINES 4      /* a: a mode, b: Lines= (0 none): the desktop's lines */
 #define ST_TEST  5      /* a, b as ST_LINES: a picture in that mode for 8 s; 0 done */
+#define ST_IDLE  6      /* ms since a key or the mouse, the machine's programs' too */
 #define EXIT_RESTART 0x42       /* exit(): start again (ExitWindows' EW_RESTARTWINDOWS) */
 
 /* sound(): one sound at a time, from memory that stays until it ends */
@@ -120,6 +121,7 @@ typedef struct {
 #define SE_WINS   9     /* AP_WINS: something has changed */
 #define AP_WINS   4     /* p: SYSWIN[n]; how many. From the front to the back */
 #define AP_WCLOSE 5     /* window n (its serial) asked to close; 0 done */
+#define WS_EX_DESKICON 0x20000000UL     /* an icon of the desktop's: not a task for Alt+Tab and the Task List */
 #define WS_EX_AMIGA 0x40000000UL        /* a window of ours in such a one's place; its
                                            extra bytes: SYSPLACE */
 typedef struct {

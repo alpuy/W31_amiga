@@ -11,6 +11,7 @@
  * windows, timers and queue.
  */
 #include "user.h"
+#include "sysif.h"
 
 void free_window_dcs(HWND h);
 
@@ -532,6 +533,10 @@ void __far __pascal __loadds ss_timer_proc(HWND h, UINT msg, UINT id, DWORD time
         return;
     if ((GetWinFlags() & WF_ENHANCED) && K_ISWINOLDAPTASK(GetWindowTask(act)))
         return;
+    /* (an Amiga program's window or screen may be the one in use) */
+    if (sys->setting(ST_IDLE, 0, 0) <= (long)ss_timeout * 1000)
+        return;
+    sys->apps(AP_FRONT, 0, NULL, 0);        /* the keyboard for the saver */
     PostMessage(act, WM_SYSCOMMAND, SC_SCREENSAVE, 0);
     time_last_input = 0;
 }
@@ -657,6 +662,13 @@ static BOOL spi(UINT what, UINT ui, void __far *pv, UINT ini)
     case SPI_GETMENUDROPALIGNMENT: *w = 0; return TRUE;
     /* WIN.INI [windows] CoolSwitch, default 1; the set one kept, written
        with SPIF_UPDATEINIFILE (3.1, US43: "CoolSwitch=0") */
+    case SPI_SETDESKPATTERN: return deskpap_set(FALSE, ui == (UINT)-1, nopv ? NULL : (LPCSTR)pv);
+    case SPI_SETDESKWALLPAPER: {
+        BOOL r = deskpap_set(TRUE, FALSE, nopv ? NULL : (LPCSTR)pv);
+        if (r && !nopv && (ini & SPIF_UPDATEINIFILE))
+            WriteProfileString("desktop", "Wallpaper", (LPCSTR)pv);
+        return r;
+    }
     case SPI_GETFASTTASKSWITCH: *w = fast_switch(); return TRUE;
     case SPI_SETFASTTASKSWITCH:
         set_fast_switch(ui != 0);

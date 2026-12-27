@@ -13,5 +13,7 @@ python3 tools/mkwav.py hd/WINDOWS
 python3 tools/mkinfo.py hd/WINDOWS/TRASHCAN.INF trashcan
 for k in drawer tool project floppy disk screen; do python3 tools/mkico.py hd/WINDOWS/${k^^}.ICO $k; done
 cp $W16/assets/CONTROL.INI hd/WINDOWS/
+printf '\r\n[patterns]\r\n(None)=(None)\r\nDots=136 0 34 0 136 0 34 0\r\nGrey=85 170 85 170 85 170 85 170\r\nThatch=248 116 34 71 143 23 34 113\r\nDiagonal=17 34 68 136 17 34 68 136\r\nSquares=255 129 129 129 129 129 129 255\r\nWaves=0 97 146 12 0 97 146 12\r\nBricks=255 128 128 128 255 8 8 8\r\n' >> hd/WINDOWS/CONTROL.INI
+python3 tools/mkpaper.py hd/WINDOWS
 for g in MAIN ACCESSOR GAMES; do python3 $W16/tools/mkgrp.py -d $W16/build/dos progman/$g.txt hd/WINDOWS/$g.GRP; done
 printf '[Settings]\r\nWindow=40 8 600 400 1\r\ndisplay.drv=vga.drv\r\nOrder= 2 3 1\r\n\r\n[Groups]\r\nGroup1=C:\\WINDOWS\\MAIN.GRP\r\nGroup2=C:\\WINDOWS\\ACCESSOR.GRP\r\nGroup3=C:\\WINDOWS\\GAMES.GRP\r\n' > hd/WINDOWS/PROGMAN.INI

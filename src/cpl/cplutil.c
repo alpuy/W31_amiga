@@ -100,6 +100,14 @@ BOOL cpl_ne_desc(const char *path, char *buf, int size)
             }
         }
     }
+    if (!ok) {                          /* ours (tools/mkhunk.py): the text before the last 8 bytes */
+        _llseek(f, -72, 2);
+        if (_lread(f, hdr, 64) == 64 && hdr[0] == 'W' && hdr[1] == '6' && hdr[2] == '8' && hdr[3] == 'D') {
+            hdr[63] = 0;
+            lstrcpyn(buf, (LPSTR)hdr + 4, size);
+            ok = TRUE;
+        }
+    }
     _lclose(f);
     return ok;
 }

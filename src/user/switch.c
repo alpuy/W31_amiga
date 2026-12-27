@@ -126,6 +126,7 @@ static BOOL in_ring(HWND t)
     PWND w = valid_wnd(t);
     PWND p;
     if (!w || t == hwndSwitch || w->hwndParent != hwndDesktop || w->hwndOwner ||
+        (w->exstyle & WS_EX_DESKICON) ||
         !(w->style & WS_VISIBLE) || ((PCLS)NP0(w->cls))->atom == 32772)
         return FALSE;
     p = valid_wnd(GetLastActivePopup(t));

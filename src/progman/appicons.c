@@ -150,7 +150,7 @@ void appicons_update(void)
             break;
         it[k].serial = a.serial, it[k].kind = a.kind, it[k].seen = TRUE;
         it[k].icon = picture(a.serial, a.kind);
-        it[k].h = CreateWindow(cls_app, a.text[0] ? a.text : "Amiga", WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
+        it[k].h = CreateWindowEx(WS_EX_DESKICON, cls_app, a.text[0] ? a.text : "Amiga", WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
                                CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, g_hinst, NULL);
         if (!it[k].h) {
             DestroyIcon(it[k].icon);
@@ -312,7 +312,7 @@ void disks_update(void)
         if ((UINT)c <= 1)
             c = CopyIcon(g_hinst, LoadIcon(NULL, IDI_APPLICATION));
         dk[d].icon = c;
-        dk[d].h = CreateWindow(cls_disk, label, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
+        dk[d].h = CreateWindowEx(WS_EX_DESKICON, cls_disk, label, WS_OVERLAPPEDWINDOW | WS_MINIMIZE,
                                CW_USEDEFAULT, 0, CW_USEDEFAULT, 0, NULL, NULL, g_hinst, NULL);
         if (!dk[d].h) {
             DestroyIcon(c);
@@ -546,6 +546,10 @@ LRESULT CALLBACK __export AmigaWinProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             placing = FALSE;
             k_sys()->apps(AP_FRONT, 0, NULL, 0);
             return r;
+        case SC_TASKLIST:               /* another's window is about to come */
+        case SC_SCREENSAVE:
+            k_sys()->apps(AP_FRONT, 0, NULL, 0);
+            return DefWindowProc(h, msg, wp, lp);
         case SC_SIZE:
             if (!(aw[i].w.flags & 2))
                 break;
