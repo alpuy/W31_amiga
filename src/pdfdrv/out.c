@@ -281,7 +281,7 @@ void page_end(LPPDEV p)
                 ref(p, i);
         out_str(p, "]\n/Resources << /ProcSet [/PDF /Text /ImageB /ImageC /ImageI]\n/Font <<");
         for (i = 0; i < NFONTS; i++) {
-            if (!(p->fonts & 1 << i))
+            if (!(p->fonts & 1L << i))
                 continue;
             out_str(p, " /F");
             out_int(p, i);
@@ -299,6 +299,72 @@ void page_end(LPPDEV p)
     }
 }
 
+/* a TrueType font: its dictionary, its descriptor and its file */
+static void tt_out(LPPDEV p, short id, const TTPDF *t)
+{
+    short d = obj_new(p, OK_OTHER), f = d ? obj_new(p, OK_OTHER) : 0, len = f ? obj_new(p, OK_OTHER) : 0, i;
+    int h;
+    WORD n, g;
+    LPSTR b;
+    if (!len)
+        return;
+    obj_begin(p, id);
+    out_str(p, "<< /Type /Font /Subtype /TrueType /BaseFont /");
+    out_str(p, t->ps);
+    out_str(p, t->symbol ? "" : " /Encoding /WinAnsiEncoding");
+    out_str(p, "\n/FontDescriptor ");
+    ref(p, d);
+    out_str(p, "\n/FirstChar 32 /LastChar 255 /Widths [");
+    for (i = 32; i < 256; i++) {
+        out_int(p, t->w[i]);
+        if (i % 16 == 15)
+            out_str(p, "\n");
+    }
+    out_str(p, "] >>\nendobj\n");
+    obj_begin(p, d);
+    out_str(p, "<< /Type /FontDescriptor /FontName /");
+    out_str(p, t->ps);
+    out_str(p, " /Flags ");
+    out_int(p, (t->symbol ? 4 : 32) | (t->fixed ? 1 : 0) | (t->italic ? 64 : 0));
+    out_str(p, "\n/FontBBox [");
+    for (i = 0; i < 4; i++)
+        out_int(p, t->box[i]);
+    out_str(p, "] /ItalicAngle ");
+    out_int(p, t->angle);
+    out_str(p, "/Ascent ");
+    out_int(p, t->asc);
+    out_str(p, "/Descent ");
+    out_int(p, -t->desc);
+    out_str(p, "/CapHeight ");
+    out_int(p, t->asc * 3L / 4);
+    out_str(p, "/StemV ");
+    out_int(p, t->weight >= 600 ? 140 : 80);
+    out_str(p, "/FontFile2 ");
+    ref(p, f);
+    out_str(p, ">>\nendobj\n");
+    obj_begin(p, f);
+    h = _lopen(t->path, 0);
+    out_str(p, "<< /Length1 ");
+    out_int(p, h >= 0 ? _llseek(h, 0, 2) : 0);
+    out_str(p, "/Length ");
+    out_int(p, len);
+    out_str(p, "0 R >>\nstream\n");
+    p->stream = p->at;
+    g = h >= 0 ? GlobalAlloc(2, 16384) : 0;
+    b = g ? GlobalLock(g) : 0;
+    if (b) {
+        _llseek(h, 0, 0);
+        while ((n = _lread(h, b, 16384)) != 0 && n != 0xFFFF && !p->aborted)
+            out_bytes(p, b, n);
+        GlobalUnlock(g);
+    }
+    if (g)
+        GlobalFree(g);
+    if (h >= 0)
+        _lclose(h);
+    stream_end(p);
+}
+
 void doc_end(LPPDEV p)
 {
     short i, n = 0;
@@ -307,8 +373,12 @@ void doc_end(LPPDEV p)
     char t[21];
     int k;
     for (i = 0; i < NFONTS; i++) {
-        if (!(p->fonts & 1 << i))
+        if (!(p->fonts & 1L << i))
             continue;
+        if (i >= NBASE) {
+            tt_out(p, O_FONT + i, font_tt(i));
+            continue;
+        }
         obj_begin(p, O_FONT + i);
         out_str(p, "<< /Type /Font /Subtype /Type1 /BaseFont /");
         out_str(p, font_name(i));

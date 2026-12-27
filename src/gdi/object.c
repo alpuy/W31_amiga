@@ -264,8 +264,12 @@ int obj_type(HANDLE h)
     return m ? (m & MAGIC_MASK) - MAGIC_BASE : 0;
 }
 
+void dc_object_gone(HANDLE h);
 void obj_free(HANDLE h)
 {
+    WORD k = obj_magic(h) & MAGIC_MASK;
+    if (k == PEN_MAGIC || k == BRUSH_MAGIC || k == FONT_MAGIC)
+        dc_object_gone(h);
     if (gdi_extended) {
         XP body;
         OBJSTUB NEAR *s = stub_of(h, &body);

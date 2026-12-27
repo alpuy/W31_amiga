@@ -193,6 +193,22 @@ void dc_brush_changed(HBRUSH h)
             dc->hPBrushOf = 0;
 }
 
+/* a pen, brush or font goes: its handle may be the next one's, which the
+   DCs that realized it would take for the same */
+void dc_object_gone(HANDLE h)
+{
+    HDC l;
+    LPDC dc;
+    for (l = dcs; l && (dc = dc_get(l)) != 0; l = dc->hLink) {
+        if (dc->hPPenOf == h)
+            dc->hPPenOf = 0;
+        if (dc->hPBrushOf == h)
+            dc->hPBrushOf = 0;
+        if (dc->hFontOf == h)
+            dc->hFontOf = 0;
+    }
+}
+
 /* a palette device: the palette h was selected or realized again: the
    DCs using it map their colours, pens and brushes again */
 void dc_palette_changed(HPALETTE h)

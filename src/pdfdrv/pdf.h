@@ -9,17 +9,21 @@
  *
  * Every font asked for is one of the driver's: PDF's standard fonts, which
  * every viewer has (Helvetica, Times, Courier in four styles, Symbol,
- * ZapfDingbats), so that text stays text. */
+ * ZapfDingbats), so that text stays text; or a TrueType font there is, put
+ * in the file whole. */
 #ifndef PDF_H
 #define PDF_H
 #include "ddk.h"
 #include "devmode.h"
+#include "ttpdf.h"
 
 #define RES 300
 #define MARGIN_X 72                     /* the unprintable edge, as the PostScript driver's */
 #define MARGIN_Y 42
 
-#define NFONTS 14                       /* HELV + bold + 2 italic, TIMES.., COUR.., 12 Symbol, 13 Dingbats */
+#define NTT 8                           /* and as many TrueType ones, embedded */
+#define NBASE 14
+#define NFONTS (NBASE + NTT)                       /* HELV + bold + 2 italic, TIMES.., COUR.., 12 Symbol, 13 Dingbats */
 #define O_CATALOG 1                     /* the objects of fixed numbers */
 #define O_PAGES   2
 #define O_INFO    3
@@ -51,7 +55,7 @@ typedef struct {
     short nobj, robj;
     short pfirst;                       /* the page's first object */
     DWORD stream;                       /* where the open stream's data began */
-    WORD fonts;                         /* a bit for each used */
+    DWORD fonts;                        /* a bit for each used */
     WORD nbuf;
     char buf[2048];
 } PDEV;
@@ -111,6 +115,7 @@ BOOL page_need(LPPDEV p);
 /* text.c */
 short font_width(short font, BYTE ch);
 const char *font_name(short font);
+TTPDF *font_tt(short font);
 /* setup.c */
 #define NPAPERS 6
 typedef struct {
@@ -132,6 +137,10 @@ short WINAPI CloseJob(short job);
 short WINAPI DeleteJob(short job, short flags);
 int WINAPI lstrlen(LPCSTR s);
 LPSTR WINAPI lstrcpy(LPSTR d, LPCSTR s);
+WORD WINAPI _lread(int h, LPVOID b, WORD n);
+int WINAPI _lopen(LPCSTR s, int m);
+int WINAPI _lclose(int h);
+long WINAPI _llseek(int h, long at, int from);
 int WINAPI lstrcmpi(LPCSTR a, LPCSTR b);
 WORD WINAPI GlobalAlloc(WORD f, DWORD n);
 WORD WINAPI GlobalReAlloc(WORD h, DWORD n, WORD f);

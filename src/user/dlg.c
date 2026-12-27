@@ -908,6 +908,9 @@ HWND WINAPI GetNextDlgTabItem(HWND dlg, HWND c, BOOL prev)
 {
     HWND s, best = 0, first = 0, last = 0;
     BOOL after = FALSE;
+    /* (a combo box's edit control: the combo box is the dialog's item) */
+    while (c && c != dlg && (s = GetParent(c)) != 0 && s != dlg)
+        c = s;
     for (s = GetWindow(dlg, GW_CHILD); s; s = GetWindow(s, GW_HWNDNEXT)) {
         LONG st = GetWindowLong(s, GWL_STYLE);
         BOOL ok = (st & WS_TABSTOP) && (st & WS_VISIBLE) && !(st & WS_DISABLED);

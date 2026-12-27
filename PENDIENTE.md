@@ -106,10 +106,11 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       Paintbrush
 - [x] Elegir el modo de pantalla desde el Panel de control (`Screen`), con
       prueba de 8 segundos, reinicio de Windows y rescate con el botón derecho
-- [ ] Panel de control: Fonts y Ports
+- [x] Panel de control: Fonts (`src/control/cplfonts.c`)
+- [ ] Panel de control: Ports
 - [x] Salvapantallas (cinco), fondos de escritorio y tramas, en Desktop
-- [ ] En Desktop, Tab no pasa por Delay, Wallpaper ni Icons (así viene de w16);
-      se llega con Alt+letra o con el ratón
+- [x] En Desktop y Font, Tab no pasaba por todos los campos (así viene de w16):
+      desde una lista combinada volvía al primero
 
 ## Workbench
 
@@ -131,7 +132,11 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       datos), grabar, MIDI, MCI y Media Player
 - [x] Ayuda: visor de archivos .HLP (de Windows 3.0 y 3.1) y textos propios de los
       programas (`help/*.txt`, `tools/help.sh`). No imprime ni llama a DLL
-- [ ] Fuentes TrueType
+- [x] Fuentes TrueType: las Liberation, y las que se añadan. Los anchos de cada
+      tamaño se guardan junto a la fuente (`.TTW`; los incluidos los hace
+      `tools/ttw.sh`), y PDF Writer las mete en el archivo
+- [ ] Usar los `.FON` originales de un PC
+- [ ] TrueType: en 240p los anchos no llevan los ajustes de la fuente
 - [ ] Textos en español
 - [ ] Objetos OLE, red y ventana de MS-DOS
 - [x] Reversi: letras del tablero cortadas y ventana fuera de la pantalla

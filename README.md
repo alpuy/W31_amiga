@@ -60,6 +60,7 @@ Hacen falta:
 tools/build.sh   # núcleo y bibliotecas: out/Win
 tools/all.sh     # los programas: hd/WINDOWS/*.EXE
 tools/hd.sh      # recursos, fuentes y grupos
+tools/ttw.sh     # anchos de las fuentes TrueType (tras build.sh y hd.sh)
 tools/native.sh  # Arranque, Amiga Shell, Restart
 tools/pack.sh    # out/Windows31-Amiga.lha y .zip
 tools/hdf.sh     # out/Windows31-boot.hdf (necesita amitools)

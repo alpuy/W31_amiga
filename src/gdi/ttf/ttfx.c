@@ -47,11 +47,15 @@ static ttfx_i32 ttfx__abs(ttfx_i32 v)
 /* a * b as an unsigned 64-bit value */
 static void ttfx__mul64(ttfx_u32 a, ttfx_u32 b, ttfx_u32 *hi, ttfx_u32 *lo)
 {
+#ifdef __mc68020__
+    __asm__("mulu.l %3,%0:%1" : "=d"(*hi), "=d"(*lo) : "1"(a), "d"(b));
+#else
     ttfx_u32 al = a & 0xFFFF, ah = a >> 16, bl = b & 0xFFFF, bh = b >> 16;
     ttfx_u32 ll = al * bl, lh = al * bh, hl = ah * bl, hh = ah * bh;
     ttfx_u32 mid = (ll >> 16) + (lh & 0xFFFF) + (hl & 0xFFFF);
     *lo = (ll & 0xFFFF) | (mid << 16);
     *hi = hh + (lh >> 16) + (hl >> 16) + (mid >> 16);
+#endif
 }
 
 /* (hi:lo) / c, the quotient less than 2^32 (hi < c) */
@@ -63,6 +67,12 @@ static ttfx_u32 ttfx__div64(ttfx_u32 hi, ttfx_u32 lo, ttfx_u32 c, ttfx_u32 *rem)
         *rem = lo % c;
         return lo / c;
     }
+#ifdef __mc68020__
+    if (hi < c) {
+        __asm__("divu.l %4,%0:%1" : "=d"(*rem), "=d"(q) : "0"(hi), "1"(lo), "d"(c));
+        return q;
+    }
+#endif
     for (i = 0; i < 32; i++) {
         ttfx_u32 carry = hi >> 31;
         hi = (hi << 1) | (lo >> 31);

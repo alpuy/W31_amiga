@@ -234,9 +234,18 @@ IMPRIMIR Y PDF
   y el archivo entero tiene que caber en la memoria.
 
 PANEL DE CONTROL (grupo Main)
-  Color, Mouse, Desktop, Keyboard, Printers, International, Sound, Date/Time
-  y Screen (el modo de pantalla). Date/Time cambia el reloj del Amiga. El
+  Color, Fonts, Mouse, Desktop, Keyboard, Printers, International, Sound,
+  Date/Time y Screen (el modo de pantalla). Date/Time cambia el reloj del Amiga. El
   teclado y el raton del Amiga vuelven a como estaban al salir de Windows.
+
+FUENTES TRUETYPE
+  Letras nitidas a cualquier tamano en Write, Paintbrush y los demas, y al
+  imprimir. Vienen las Liberation (Sans, Serif y Mono), que hacen de Arial,
+  Times New Roman y Courier New. Para poner otras: Control Panel > Fonts >
+  Add, y elige los archivos .TTF. En PDF Writer van dentro del .PDF.
+  En un A1200 sin acelerar, un tamano nuevo tarda menos de un segundo por
+  linea con las incluidas; con las que anadas, unos cuatro segundos mas la
+  primera vez que se usa cada tamano. No valen los .FON de un PC.
 
 AYUDA
   F1, o el menu Help de cada programa. Los botones Help de los cuadros llevan
@@ -254,8 +263,7 @@ PROGRAMAS INCLUIDOS (compilados para 68020)
 LIMITES
   - NO ejecuta programas .EXE de Windows: son codigo x86. Solo los
     recompilados para este port y los programas nativos de Amiga.
-  - Faltan: impresion, grabar sonido, MIDI, fuentes
-    TrueType, objetos OLE, red y ventana de MS-DOS.
+  - Faltan: grabar sonido, MIDI, objetos OLE, red y ventana de MS-DOS.
   - Los textos estan en ingles.
   - En un 68020 sin acelerar, abrir ventanas y menus se nota lento.
   - WHDLoad: probado con dos juegos (3.1 y 3.2); ninguno de los que piden la

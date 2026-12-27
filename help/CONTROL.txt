@@ -4,6 +4,7 @@ title: Control Panel Help
 == contents 5040 6001 : Control Panel Help Contents : contents
 Control Panel changes how your computer looks and works. Double-click an icon, or choose its name from the Settings menu.
 * [Color](color): the colors of windows and the desktop
+* [Fonts](fonts): the letters that programs can use
 * [Mouse](mouse): its speed and its buttons
 * [Desktop](desktop): background, screen saver and spacing
 * [Keyboard](keyboard): how fast keys repeat
@@ -95,8 +96,19 @@ Select it and choose Set As Default. Programs with a Print Setup command can als
 -- Setup
 Paper size, orientation and copies. For PDF Writer, Show the file when it is ready opens PDF Viewer after printing.
 
-== other 5002 5004 8019 8033 8036 : Not Available : fonts;ports
-This version has no ports or TrueType fonts to set.
+== fonts 5002 : Fonts : fonts;TrueType;add a font;remove a font
+TrueType fonts are sharp at any size, on the screen and on paper. The Liberation fonts come with this version: they stand for Arial, Times New Roman and Courier New.
+Choose a font from the list to see a sample.
+- Add
+Choose the drive and the directory with the .TTF files, then the fonts. With Copy Fonts checked they are copied to the hard disk; leave it checked for fonts on a floppy disk. The first use of each size of a font that you add takes some seconds; the next time it is quick.
+- Remove
+Takes the font out of the list, and its file off the disk if you check Delete Font File From Disk. Do not remove MS Sans Serif: the dialog boxes use it.
+- TrueType
+Turns TrueType fonts off or on, or shows programs only those.
+A .FON file from a PC cannot be added.
+
+== other 5004 8033 8036 : Not Available : ports
+This version has no ports to set.
 
 == leave 5051 : Exit : exit
 Closes Control Panel. What you have changed stays.

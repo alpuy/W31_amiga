@@ -34,6 +34,7 @@
  */
 #include "gdi.h"
 #include "ttf/ttfx.h"
+#include "ttpdf.h"
 
 BYTE tt_enabled = 1;
 /* the autohinter's flags (gdi/ttf/ttfhint.c: TTFX_HINT_*), SYSTEM.INI
@@ -257,11 +258,8 @@ static void tt_bc_forget(XP xt)
 /* a .FOT's FONTDIR entry: TrueType if the module has the resource naming
    its .TTF and that file is found (OpenFile's search: the current
    directory, the Windows and System directories, the PATH) */
-int tt_dirent(XP xf, HINSTANCE h)
+int tt_dirent(XP xf, const char *p)
 {
-    HRSRC r = FindResource(h, MAKEINTRESOURCE(1), MAKEINTRESOURCE(RT_TTNAME));
-    HGLOBAL g;
-    const char __far *p;
     char name[128];
     BYTE of[136];
     WORD em;
@@ -269,14 +267,9 @@ int tt_dirent(XP xf, HINSTANCE h)
     XP xt;
     LPTTFILE t;
     LPFONT f;
-    if (!r || !(g = LoadResource(h, r)))
-        return 0;
-    p = LockResource(g);
     for (i = 0; p && i < (int)sizeof name - 1 && p[i]; i++)
         name[i] = p[i];
     name[i] = 0;
-    GlobalUnlock(g);
-    FreeResource(g);
     em = SetErrorMode(0x8000);
     fh = OpenFile(name, of, 0x4000);    /* OF_EXIST: the full path */
     SetErrorMode(em);
@@ -521,6 +514,75 @@ static int tt_width(LPTTFILE t, WORD g, WORD ppem, ttfx_i32 hrec, ttfx_scale sx,
     return rnd(adv, ppem, t->upem);
 }
 
+/* The port: the hinted widths take an unaccelerated A1200 four seconds a
+   size, every glyph's program run for them. They are kept beside the .TTF,
+   in a .TTW made the first time (the fonts that come with it have theirs
+   filled already): its head, then for each size up to TTW_SIZES a record, 1
+   and the widths, or 0. Sizes above, and those not as wide as high, have
+   the scaled ones. */
+#define TTW_SIZES 128
+#define TTW_REC 232
+#define TTW_HEAD 16
+static int ttw_open(LPTTFILE t, int make)
+{
+    char p[132];
+    DWORD h[TTW_HEAD / 4], want[TTW_HEAD / 4];
+    int l = lstrlen(t->path), fh, i;
+    if (l < 5 || t->path[l - 4] != '.')
+        return -1;
+    mem_copy(p, t->path, l + 1);
+    p[l - 1] = p[l - 1] == 'f' ? 'w' : 'W';
+    want[0] = 0x54545731UL;             /* TTW1 */
+    want[1] = ttfx_U32(&ttf, ttf.head + 8);     /* the .TTF's own check sum */
+    want[2] = tt_hint;
+    want[3] = 0;
+    fh = _lopen(p, make ? 2 : 0);
+    if (fh >= 0) {
+        if (_lread(fh, h, TTW_HEAD) == TTW_HEAD) {
+            for (i = 0; i < TTW_HEAD / 4 && h[i] == want[i]; i++)
+                ;
+            if (i == TTW_HEAD / 4)
+                return fh;
+        }
+        _lclose(fh);
+    }
+    if (!make)
+        return -1;
+    fh = _lcreat(p, 0);
+    if (fh >= 0) {
+        HGLOBAL g = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, TTW_HEAD + (DWORD)TTW_SIZES * TTW_REC);
+        BYTE *q = g ? GlobalLock(g) : 0;
+        WORD n = TTW_HEAD + TTW_SIZES * TTW_REC;
+        if (q) {
+            mem_copy(q, want, TTW_HEAD);
+            i = _lwrite(fh, q, n) == n;
+            GlobalUnlock(g);
+        } else
+            i = 0;
+        if (g)
+            GlobalFree(g);
+        if (i)
+            return fh;
+        _lclose(fh);
+    }
+    return -1;
+}
+
+/* a size's record: read, or written */
+static int ttw_rec(LPTTFILE t, WORD ppem, BYTE *rec, int write)
+{
+    long at = TTW_HEAD + (long)ppem * TTW_REC;
+    WORD em = SetErrorMode(0x8001);     /* (a disk that cannot be written: no matter) */
+    int fh = ttw_open(t, write), ok = 0;
+    if (fh >= 0) {
+        if (_llseek(fh, at, 0) == at)
+            ok = (write ? _lwrite(fh, rec, TTW_REC) : _lread(fh, rec, TTW_REC)) == TTW_REC && rec[0] == 1;
+        _lclose(fh);
+    }
+    SetErrorMode(em);
+    return ok;
+}
+
 /* A size as the driver gets it: a 3.x font in a global block of its own,
    as font_scale's scaled copies (font.c): FONTINFO at 42h, the character
    table at 94h (width, 32-bit offset), the face, the bits at an even
@@ -543,12 +605,20 @@ LPFONTINFO tt_info(XP xs)
     int arena = 0;
     ttfx_scale sy = 0, sx = 0;
     ttfx_i32 hrec;
+    BYTE rec[TTW_REC];
+    int kept = 0;
+    BOOL hinted = (tt_hint & (TT_HINT_WIDTHS | TTFX_HINT_BYTECODE)) == (TT_HINT_WIDTHS | TTFX_HINT_BYTECODE) &&
+                  s->sx != 2 && ppem < TTW_SIZES && xp == ppem;
     if (!tt_open(t))
         return 0;
     tt_load(t);
+    n = s->last - s->first + 2;
+    if (hinted && tt_hdmx(t, ppem))
+        hinted = FALSE;                 /* (the font has them itself) */
+    if (hinted && n < TTW_REC && ttw_rec(t, ppem, rec, 0))
+        kept = 1;
     /* hinted widths: the size's bytecode state (made now: fpgm, prep) */
-    if ((tt_hint & (TT_HINT_WIDTHS | TTFX_HINT_BYTECODE)) == (TT_HINT_WIDTHS | TTFX_HINT_BYTECODE) &&
-        s->sx != 2 && arena_get()) {
+    if (hinted && !kept && arena_get()) {
         arena = 1;
         sy = ttfx_ScaleForMappingEmToPixels(&ttf, ppem);
         sx = s->xppem ? ttfx_ScaleForMappingEmToPixels(&ttf, s->xppem) : sy;
@@ -615,12 +685,24 @@ LPFONTINFO tt_info(XP xs)
     hrec = xp == ppem ? tt_hdmx(t, ppem) : 0;   /* (found once: the same for every glyph) */
     for (i = 0; i < n; i++) {
         WORD c = i < n - 1 ? first + i : first + dfbreak;      /* (the last: the break) */
-        int w = tt_width(t, tt_glyph(t, (BYTE)c), xp, hrec, sx, sy);
+        int w = kept ? rec[1 + i] : tt_width(t, tt_glyph(t, (BYTE)c), xp, hrec, sx, sy);
         if (w < 0)
             w = 0;
+        if (!kept) {
+            if (w > 255 || n >= TTW_REC)
+                hinted = FALSE;
+            else
+                rec[1 + i] = (BYTE)w;
+        }
         *(WORD __far *)(q + 0x94 + i * 6) = (WORD)w;
         *(DWORD __far *)(q + 0x94 + i * 6 + 2) = off;
         off += (DWORD)((w + 7) >> 3) * (WORD)(a + d);
+    }
+    if (hinted && !kept && bch) {
+        rec[0] = 1;
+        for (i = n; i < TTW_REC - 1; i++)
+            rec[1 + i] = 0;
+        ttw_rec(t, ppem, rec, 1);
     }
     size = off;
     *(DWORD __far *)(q + 2) = size;
@@ -1654,21 +1736,20 @@ static const char fot_msg[] = "w16 TrueType font resource, not a program.\r\n$";
    empty device name, the family name, the full name and the style
    (name records 1, 4 and 2). w16's DOS stub is its own. UNVERIFIED:
    fHidden (not stored), and the header fields no program reads. */
-BOOL GDIAPI CreateScalableFontResource(WORD hidden, LPCSTR fot, LPCSTR ttfile, LPCSTR curpath)  /* GDI.310 */
+static HGLOBAL fot_make(LPCSTR fot, LPCSTR ttfile, LPCSTR curpath, WORD *size)
 {
     TTFILE t;
     HGLOBAL hb;
     BYTE __far *b, __far *ne, __far *rt, __far *e, __far *q;
     char family[64], full[64], style[64], module[9];
     WORD i, k, off, fdir, fdlen, ttlen, nr;
-    int fh, panose1, panose3, fixed;
+    int panose1, panose3, fixed;
     long o;
     LPCSTR base;
-    (void)hidden;
     /* (a name of 128 characters or more is no path DOS can open, and the
        .FOT's 600h bytes have no room for it) */
     if (!fot || !ttfile || lstrlen(ttfile) >= 128)
-        return FALSE;
+        return 0;
     mem_set(&t, 0, sizeof t);
     k = 0;
     if (curpath)
@@ -1679,7 +1760,7 @@ BOOL GDIAPI CreateScalableFontResource(WORD hidden, LPCSTR fot, LPCSTR ttfile, L
     for (i = 0; ttfile[i] && k < 127; i++)
         t.path[k++] = ttfile[i];
     if (!tt_open(&t))
-        return FALSE;
+        return 0;
     tt_load(&t);
     hb = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, FOT_SIZE);
     b = hb ? GlobalLock(hb) : 0;
@@ -1687,7 +1768,7 @@ BOOL GDIAPI CreateScalableFontResource(WORD hidden, LPCSTR fot, LPCSTR ttfile, L
         if (hb)
             GlobalFree(hb);
         tt_close();
-        return FALSE;
+        return 0;
     }
     tt_name(1, family, sizeof family);
     tt_name(4, full, sizeof full);
@@ -1827,11 +1908,139 @@ BOOL GDIAPI CreateScalableFontResource(WORD hidden, LPCSTR fot, LPCSTR ttfile, L
     fdlen = (WORD)((q - (b + fdir) + 15) & ~15);
     put16(rt + 12, fdlen >> 4);
     tt_close();
+    GlobalUnlock(hb);
+    *size = fdir + fdlen;
+    return hb;
+}
+
+BOOL GDIAPI CreateScalableFontResource(WORD hidden, LPCSTR fot, LPCSTR ttfile, LPCSTR curpath)  /* GDI.310 */
+{
+    WORD n;
+    int fh;
+    BOOL ok;
+    HGLOBAL hb = fot_make(fot, ttfile, curpath, &n);
+    (void)hidden;
+    if (!hb)
+        return FALSE;
     fh = _lcreat(fot, 0);
-    k = fh >= 0 && _lwrite(fh, b, fdir + fdlen) == fdir + fdlen;
+    ok = fh >= 0 && _lwrite(fh, GlobalLock(hb), n) == n;
     if (fh >= 0)
         _lclose(fh);
     GlobalUnlock(hb);
     GlobalFree(hb);
-    return k;
+    return ok;
+}
+
+/* The port: a .FOT is no module here, whose files have their resources in the
+   68000's order (tools/mkres.py), but is read as it is: Windows' own, or
+   CreateScalableFontResource's. The same is made in memory for a .TTF that is
+   named itself. @return the block, 0: neither; *dir its FONTDIR's entry, *name
+   the .TTF's name (offsets) */
+#define FOT_MOST 4096
+static WORD le16(const BYTE *p) { return p[0] | p[1] << 8; }
+HGLOBAL tt_fot(LPCSTR file, WORD *dir, WORD *name)
+{
+    int l = lstrlen(file), fh;
+    HGLOBAL h;
+    BYTE *b;
+    WORD n = 0, ne, rt, sh, k;
+    *dir = *name = 0;
+    if (l < 5 || file[l - 4] != '.')
+        return 0;
+    if (!str_icmp(file + l - 4, ".TTF"))
+        h = fot_make(file, file, 0, &n);
+    else if (!str_icmp(file + l - 4, ".FOT")) {
+        BYTE of[136];
+        WORD em = SetErrorMode(0x8000);
+        fh = OpenFile(file, of, 0x0040);
+        SetErrorMode(em);
+        if (fh < 0)
+            return 0;
+        h = GlobalAlloc(GMEM_MOVEABLE | GMEM_ZEROINIT, FOT_MOST + 16);
+        if (h) {
+            n = _lread(fh, GlobalLock(h), FOT_MOST);
+            GlobalUnlock(h);
+        }
+        _lclose(fh);
+    } else
+        return 0;
+    if (!h)
+        return 0;
+    b = GlobalLock(h);
+    if (n != 0xFFFF && n > 0x100 && b[0] == 'M' && b[1] == 'Z' && (ne = le16(b + 0x3C)) < n - 0x40 && b[ne] == 'N' && b[ne + 1] == 'E') {
+        rt = ne + le16(b + ne + 0x24);
+        if (rt < n - 2) {
+            sh = le16(b + rt) & 15;
+            for (rt += 2; rt + 20 <= n && (k = le16(b + rt)) != 0; rt += 8 + 12 * le16(b + rt + 2)) {
+                DWORD at = (DWORD)le16(b + rt + 8) << sh;
+                if (at + 4 < n && k == 0x8007 && at + 120 < n)
+                    *dir = (WORD)at + 4;        /* (after the count and the number) */
+                else if (at + 4 < n && k == (0x8000 | RT_TTNAME))
+                    *name = (WORD)at;
+            }
+        }
+    }
+    GlobalUnlock(h);
+    if (!*dir || !*name) {
+        GlobalFree(h);
+        h = 0;
+    }
+    return h;
+}
+
+/* The port: t->face, bold and italic's font described for PDFWRITE. FALSE: no
+   such TrueType font, or one whose maker does not let it be embedded (OS/2
+   fsType, restricted) */
+BOOL tt_pdf(TTPDF *t)
+{
+    XP x, best = 0;
+    int score = -1, i, a[4];
+    LPTTFILE f;
+    long u;
+    for (x = fonts; x; x = ((LPFONT)xptr(x))->next) {
+        LPFONT e = xptr(x);
+        int s;
+        if (!e->tt || e->base || !tt_usable(e) || str_icmp(e->face, t->face))
+            continue;
+        s = ((e->weight >= 600) == (t->bold != 0) ? 2 : 0) + ((e->italic != 0) == (t->italic != 0) ? 1 : 0);
+        if (s > score)
+            score = s, best = x;
+    }
+    if (!best)
+        return FALSE;
+    f = xptr(((LPFONT)xptr(best))->ttf);
+    if (!tt_open(f))
+        return FALSE;
+    tt_load(f);
+    u = f->upem;
+    if (!u || (ttf.os2 && (ttfx_U16(&ttf, ttf.os2 + 8) & 0xF) == 2)) {
+        tt_close();
+        return FALSE;
+    }
+    mem_copy(t->path, f->path, sizeof t->path);
+    t->symbol = f->symbol;
+    t->asc = (short)(f->winA * 1000L / u);
+    t->desc = (short)(f->winD * 1000L / u);
+    t->gap = (short)(f->gap * 1000L / u);
+    ttfx_GetFontBoundingBox(&ttf, &a[0], &a[1], &a[2], &a[3]);
+    for (i = 0; i < 4; i++)
+        t->box[i] = (short)(a[i] * 1000L / u);
+    t->weight = ((LPFONT)xptr(best))->weight;
+    t->italic = ((LPFONT)xptr(best))->italic != 0;
+    t->angle = ttf.post ? ttfx_I16(&ttf, ttf.post + 4) : 0;
+    t->fixed = ttf.post && ttfx_U32(&ttf, ttf.post + 12) != 0;
+    for (i = 0; i < 256; i++) {
+        ttfx_u16 adv;
+        int lsb;
+        ttfx_GetGlyphHMetrics(&ttf, tt_glyph(f, (BYTE)i), &adv, &lsb);
+        t->w[i] = (WORD)((adv * 1000L + u / 2) / u);
+    }
+    if (tt_name(6, t->ps, sizeof t->ps) < 1)
+        lstrcpy(t->ps, t->face);
+    for (i = 0; t->ps[i]; i++)          /* (a PDF name) */
+        if (t->ps[i] <= ' ' || t->ps[i] > 126 || t->ps[i] == '/' || t->ps[i] == '#' || t->ps[i] == '(' || t->ps[i] == ')' ||
+            t->ps[i] == '<' || t->ps[i] == '>' || t->ps[i] == '[' || t->ps[i] == ']' || t->ps[i] == '%')
+            t->ps[i] = '-';
+    tt_close();
+    return TRUE;
 }

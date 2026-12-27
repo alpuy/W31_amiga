@@ -7,6 +7,11 @@ for p in USER:USER.EXE GDI:GDI.EXE DISPLAY:VGA.DRV SHELL:SHELL.DLL COMMDLG:COMMD
 for f in $W16/build/fonts/*.FON; do python3 -I tools/mkres.py $f $S/$(basename $f); done
 L=$(mktemp -d); python3 tools/lowfont.py $L $W16 >/dev/null; mkdir -p $S/LOW                  # half-height fonts, for 240p
 for f in $L/*.FON; do python3 -I tools/mkres.py $f $S/LOW/$(basename $f); done; rm -r $L
+# TrueType: the Liberation fonts as they are (SIL Open Font License) and their .FOT files
+F=$W16/assets/fonts/liberation
+for p in SANS:Sans-Regular SANSB:Sans-Bold SANSI:Sans-Italic SANSZ:Sans-BoldItalic SERF:Serif-Regular SERFB:Serif-Bold SERFI:Serif-Italic SERFZ:Serif-BoldItalic MONO:Mono-Regular MONOB:Mono-Bold MONOI:Mono-Italic MONOZ:Mono-BoldItalic; do
+  n=LIB${p%%:*}; cp $F/Liberation${p#*:}.ttf $S/$n.TTF; python3 $W16/tools/mkfot.py --path $n.TTF $S/$n.TTF $S/$n.FOT; done
+sed 's/\r*$/\r/' $F/OFL.TXT > $S/OFL.TXT
 python3 -I tools/mkres.py $W16/build/dos/CARDS.DLL hd/WINDOWS/CARDS.DLL
 python3 -I tools/mkres.py $W16/build/dos/MAIN.CPL $S/MAIN.CPL $W16/build/dos/SND.CPL
 python3 tools/mkwav.py hd/WINDOWS

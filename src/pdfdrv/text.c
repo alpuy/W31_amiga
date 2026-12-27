@@ -6,7 +6,7 @@
 #include "pdf.h"
 #include "widths.h"
 
-static const char *const names[NFONTS] = {
+static const char *const names[NBASE] = {
     "Helvetica", "Helvetica-Bold", "Helvetica-Oblique", "Helvetica-BoldOblique",
     "Times-Roman", "Times-Bold", "Times-Italic", "Times-BoldItalic",
     "Courier", "Courier-Bold", "Courier-Oblique", "Courier-BoldOblique", "Symbol", "ZapfDingbats"
@@ -16,12 +16,49 @@ static const short asc[4] = { 905, 891, 800, 900 }, desc[4] = { 212, 216, 250, 2
 
 const char *font_name(short f) { return names[f]; }
 
+/* the TrueType fonts there are to embed */
+static WORD tts[NTT];
+TTPDF *font_tt(short f) { return f >= NBASE && tts[f - NBASE] ? (TTPDF *)GlobalLock(tts[f - NBASE]) : 0; }
+
+static short tt_slot(const LOGFONT *lf)
+{
+    /* the faces PDF's own fonts are as good as */
+    static const char *const std[] = { "Arial", "Helvetica", "Helv", "Times New Roman", "Times", "Tms Rmn", "Courier New", "Courier",
+        "Symbol", "Liberation Sans", "Liberation Serif", "Liberation Mono", "MS Sans Serif", "MS Serif", "System", "Fixedsys", "Terminal" };
+    short i;
+    BYTE b = lf->lfWeight >= 600, it = lf->lfItalic != 0;
+    TTPDF *t;
+    if (!lf->lfFaceName[0])
+        return -1;
+    for (i = 0; i < (int)(sizeof std / sizeof *std); i++)
+        if (!lstrcmpi(lf->lfFaceName, std[i]))
+            return -1;
+    for (i = 0; i < NTT && tts[i]; i++) {
+        t = font_tt(NBASE + i);
+        if (!lstrcmpi(t->face, lf->lfFaceName) && (t->bold & 1) == b && t->bold >> 1 == it)
+            return t->path[0] ? NBASE + i : -1;
+    }
+    if (i == NTT || !(tts[i] = GlobalAlloc(0x2042, sizeof(TTPDF))))
+        return -1;
+    t = font_tt(NBASE + i);
+    lstrcpy(t->face, lf->lfFaceName);
+    t->bold = b, t->italic = it;
+    if (!tt_pdf(t))
+        t->path[0] = 0;                 /* (not there: known) */
+    t->bold = b | it << 1;
+    return t->path[0] ? NBASE + i : -1;
+}
+
 short font_width(short f, BYTE ch)
 {
-    static const BYTE tab[NFONTS] = { 0, 1, 0, 1, 2, 3, 4, 5, 0, 0, 0, 0, 6, 7 };
+    if (f >= NBASE)
+        return font_tt(f)->w[ch];
+    {
+    static const BYTE tab[NBASE] = { 0, 1, 0, 1, 2, 3, 4, 5, 0, 0, 0, 0, 6, 7 };
     if (f >= 8 && f < 12)
         return 600;
     return ch < 32 ? 0 : w14[tab[f]][ch - 32];
+    }
 }
 
 static BYTE up(BYTE c) { return c >= 'a' && c <= 'z' ? c - 32 : c; }
@@ -37,7 +74,7 @@ static BOOL starts(LPCSTR s, LPCSTR a)
 static short family(const LOGFONT *lf)
 {
     static const struct { const char *n; BYTE f; } known[] = {
-        { "COURIER", 8 }, { "FIXEDSYS", 8 }, { "TERMINAL", 8 }, { "MS LINEDRAW", 8 }, { "TIMES", 4 }, { "TMS RMN", 4 },
+        { "LIBERATION SERIF", 4 }, { "LIBERATION MONO", 8 }, { "COURIER", 8 }, { "FIXEDSYS", 8 }, { "TERMINAL", 8 }, { "MS LINEDRAW", 8 }, { "TIMES", 4 }, { "TMS RMN", 4 },
         { "MS SERIF", 4 }, { "ROMAN", 4 }, { "SCRIPT", 4 }, { "SYMBOL", 12 }, { "WINGDINGS", 13 }, { "ZAPFDINGBATS", 13 },
         { "ARIAL", 0 }, { "HELV", 0 }, { "MS SANS", 0 }, { "SMALL FONTS", 0 }, { "SYSTEM", 0 }, { "MODERN", 0 } };
     int i;
@@ -51,8 +88,9 @@ static short family(const LOGFONT *lf)
 
 DWORD font_realize(const LOGFONT *lf, DFONT *f, TEXTXFORM *x)
 {
-    short fam = family(lf), k = fam < 12 ? fam >> 2 : 3, size, w, i;
-    long sum = 0, cell = asc[k] + desc[k];
+    short tt = tt_slot(lf), fam = family(lf), k = fam < 12 ? fam >> 2 : 3, size, w, i;
+    const TTPDF *t = tt >= 0 ? font_tt(tt) : 0;
+    long sum = 0, as = t ? t->asc : asc[k], ds = t ? t->desc : desc[k], cell = as + ds;
     BOOL stock = FALSE;
     int m = sizeof *f;
     if (!f)
@@ -60,6 +98,10 @@ DWORD font_realize(const LOGFONT *lf, DFONT *f, TEXTXFORM *x)
     while (m--)
         ((BYTE *)f)[m] = 0;
     f->font = fam < 12 ? fam + (lf->lfWeight >= 600 ? 1 : 0) + (lf->lfItalic ? 2 : 0) : fam;
+    if (t)
+        f->font = tt, fam = t->symbol ? 12 : t->fixed ? 8 : fam == 8 || fam > 11 ? 0 : fam;
+    if (cell < 1)
+        cell = 1;
     /* the stock fonts are of the screen's dots (96 an inch) */
     if (lf->lfHeight > 0 && lf->lfHeight <= 20 && (starts(lf->lfFaceName, "FIXEDSYS") || starts(lf->lfFaceName, "TERMINAL") ||
                                                    starts(lf->lfFaceName, "SYSTEM") || !lf->lfFaceName[0]))
@@ -75,7 +117,7 @@ DWORD font_realize(const LOGFONT *lf, DFONT *f, TEXTXFORM *x)
     sum /= 95;                          /* the average advance */
     f->scale = 1000;
     if (lf->lfWidth > 0 && !stock) {
-        sum = fam == 8 ? 600 : sum;
+        sum = fam == 8 && !t ? 600 : sum ? sum : 1;
         f->scale = (short)(lf->lfWidth * 1000L / size * 1000L / sum);
         /* (a width that is just the average of the screen's font is none asked) */
         if (fam != 8 && f->scale > 800 && f->scale < 1250)
@@ -91,14 +133,14 @@ DWORD font_realize(const LOGFONT *lf, DFONT *f, TEXTXFORM *x)
     f->fi.dfType = DFONT_MAGIC;
     f->fi.dfPoints = (short)((size * 72L + RES / 2) / RES);
     f->fi.dfVertRes = f->fi.dfHorizRes = RES;
-    f->fi.dfAscent = (short)((size * (long)asc[k] + 500) / 1000);
-    f->fi.dfPixHeight = f->fi.dfAscent + (short)((size * (long)desc[k] + 500) / 1000);
+    f->fi.dfAscent = (short)((size * as + 500) / 1000);
+    f->fi.dfPixHeight = f->fi.dfAscent + (short)((size * ds + 500) / 1000);
     f->fi.dfInternalLeading = f->fi.dfPixHeight - size;
     f->fi.dfExternalLeading = fam == 8 || fam > 11 ? 0 : (short)(size * 33L / 1000);
     f->fi.dfItalic = lf->lfItalic ? 1 : 0;
     f->fi.dfUnderline = lf->lfUnderline ? 1 : 0;
     f->fi.dfStrikeOut = lf->lfStrikeOut ? 1 : 0;
-    f->fi.dfWeight = f->font < 12 && f->font & 1 ? 700 : 400;
+    f->fi.dfWeight = t ? t->weight : f->font < 12 && f->font & 1 ? 700 : 400;
     f->fi.dfCharSet = fam >= 12 ? 2 : lf->lfCharSet == 255 ? 255 : 0;
     f->fi.dfPixWidth = fam == 8 ? w : 0;
     /* (TMPF_DEVICE, TMPF_VECTOR; bit 0: the advances differ) */
@@ -197,7 +239,7 @@ DWORD EXPORT ExtTextOut(LPVOID dev, short x, short y, LPRECT clip, LPCSTR s, sho
     out_scan_flush(p);
     out_color(p, dm ? dm->TextColor : 0, FALSE);
     base = y + f->fi.dfAscent;
-    p->fonts |= 1 << f->font;
+    p->fonts |= 1L << f->font;
     out_str(p, "BT /F");
     out_int(p, f->font);
     out_int(p, f->size);
@@ -261,6 +303,20 @@ WORD EXPORT GetCharWidth(LPVOID dev, LPSHORT buf, WORD first, WORD last, LPFONTI
     return 1;
 }
 
+/* are the three TrueType faces there? GDI enumerates them itself then, with
+   their styles */
+static BOOL tt_there(void)
+{
+    static BYTE known;
+    TTPDF t;
+    if (!known) {
+        lstrcpy(t.face, "Liberation Sans");
+        t.bold = t.italic = 0;
+        known = tt_pdf(&t) ? 2 : 1;
+    }
+    return known == 2;
+}
+
 /* the device fonts, at 10 and 12 points (any other size too) */
 typedef WORD (WINAPI *FONTPROC)(LPVOID, LPVOID, WORD, LPVOID);
 WORD EXPORT EnumDFonts(LPVOID dev, LPCSTR face, FARPROC cb, LPVOID data)
@@ -272,19 +328,23 @@ WORD EXPORT EnumDFonts(LPVOID dev, LPCSTR face, FARPROC cb, LPVOID data)
     short tm[16];                       /* TEXTMETRIC: 31 bytes */
     BYTE *t = (BYTE *)tm;
     WORD r = 1;
-    int i, k, m;
+    int i, k, m, v;
     if (IS_BITMAP(dev))
         return 1;
     for (i = 0; i < 4; i++) {
         if (face && lstrcmpi(face, list[i].n))
             continue;
+        if (i != 2 && tt_there())
+            continue;
+        for (v = 0; v < (face && i != 2 ? 4 : 1); v++)    /* regular, bold, italic, both */
         for (k = 0; k < (face ? 2 : 1); k++) {
             for (m = 0; m < (int)sizeof lf; m++)
                 ((BYTE *)&lf)[m] = 0;
             for (m = 0; m < 16; m++)
                 tm[m] = 0;
             lf.lfHeight = -((k ? 12 : 10) * RES / 72);
-            lf.lfWeight = 400;
+            lf.lfWeight = v & 1 ? 700 : 400;
+            lf.lfItalic = v & 2 ? 1 : 0;
             lf.lfPitchAndFamily = list[i].pf;
             lstrcpy(lf.lfFaceName, list[i].n);
             font_realize(&lf, &f, 0);
@@ -294,7 +354,8 @@ WORD EXPORT EnumDFonts(LPVOID dev, LPCSTR face, FARPROC cb, LPVOID data)
             lf.lfOutPrecision = 3, lf.lfClipPrecision = 2, lf.lfQuality = 1;
             tm[0] = f.fi.dfPixHeight, tm[1] = f.fi.dfAscent, tm[2] = tm[0] - tm[1];
             tm[3] = f.fi.dfInternalLeading, tm[4] = f.fi.dfExternalLeading;
-            tm[5] = f.fi.dfAvgWidth, tm[6] = f.fi.dfMaxWidth, tm[7] = 400;
+            tm[5] = f.fi.dfAvgWidth, tm[6] = f.fi.dfMaxWidth, tm[7] = lf.lfWeight;
+            t[16] = lf.lfItalic;
             t[19] = 32, t[20] = 255, t[21] = '.', t[22] = ' ', t[23] = f.fi.dfPitchAndFamily, t[24] = f.fi.dfCharSet;
             t[27] = t[29] = RES >> 8, t[28] = t[30] = (BYTE)RES;
             r = ((FONTPROC)cb)((LPVOID)&lf, (LPVOID)tm, 0x0002, data);  /* DEVICE_FONTTYPE */

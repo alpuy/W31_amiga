@@ -107,9 +107,6 @@ static int font_add_module(HINSTANCE h, LPCSTR file)
         for (k = 0; file && k < 12 && file[k]; k++)
             f->file[k] = file[k];           /* (file: base_name's) */
         f->sx = f->sy = 1;
-        /* a .FOT: TrueType (ttfont.c) */
-        tt_dirent(xf, h);
-        f = xptr(xf);
         /* at the table's end: the mapper takes the first of equal
            candidates, in the order the fonts were added (GD11's test
            fonts on 3.1, ARCHITECTURE.md 11.10) */
@@ -134,6 +131,52 @@ static int font_add_module(HINSTANCE h, LPCSTR file)
     GlobalUnlock(g);
     FreeResource(g);
     return added;
+}
+
+/* a TrueType font: its .FOT, or its .TTF itself */
+static int font_add_tt(LPCSTR file)
+{
+    WORD dir, name;
+    HGLOBAL g = tt_fot(file, &dir, &name);
+    XP xf, *pp;
+    LPFONT f;
+    const BYTE *e, *q;
+    int k;
+#define LE(o) ((short)(e[o] | e[(o) + 1] << 8))
+    if (!g)
+        return 0;
+    xf = xalloc(sizeof(FONTENT));
+    if (xf) {
+        e = GlobalLock(g);
+        q = e + name;
+        e += dir;
+        f = xptr(xf);
+        f->adds = 1;
+        f->points = LE(68), f->height = LE(88), f->avgWidth = LE(91), f->weight = LE(83);
+        f->italic = e[80], f->underline = e[81], f->strikeout = e[82];
+        f->charset = e[85], f->pitch = e[90];
+        f->type = LE(66), f->il = LE(76);
+        f->first = e[95], f->last = e[96], f->dflt = e[97], f->brk = e[98];
+        e += 113;
+        while (*e)                      /* the device's name, before the face */
+            e++;
+        e++;
+        for (k = 0; k < LF_FACESIZE - 1 && e[k]; k++)
+            f->face[k] = e[k];
+        file = base_name(file);
+        for (k = 0; k < 12 && file[k]; k++)
+            f->file[k] = file[k];
+        f->sx = f->sy = 1;
+        tt_dirent(xf, (const char *)q);
+        GlobalUnlock(g);
+        for (pp = &fonts; *pp; pp = &((LPFONT)xptr(*pp))->next)
+            ;
+        *pp = xf;
+        font_map_reset();
+    }
+    GlobalFree(g);
+    return xf != 0;
+#undef LE
 }
 
 static void font_load_boot(LPCSTR file)
@@ -212,6 +255,8 @@ int GDIAPI AddFontResource(LPCSTR file)                            /* GDI.119 */
     if (!SELECTOROF(file)) {            /* a module handle */
         return font_add_module((HINSTANCE)OFFSETOF(file), 0);
     }
+    if (font_add_tt(file))
+        return 1;
     /* GD11 on 3.1: a file that is not there gives 0, without KERNEL's
        "Cannot find" box */
     {

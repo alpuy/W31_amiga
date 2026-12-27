@@ -733,7 +733,8 @@ extern BYTE tt_hint;                    /* SYSTEM.INI [w16] TrueTypeHinting: TTF
 /* the font's instructions (TTFX_HINT_BYTECODE) and widths from them, as
    3.1; without instructions the autohinter, vertical and dropout control */
 #define TT_HINT_DEFAULT 29
-int tt_dirent(XP xf, HINSTANCE h);      /* a .FOT's entry: made TrueType (1) */
+int tt_dirent(XP xf, const char *name);
+HGLOBAL tt_fot(LPCSTR file, WORD *dir, WORD *name);      /* a .FOT's entry: made TrueType (1) */
 void tt_free(LPFONT f);                 /* a base entry goes: its TTFILE */
 int tt_usable(LPFONT f);                /* enabled, and its .TTF found and valid */
 int tt_ppem(XP xf, int h, int w, WORD __far *xppem);   /* the size a request asks */
