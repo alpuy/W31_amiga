@@ -143,8 +143,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Un A1200 real
 - [x] Pantalla gris al arrancar: la CPU está aún dentro de la ROM, antes de leer
       el disco (visto con el depurador del emulador); no es del port
-- [ ] Bloqueo al arrancar (al buscar programas o pintar iconos): 3 veces en el emulador, sin
+- [ ] Bloqueo al arrancar (al buscar programas o pintar iconos): 4 veces en el emulador, sin
       causa conocida. Después, más de 60 arranques seguidos sin que se repita,
       buena parte moviendo el ratón y tecleando durante la búsqueda. Una
       tercera vez se quedó parado al pintar los iconos, con el sonido de inicio
-      sonando; en otros 55 arranques seguidos no volvió a pasar
+      sonando; en otros 55 arranques seguidos no volvió a pasar. Una cuarta (3.2, 240p,
+      equipo muy cargado), con el escritorio aún vacío; en 54 arranques
+      seguidos con la misma carga tampoco se ha repetido
