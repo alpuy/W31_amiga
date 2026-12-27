@@ -69,7 +69,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 ## Respecto al Workbench 3.2.3
 
 - [ ] Iconos con más de 16 colores, de más de 32x32 o en PNG y NewIcons
-- [ ] Montar imágenes ADF
+- [x] Montar imágenes ADF (880 KB y 1,76 MB) como disquetes, también para
+      escribir: `ADFDISK.EXE` es un dispositivo que imita a trackdisk
+- [ ] Imágenes comprimidas (ADZ, DMS), crear un ADF vacío, pasar un disquete a
+      ADF y al revés
 - [ ] Sacar ventanas fuera de la pantalla
 - [ ] Ayuda y textos en el idioma del sistema
 
@@ -119,7 +122,10 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
       4,9 s; Program Manager al arrancar, 9,8 -> 7,7 s (los 8 s que se
       anotaron para Write no se han podido repetir)
 - [ ] Umbrales del blitter con 68030 o superior
-- [ ] WHDLoad de verdad (solo probado con un programa que lo imita)
+- [x] WHDLoad 20.1 de verdad, en 3.1 y 3.2: Transplant y Galaga '92 arrancan y
+      vuelven con su tecla de salir; la ventana de opciones sale en Windows y
+      lo que se marca llega al juego (probado con un slave propio)
+- [ ] WHDLoad con juegos que piden la ROM Kickstart 1.3
 - [ ] Un A1200 real
 - [x] Pantalla gris al arrancar: la CPU está aún dentro de la ROM, antes de leer
       el disco (visto con el depurador del emulador); no es del port

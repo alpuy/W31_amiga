@@ -1252,6 +1252,7 @@ BOOL CALLBACK _export RunDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                    DOS would not let the directory be removed */
                 char was[PATHLEN];
                 int drv = dos_getdrive();
+                BOOL img;
                 UINT r;
                 was[0] = d->path[0];
                 was[1] = ':';
@@ -1264,10 +1265,24 @@ BOOL CALLBACK _export RunDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
                     dos_chdir(alias_path(d->path, t));
                 }
                 dos_setdrive(d->drive);
-                r = WinExec(cmd, min ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL);
+                {   /* a disk image is opened, not run */
+                    LPSTR c = *cmd == '"' ? cmd + 1 : cmd;
+                    int n = s_len(c);
+                    BOOL q = c != cmd && n && c[n - 1] == '"';
+                    if (q)
+                        c[--n] = 0;
+                    img = FALSE;
+                    if (n > 4 && !lstrcmpi(c + n - 4, ".adf"))
+                        r = (UINT)ShellExecute(g_frame, NULL, c, NULL, NULL, SW_SHOWNORMAL), img = TRUE;
+                    else {
+                        if (q)
+                            lstrcat(c, "\"");
+                        r = WinExec(cmd, min ? SW_SHOWMINNOACTIVE : SW_SHOWNORMAL);
+                    }
+                }
                 dos_chdir(was);
                 dos_setdrive(drv);
-                if (r >= 32 && g_minonrun)
+                if (r >= 32 && !img && g_minonrun)
                     ShowWindow(g_frame, SW_MINIMIZE);
             }
             return TRUE;

@@ -173,6 +173,7 @@ void appicons_update(void)
 /* ---- the disks: an icon for each on the desktop, as Workbench has them. A
    double click opens File Manager there; files dropped on it are copied.
    Where it was put is kept in PROGMAN.INI, by the disk's name */
+#define SC_EJECT 0x0E10
 static char cls_disk[] = "W31AmigaDisk";
 static struct { HWND h; HICON icon; char name[40]; } dk[26];
 static BOOL placing;
@@ -231,6 +232,12 @@ LRESULT CALLBACK __export DiskIconProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         case WM_SYSCOMMAND:
             if ((wp & 0xFFF0) == SC_RESTORE || (wp & 0xFFF0) == SC_MAXIMIZE) {
                 file_manager(i);
+                return 0;
+            }
+            if ((wp & 0xFFF0) == SC_EJECT) {
+                if (k_sys()->disk(DK_EJECT, i, 0, NULL) == DKE_INUSE)
+                    MessageBox(NULL, "Close the Amiga programs started from this disk image first.", "Eject Disk Image",
+                               MB_OK | MB_ICONEXCLAMATION);
                 return 0;
             }
             if ((wp & 0xFFF0) == SC_CLOSE)
@@ -308,7 +315,7 @@ void disks_update(void)
         wsprintf(path, "%c:\\Disk.info", d + 'A');
         c = ExtractIcon(g_hinst, path, 0);
         if ((UINT)c <= 1)
-            c = ExtractIcon(g_hinst, d < 2 ? "FLOPPY.ICO" : "DISK.ICO", 0);
+            c = ExtractIcon(g_hinst, k_sys()->drivetype(d) == 2 ? "FLOPPY.ICO" : "DISK.ICO", 0);
         if ((UINT)c <= 1)
             c = CopyIcon(g_hinst, LoadIcon(NULL, IDI_APPLICATION));
         dk[d].icon = c;
@@ -319,6 +326,10 @@ void disks_update(void)
             break;
         }
         EnableMenuItem(GetSystemMenu(dk[d].h, FALSE), SC_CLOSE, MF_BYCOMMAND | MF_GRAYED);
+        if (k_sys()->disk(DK_IMAGE, d, 0, NULL) > 0) {
+            AppendMenu(GetSystemMenu(dk[d].h, FALSE), MF_SEPARATOR, 0, NULL);
+            AppendMenu(GetSystemMenu(dk[d].h, FALSE), MF_STRING, SC_EJECT, "&Eject Disk Image");
+        }
         DragAcceptFiles(dk[d].h, TRUE);
         if (GetPrivateProfileString("AmigaDisks", label, "", at, sizeof at, g_ini)) {
             for (p = at, pt.x = 0; *p >= '0' && *p <= '9'; p++)

@@ -66,6 +66,8 @@ int WINAPI ShellAbout(HWND, LPCSTR, LPCSTR, HICON);
 #define IDM_FORMAT          203
 #define IDM_SYSDISK         204
 #define IDM_CONNECT         205
+#define IDM_MOUNT           207         /* disk images */
+#define IDM_EJECT           208
 #define IDM_DISCONNECT      206
 #define IDM_DRIVESMORE      251
 #define IDM_CONNECTIONS     252         /* WfW's look, by the network driver (net.c) */
@@ -558,6 +560,9 @@ void  disk_label(void);
 void  disk_format(void);
 void  disk_sysdisk(void);
 void  disk_select(void);
+void  disk_mount(void);
+void  disk_eject(void);
+BOOL  disk_image(int drive);
 
 /* dnd.c */
 void  dnd_subclass(HWND lb);

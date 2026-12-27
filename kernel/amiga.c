@@ -212,8 +212,11 @@ static int same_name(const char *a, const char *b)
    others. A letter stays its volume's while it is away. */
 static U8 pc[2], cross[2];
 static void pcross(int d);
+static U32 anode[8];                    /* ADF0: to ADF7:'s nodes (native/adfdisk.c) */
+static U8 image[NDRV];                  /* a drive's unit there + 1 */
 static void volumes(void)
 {
+    U8 unit[16];
     static char name[16][34];
     static U32 node[16];
     static U32 fixed[3];
@@ -260,6 +263,11 @@ static void volumes(void)
         for (i = 0; i < b[0]; i++)
             name[n][i] = b[1 + i];
         name[n][i] = ':', name[n][i + 1] = 0;
+        for (k = 0; k < 8 && !(anode[k] && L(anode[k], 8) == t); k++)
+            ;
+        unit[n] = k < 8 ? k + 1 : 0;
+        if (k < 8)                      /* an image: by the drive, two may have one name */
+            cpy(name[n], "ADF0:"), name[n][3] += (char)k;
         node[n++] = e ^ L(e, 40);
     }
     UnLockDosList(8 | 1);
@@ -282,7 +290,7 @@ static void volumes(void)
             cpy(drv[k], name[i]);
         } else if (seen[k])             /* two of one name: the first */
             continue;
-        seen[k] = 1;
+        seen[k] = 1, image[k] = unit[i];
         if (!on[k] || vols[k] != node[i])
             on[k] = 1, vols[k] = node[i], changed |= 1UL << k;
     }
@@ -307,6 +315,57 @@ static void volumes_poll(void)
     if (scr)
         pcpoll();
 }
+/* the disk images: ADFDISK.EXE's process is asked (its ASK), and started if
+   it is not there. op 0 only tells the drives; 1 path in: the unit; 2 out */
+static const char *base(const char *p);
+typedef struct {
+    U32 msg[5];
+    long op, unit;
+    const char *path;
+    long answer;
+    U32 node[8], in[8];
+} ASK;
+#define AdfPort() call(Exec, -390, 0, 0, 0, 0, 0, P("W31 disk images"), 0)
+static long adf(long op, const char *p, long unit)
+{
+    static ASK a;
+    char b[140];
+    U32 t[10], port, rp, i, k = 0;
+    long seg;
+    port = AdfPort();
+    if (!port && op == 1) {
+        cpy(cpy(b, base(drv[2])[0] ? drv[2] : "PROGDIR:"), base(drv[2])[0] ? "/WINDOWS/ADFDISK.EXE" : "WINDOWS/ADFDISK.EXE");
+        seg = LoadSeg(b);
+        if (!seg)
+            return DKE_ERROR;
+        t[k++] = 0x800003E9UL, t[k++] = seg;    /* NP_Seglist; it stays */
+        t[k++] = 0x800003EAUL, t[k++] = 0;
+        t[k++] = 0x800003F3UL, t[k++] = 4096;
+        t[k++] = 0x800003F4UL, t[k++] = P("ADFDISK");
+        t[k++] = 0x800003F5UL, t[k++] = 5;      /* NP_Priority */
+        t[k] = 0;
+        if (!CreateNewProc(t)) {
+            UnLoadSeg(seg);
+            return DKE_ERROR;
+        }
+        for (i = 0; i < 50 && !(port = AdfPort()); i++)
+            Delay(2);
+    }
+    if (!port)
+        return DKE_NODRIVE;
+    rp = P(CreateMsgPort());
+    if (!rp)
+        return DKE_ERROR;
+    a.op = op, a.path = p, a.unit = unit, a.answer = DKE_NODRIVE;
+    B(a.msg, 8) = 5, L(a.msg, 14) = rp, W(a.msg, 18) = sizeof a;
+    PutMsg(port, a.msg);
+    while (!GetMsg(rp))
+        WaitPort(rp);
+    DeleteMsgPort(rp);
+    for (i = 0; i < 8; i++)
+        anode[i] = a.node[i];
+    return a.answer;
+}
 static void drives(void)
 {
     long l;
@@ -316,6 +375,7 @@ static void drives(void)
     cpy(drv[3], "SYS:");
     cpy(drv[4], "RAM:");
     on[2] = on[3] = on[4] = 1;
+    adf(0, 0, 0);                       /* those of before, if any */
     volumes_poll();
     changed = 0;
 }
@@ -670,7 +730,7 @@ static long a_drivetype(long d)
 {
     if (d < 0 || d >= NDRV || !on[d])
         return 0;
-    return d < 2 ? 2 : 3;
+    return d < 2 || image[d] ? 2 : 3;
 }
 static long a_volume(long d, char *label, U32 *total, U32 *fr)
 {
@@ -722,6 +782,7 @@ typedef struct {
 } JOB;
 static JOB jobs[NJOB];
 
+static long mount(const char *p);
 static long hunk(const char *p)
 {
     long f = Open(p, 1005);
@@ -947,6 +1008,9 @@ static long a_exec(const char *p, const char *a, const char *dir)
     if (pcd(p) >= 0 || (*a == 1 && pcd(a + 1) >= 0))    /* an Amiga program knows nothing of it */
         return 5;
     pflush(0), pflush(1);
+    n = len(p);
+    if (n > 4 && p[n - 4] == '.' && up(p[n - 3]) == 'A' && up(p[n - 2]) == 'D' && up(p[n - 1]) == 'F')
+        return mount(p) < 0 ? 11 : 0;   /* a disk image */
     b = path(p, 0);
     realname(b);
     n = isinfo(b);
@@ -1023,6 +1087,7 @@ static long a_exec(const char *p, const char *a, const char *dir)
     if (l)
         t[k++] = 0x800003F2UL, t[k++] = l;              /* NP_CurrentDir: its to free */
     t[k] = 0;
+    j->dir = j->wb != 1 && l ? L(l << 2, 12) : 0;
     j->state = 1;
     if (!CreateNewProc(t)) {
         j->state = 0;
@@ -2289,6 +2354,59 @@ static long derr(void)
     return e == 226 ? DKE_NODISK : e == 214 ? DKE_PROTECT : e == 225 || e == 213 ? DKE_NOTDOS : DKE_ERROR;
 }
 static long protected_(void) { return !td(15, 0, 0, 0) && L(dreq, 32); }        /* TD_PROTSTATUS */
+/* an image into a drive: the drive's letter, once the file system has it */
+static long mount(const char *p)
+{
+    char v[8];
+    long u, i, k, l;
+    if (pcd(p) >= 0)
+        return DKE_ERROR;
+    u = adf(1, path(p, 0), 0);
+    if (u < 0)
+        return u;
+    cpy(v, "ADF0:"), v[3] += (char)u;
+    for (k = 5; k < NDRV; k++)
+        if (on[k] && image[k] == u + 1)
+            return k;                   /* it was in already */
+    if (L(anode[u], 8))                 /* its file system runs: what DiskChange does */
+        Inhibit(v, -1), Inhibit(v, 0);
+    for (i = 0; i < 40; i++) {
+        l = Lock(v);                    /* the first time it starts the file system */
+        if (l)
+            UnLock(l), volumes();
+        for (k = 5; l && k < NDRV; k++)
+            if (on[k] && image[k] == u + 1)
+                return k;
+        Delay(5);
+    }
+    adf(2, 0, u);
+    return DKE_NOTDOS;
+}
+static long eject(long d)
+{
+    long u = image[d] - 1, i, k, r;
+    char v[8];
+    U32 t = L(anode[u], 8);
+    for (i = 0; i < NJOB; i++)
+        if (jobs[i].state) {
+            if (jobs[i].dir == (long)t)
+                return DKE_INUSE;
+            for (k = 0; jobs[i].wb == 1 && k < jobs[i].nargs; k++)
+                if (jobs[i].arg[k * 2] && L(jobs[i].arg[k * 2] << 2, 12) == t)
+                    return DKE_INUSE;
+        }
+    cpy(v, "ADF0:"), v[3] += (char)u;
+    DOS(-240, t, 27, 0);                /* DoPkt ACTION_FLUSH: what it keeps, to the file */
+    if (!Inhibit(v, -1))
+        return DKE_INUSE;
+    r = adf(2, 0, u);
+    Inhibit(v, 0);
+    for (i = 0; i < 40 && on[d]; i++) {
+        Delay(5);
+        volumes();
+    }
+    return r;
+}
 static long a_disk(long op, long d, long arg, void *buf)
 {
     static const U32 boot[] = {         /* ours: finds dos.library and starts it */
@@ -2301,8 +2419,14 @@ static long a_disk(long op, long d, long arg, void *buf)
         0x646F732EUL, 0x6C696272UL, 0x61727900UL };     /* "dos.library" */
     long n, i, e, l;
     U32 *w, s;
+    if (op == DK_MOUNT)
+        return mount(buf);
     if (d < 0 || d >= NDRV || !on[d])
         return DKE_NODRIVE;
+    if (op == DK_IMAGE)
+        return image[d];
+    if (op == DK_EJECT)
+        return image[d] ? eject(d) : DKE_NODRIVE;
     if (op == DK_STATE && d < 2 && pc[d])
         return 0;
     if (op == DK_LABEL && d < 2 && pc[d]) {
@@ -2337,7 +2461,7 @@ static long a_disk(long op, long d, long arg, void *buf)
             cpy(c, drv[d]);
         if (!DOS(-720, c, buf, 0))      /* Relabel */
             return derr();
-        if (d > 4) {                    /* the letter goes with it */
+        if (d > 4 && !image[d]) {       /* the letter goes with it */
             char *o = cpy(drv[d], buf);
             o[0] = ':', o[1] = 0;
         }

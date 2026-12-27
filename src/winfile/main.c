@@ -457,7 +457,15 @@ static void init_menu(HMENU m, int pos)
             check(m, IDM_DRIVEBAR, g_drivebar);
             check(m, IDM_NEWWINCONN, g_newwinnet);
         }
-    } else if (pos == MENU_DISK && g_wfw) {
+    } else if (pos == MENU_DISK) {
+        if (GetMenuState(m, IDM_MOUNT, MF_BYCOMMAND) == (UINT)-1) {
+            InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_MOUNT, "&Open Disk Image...");
+            InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_EJECT, "&Eject Disk Image");
+            InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_SEPARATOR, 0, NULL);
+        }
+        EnableMenuItem(m, IDM_EJECT, MF_BYCOMMAND | (d && disk_image(d->drive) ? MF_ENABLED : MF_GRAYED));
+        if (!g_wfw)
+            return;
         EnableMenuItem(m, IDM_DISCONNECT, MF_BYCOMMAND | (net_drives() ? MF_ENABLED : MF_GRAYED));
         EnableMenuItem(m, IDM_STOPSHARE, MF_BYCOMMAND | (net_shares() ? MF_ENABLED : MF_GRAYED));
     } else if (pos == MENU_TREE && d) {
@@ -664,6 +672,12 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
         return 0;
     case IDM_SYSDISK:
         disk_sysdisk();
+        return 0;
+    case IDM_MOUNT:
+        disk_mount();
+        return 0;
+    case IDM_EJECT:
+        disk_eject();
         return 0;
     case IDM_DRIVESMORE:
         disk_select();

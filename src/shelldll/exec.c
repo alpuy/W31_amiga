@@ -28,6 +28,8 @@
  * UNVERIFIED: ddeexec (SHELL's DDE errors 28-30) is not implemented.
  */
 #include "shell.h"
+#include "sysif.h"
+struct sysif *k_sys(void);
 
 #define FOUND_RESULT    1000            /* FindExecutable (SH11) */
 #define CANCEL_RESULT   15              /* the dialog cancelled (SH11) */
@@ -422,6 +424,34 @@ static void swap_program(JOB *j, const char *path)
     append(j->cmd, &n, rest, sizeof j->cmd);
 }
 
+/* a disk image: into a drive, and File Manager shows it */
+static UINT disk_image(HWND w, const char *file)
+{
+    char t[300];
+    HWND f;
+    HCURSOR old = SetCursor(LoadCursor(NULL, IDC_WAIT));
+    long d = k_sys()->disk(DK_MOUNT, 0, 0, (void *)file);
+    SetCursor(old);
+    if (d < 0) {
+        wsprintf(t, d == DKE_NOTDOS ? "%s is not an AmigaDOS disk.\n\nA game that starts by itself from its disk cannot be opened this way: write it to a real disk, or use its WHDLoad version." :
+                 d == DKE_FULL ? "Cannot open %s.\n\nThere are four disk images of that size open. Eject one first." :
+                 d == DKE_COPY ? "Cannot open %s.\n\nIt is a copy of a disk image that is open: the Amiga cannot tell them apart. Eject the other one first." :
+                 d == DKE_NODISK ? "Cannot find %s." : "Cannot open the disk image %s.\n\nIt must be on an Amiga disk.", (LPSTR)file);
+        MessageBox(w, t, "Disk Image", MB_OK | MB_ICONEXCLAMATION);
+        return 33;                      /* it has been said */
+    }
+    f = FindWindow("WFS_Frame", NULL);
+    if (f) {
+        if (IsIconic(f))
+            ShowWindow(f, SW_RESTORE);
+        BringWindowToTop(f);
+        PostMessage(f, RegisterWindowMessage("W31AmigaOpen"), (WPARAM)d, 0);
+        return 33;
+    }
+    wsprintf(t, "WINFILE.EXE %c:\\", (int)d + 'A');
+    return WinExec(t, SW_SHOWNORMAL);
+}
+
 HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCSTR dir, int show)
 {
     JOB j;
@@ -433,6 +463,11 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
     if (r) {
         leave_dir(&c);
         return (HINSTANCE)r;
+    }
+    if (j.is_program == 2 && !lstrcmpi(j.ext, "adf")) {
+        h = disk_image(w, j.full);
+        leave_dir(&c);
+        return (HINSTANCE)h;
     }
     if (j.is_program) {
         WORD n = 0;

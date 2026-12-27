@@ -367,7 +367,7 @@ static long h_volume(long d, char *l, unsigned long *t, unsigned long *f)
 static long h_exec(const char *p, const char *a, const char *d) { long f = h_open(p, 0); unsigned long w = 0; if (f >= 0) { h_read(f, &w, 4); h_close(f); } if (w != 0x3F3) return 11; h_log("exec "); h_log(p); h_log(" "); h_log(a); h_log("\n"); return 0; }
 static void h_exit(long c) { sc(1, c, 0, 0, 0, 0); }
 static void h_flush(void *p, unsigned long n) {}
-static long h_disk(long op, long d, long a, void *b) { return op == DK_STATE ? 0 : DKE_NODRIVE; }
+static long h_disk(long op, long d, long a, void *b) { return op == DK_STATE || op == DK_IMAGE ? 0 : DKE_NODRIVE; }
 /* one icon for tests: kept while it runs */
 static long h_icon(long set, const char *p, SYSICON *i)
 {

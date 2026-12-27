@@ -60,15 +60,18 @@ static int box(UINT text, UINT title, UINT flags)
     return MessageBox(owner(), t, c, flags);
 }
 
+/* (an image's drive is one for Windows, not for the work on its tracks) */
+static BOOL real_floppy(int d) { return d < 2 && GetDriveType(d) == DRIVE_REMOVABLE; }
+
 /* the first floppy drive, or the active window's when it is one */
 static int floppy(void)
 {
     LPDIRWIN d = dirwin_of(active_dirwin());
     int i;
-    if (d && GetDriveType(d->drive) == DRIVE_REMOVABLE)
+    if (d && real_floppy(d->drive))
         return d->drive;
     for (i = 0; i < g_ndrives; i++)
-        if (GetDriveType(g_drivelist[i]) == DRIVE_REMOVABLE)
+        if (real_floppy(g_drivelist[i]))
             return g_drivelist[i];
     return 0;
 }
@@ -375,7 +378,7 @@ BOOL CALLBACK _export FormatDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     switch (msg) {
     case WM_INITDIALOG:
         for (i = 0; i < (unsigned)g_ndrives; i++)
-            if (GetDriveType(g_drivelist[i]) == DRIVE_REMOVABLE) {
+            if (real_floppy(g_drivelist[i])) {
                 int k;
                 wsprintf(t, load_str(IDS_DRIVEIN), 'A' + g_drivelist[i]);
                 k = (int)SendDlgItemMessage(h, IDD_DISKIN, CB_ADDSTRING, 0, (LPARAM)(LPSTR)t);
@@ -486,7 +489,7 @@ void disk_sysdisk(void)
 BOOL disk_ready(int drive)
 {
     int old = disk_drive;
-    if (GetDriveType(drive) != DRIVE_REMOVABLE)
+    if (!real_floppy(drive))
         return TRUE;
     disk_drive = drive;
     for (;;) {
@@ -552,7 +555,7 @@ BOOL CALLBACK _export DrivesDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
     case WM_INITDIALOG:
         for (i = 0; i < g_ndrives; i++) {
             lab[0] = 0;
-            if (GetDriveType(g_drivelist[i]) != DRIVE_REMOVABLE)
+            if (!real_floppy(g_drivelist[i]))
                 current_label(g_drivelist[i], lab, sizeof lab);
             if (lab[0])
                 wsprintf(t, "%c: [%s]", 'A' + g_drivelist[i], (LPSTR)lab);
@@ -589,4 +592,46 @@ BOOL CALLBACK _export DrivesDlgProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
 void disk_select(void)
 {
     run_dialog("DLG_DRIVES", (FARPROC)DrivesDlgProc);
+}
+
+/* ---- disk images: .ADF files as disks ---- */
+
+BOOL disk_image(int drive)
+{
+    return k_sys()->disk(DK_IMAGE, drive, 0, NULL) > 0;
+}
+
+void disk_mount(void)
+{
+    static OPENFILENAME of;
+    static char file[PATHLEN];
+    static const char filt[] = "Disk Images (*.ADF)\0*.ADF\0All Files (*.*)\0*.*\0";
+    LPBYTE b = (LPBYTE)&of;
+    int i;
+    for (i = 0; i < (int)sizeof of; i++)
+        b[i] = 0;
+    file[0] = 0;
+    of.lStructSize = sizeof of;
+    of.hwndOwner = g_frame;
+    of.lpstrFilter = filt;
+    of.nFilterIndex = 1;
+    of.lpstrFile = file;
+    of.nMaxFile = sizeof file;
+    of.lpstrTitle = "Open Disk Image";
+    of.Flags = OFN_HIDEREADONLY | OFN_FILEMUSTEXIST;
+    if (GetOpenFileName(&of))
+        ShellExecute(g_frame, NULL, file, NULL, NULL, SW_SHOWNORMAL);
+}
+
+void disk_eject(void)
+{
+    LPDIRWIN d = dirwin_of(active_dirwin());
+    long e;
+    if (!d || !disk_image(d->drive))
+        return;
+    disk_drive = d->drive;
+    e = dk(DK_EJECT, 0, NULL);
+    if (e)
+        say(e == DKE_INUSE ? "Cannot eject the disk image in drive %c.\n\nClose the Amiga programs started from it first." :
+            "Cannot eject the disk image in drive %c.", "Eject Disk Image", MB_OK | MB_ICONEXCLAMATION);
 }

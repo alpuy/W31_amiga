@@ -64,11 +64,18 @@ typedef struct {
 #define DK_BOOT     6   /* the disk can start an Amiga */
 #define DK_LABEL    7   /* buf: the new name */
 #define DK_NAME     8   /* buf (32): the whole name */
+/* disk images (native/adfdisk.c): a file as a floppy drive */
+#define DK_IMAGE    9   /* the drive is an image's: its unit + 1; 0 no */
+#define DK_MOUNT    10  /* buf the .ADF file's path: the drive it is in now */
+#define DK_EJECT    11
 #define DKE_NODRIVE (-1)
 #define DKE_NODISK  (-2)
 #define DKE_PROTECT (-3)
 #define DKE_NOTDOS  (-4)
 #define DKE_ERROR   (-5)
+#define DKE_FULL    (-6)        /* DK_MOUNT: no drive free */
+#define DKE_COPY    (-8)        /* DK_MOUNT: a copy of a disk that is in */
+#define DKE_INUSE   (-7)        /* DK_EJECT: a program from it runs */
 #define DKTRACKS    160
 
 /* icon(): what a Workbench icon says besides its picture */
