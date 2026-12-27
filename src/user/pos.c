@@ -11,6 +11,9 @@
  */
 #include "user.h"
 #include "low.h"
+#ifndef WS_EX_DESKICON
+#define WS_EX_DESKICON 0x20000000UL     /* (sysif.h) */
+#endif
 
 void refresh_dcs(void);
 BOOL amiga_under(const RECT *rc);
@@ -958,6 +961,11 @@ BOOL WINAPI BringWindowToTop(HWND h)
 
 /* minimised windows: icons in a row along the bottom of the parent
    (UNVERIFIED: Windows 3.1's arrangement in detail) */
+int icon_cx(PWND w) { return w->exstyle & WS_EX_DESKICON ? BIGICW : DESKICW; }
+int icon_cy(PWND w) { return w->exstyle & WS_EX_DESKICON ? BIGICH : DESKICH; }
+/* how much higher than the others the desktop's own stand */
+int icon_up(PWND w) { return !LOWSCR && w->exstyle & WS_EX_DESKICON ? 10 : 0; }
+
 static void icon_place(PWND w, POINT *pt)
 {
     PWND parent = PW(w->hwndParent);
@@ -977,15 +985,15 @@ static void icon_place(PWND w, POINT *pt)
         int cols = cx > 0 ? (pr.right - pr.left) / cx : 1;
         if (cols < 1)
             cols = 1;
-        pt->x = (n % cols) * cx + (cx - DESKICW) / 2;
-        pt->y = (pr.bottom - pr.top) - cy * (1 + n / cols);
+        pt->x = (n % cols) * cx + (cx - icon_cx(w)) / 2;
+        pt->y = (pr.bottom - pr.top) - cy * (1 + n / cols) - icon_up(w);
         if (pt->y < 0)
             break;                      /* full */
         for (s = parent->hwndChild; s; s = PW(s)->hwndNext) {
             int dx = PW(s)->rcWindow.left - pr.left - pt->x, dy = PW(s)->rcWindow.top - pr.top - pt->y;
             if (s != HW(w) && (PW(s)->style & (WS_MINIMIZE | WS_VISIBLE)) == (WS_MINIMIZE | WS_VISIBLE) &&
-                dx > -DESKICW && dx < DESKICW &&
-                dy > -DESKICH && dy < DESKICH)
+                dx > -icon_cx(PW(s)) && dx < icon_cx(w) &&
+                dy > -icon_cy(PW(s)) && dy < icon_cy(w))
                 break;
         }
         if (!s)
@@ -1064,7 +1072,7 @@ void minimize_new(HWND h)
         pl->icon = pt;
         pl->hasicon = 1;
     }
-    set_window_pos(h, 0, pt.x, pt.y, DESKICW + 4, DESKICH + 4,
+    set_window_pos(h, 0, pt.x, pt.y, icon_cx(w) + 4, icon_cy(w) + 4,
                    SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     if ((w = valid_wnd(h)) != 0 && (w->flags & WF_SENDSIZE)) {
         w->flags &= ~WF_SENDSIZE;
@@ -1228,7 +1236,7 @@ static BOOL show_window(HWND h, int cmd)
             if (!(w = valid_wnd(h)))        /* (USER audit, sweep) */
                 return wasvis;
             sized = w->rcWindow;
-            set_window_pos(h, 0, pt.x, pt.y, DESKICW + 4, DESKICH + 4,
+            set_window_pos(h, 0, pt.x, pt.y, icon_cx(w) + 4, icon_cy(w) + 4,
                            SWP_NOZORDER | SWP_SHOWWINDOW | SWP_FRAMECHANGED | SWP_NOCOPYBITS |
                            (cmd == SW_MINIMIZE || cmd == SW_SHOWMINNOACTIVE ? SWP_NOACTIVATE : 0));
             if ((w = valid_wnd(h)) != 0) {

@@ -702,7 +702,8 @@ static void widen(const BYTE *s, BYTE *d, long n, int bpp)      /* each point tw
 
 /* an icon where it stands for a program, a file or a window (low.h). A
    Workbench icon's block has, after the 32 x 32 one, its real one
-   (shelldll/icon.c) */
+   (shelldll/icon.c), which goes beyond the place of 32 x 32 at x, y: up and
+   to both sides (low.h, BIG_ICON) */
 void desk_icon(HDC hdc, int x, int y, HICON hi)
 {
     BYTE *p;
@@ -711,7 +712,7 @@ void desk_icon(HDC hdc, int x, int y, HICON hi)
     HGLOBAL g;
     if (!hi)
         return;
-    if (!LOWSCR || !(p = (BYTE *)GlobalLock((HGLOBAL)hi))) {
+    if (!(p = (BYTE *)GlobalLock((HGLOBAL)hi))) {
         draw_icon(hdc, x, y, hi);
         return;
     }
@@ -719,10 +720,12 @@ void desk_icon(HDC hdc, int x, int y, HICON hi)
     as = (long)h->wbytes * h->cy, xs = (long)(((h->cx * h->bpp + 15) / 16) * 2) * h->cy * h->planes;
     r = (ICONHDR *)(p + sizeof *h + as + xs + 4);
     if (GlobalSize((HGLOBAL)hi) > sizeof *h * 2 + as + xs + 4 && *(DWORD *)(p + sizeof *h + as + xs) == DESK_MARK &&
-        r->cx > 0 && r->cx <= 64 && r->cy > 0 && r->cy <= 32) {
+        r->cx > 0 && r->cx <= BIGICW && r->cy > 0 && r->cy <= BIGICH) {
         const BYTE *a = (const BYTE *)(r + 1);
-        put_masks(hdc, x + (64 - r->cx) / 2, y + 32 - r->cy, r->cx, r->cy, r, a, a + (long)r->wbytes * r->cy);
-    } else if (h->cx == 32 && h->cy == 32 && (h->bpp == 1 || h->bpp == 4 || h->bpp == 8) &&
+        put_masks(hdc, x + (DESKICW - r->cx) / 2, y + DESKICH - r->cy, r->cx, r->cy, r, a, a + (long)r->wbytes * r->cy);
+    } else if (!LOWSCR)
+        draw_icon(hdc, x, y, hi);
+    else if (h->cx == 32 && h->cy == 32 && (h->bpp == 1 || h->bpp == 4 || h->bpp == 8) &&
                (g = GlobalAlloc(GMEM_MOVEABLE, 2 * (as + xs))) != 0) {
         BYTE *q = (BYTE *)GlobalLock(g);
         widen(p + sizeof *h, q, as, 1);

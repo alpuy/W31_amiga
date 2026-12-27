@@ -18,6 +18,13 @@
    Workbench icon has its real size there. The box is this big */
 #define DESKICW (LOWSCR ? 64 : 32)
 #define DESKICH 32
+/* The box where Workbench icons stand too (Program Manager's groups with
+   any, File Manager, the desktop's icons): in 480 lines theirs are twice as
+   many as in the file, as the points are square here; Windows' icons are in
+   the middle of its last 32 */
+#define BIGICW 64
+#define BIGICH (LOWSCR ? 32 : 52)
+#define BIG_ICON(dc, x, y, h) desk_icon(dc, (x) + (BIGICW - DESKICW) / 2, (y) + BIGICH - DESKICH, h)
 #define DESK_MARK 0x5265616CUL
 extern void desk_icon(HDC dc, int x, int y, HICON h);  /* USER's icon.c */
 

@@ -78,7 +78,7 @@ LRESULT CALLBACK __export AppIconProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(h, &ps);
             DefWindowProc(h, WM_ICONERASEBKGND, (WPARAM)dc, 0);
-            desk_icon(dc, 2, 2, it[i].icon);
+            BIG_ICON(dc, 2, 2, it[i].icon);
             EndPaint(h, &ps);
             return 0;
         }
@@ -251,7 +251,7 @@ LRESULT CALLBACK __export DiskIconProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
             PAINTSTRUCT ps;
             HDC dc = BeginPaint(h, &ps);
             DefWindowProc(h, WM_ICONERASEBKGND, (WPARAM)dc, 0);
-            desk_icon(dc, 2, 2, dk[i].icon);
+            BIG_ICON(dc, 2, 2, dk[i].icon);
             EndPaint(h, &ps);
             return 0;
         }

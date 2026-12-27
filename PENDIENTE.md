@@ -71,7 +71,7 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Iconos en 240p: los de Windows con todos sus puntos (64x32) y los de
       Amiga a su tamaño real, en Program Manager, File Manager, el Panel de
       control, el escritorio y las ventanas minimizadas
-- [ ] Lo mismo para los de Amiga en 640x480 (salen reducidos a 32x32)
+- [x] Lo mismo para los de Amiga en 640x480, y fondo blanco en View > Icons
 - [ ] Iconos con más de 16 colores, de más de 32x32 o en PNG y NewIcons
 - [x] Montar imágenes ADF (880 KB y 1,76 MB) como disquetes, también para
       escribir: `ADFDISK.EXE` es un dispositivo que imita a trackdisk
@@ -147,10 +147,12 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [ ] Un A1200 real
 - [x] Pantalla gris al arrancar: la CPU está aún dentro de la ROM, antes de leer
       el disco (visto con el depurador del emulador); no es del port
-- [ ] Bloqueo al arrancar (al buscar programas o pintar iconos): 4 veces en el emulador, sin
+- [ ] Bloqueo al arrancar (al buscar programas o pintar iconos): 5 veces en el emulador, sin
       causa conocida. Después, más de 60 arranques seguidos sin que se repita,
       buena parte moviendo el ratón y tecleando durante la búsqueda. Una
       tercera vez se quedó parado al pintar los iconos, con el sonido de inicio
       sonando; en otros 55 arranques seguidos no volvió a pasar. Una cuarta (3.2, 240p,
       equipo muy cargado), con el escritorio aún vacío; en 54 arranques
-      seguidos con la misma carga tampoco se ha repetido
+      seguidos con la misma carga tampoco se ha repetido. Una quinta (3.2,
+      240p): parado justo tras crear el grupo "Amiga" vacío; en otros 18
+      arranques seguidos no se repitió

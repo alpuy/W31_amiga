@@ -283,12 +283,12 @@ static void plate(BYTE *px, long w, long ht)
             px[i] = 8;
 }
 
-/* the 32 x 32 icon; in 240p, in the same block after it, the real one for
-   desk_icon (USER's icon.c): Workbench's lines are as high as that screen's.
+/* the 32 x 32 icon; in the same block after it, the real one for desk_icon
+   (USER's icon.c): Workbench's lines are as high as 240p's, two of 480's.
    What Workbench has grey there is grey, not the ground */
 static HICON scaled(HINSTANCE inst, BYTE *px, long w, long ht, int tall, const BYTE *rgb)
 {
-    BYTE o[64 * 32];
+    static BYTE o[64 * 52];
     long hh = tall ? ht * 2 : ht, side = w > hh ? w : hh, dw, dh, i, n, k;
     HICON r, t;
     HGLOBAL g;
@@ -297,13 +297,13 @@ static HICON scaled(HINSTANCE inst, BYTE *px, long w, long ht, int tall, const B
     dw = w * 32 / side, dh = hh * 32 / side;
     fit(px, w, ht, rgb, o, 32, 32, dw < 1 ? 1 : dw, dh < 1 ? 1 : dh);
     r = of_points(inst, o, 32, 32);
-    if (!r || !LOWSCR)
+    if (!r)
         return r;
-    dw = w, dh = (hh + 1) / 2;
-    if (dw > 64)
-        dh = dh * 64 / dw, dw = 64;
-    if (dh > 32)
-        dw = dw * 32 / dh, dh = 32;
+    dw = w, dh = LOWSCR ? (hh + 1) / 2 : hh;
+    if (dw > BIGICW)
+        dh = dh * BIGICW / dw, dw = BIGICW;
+    if (dh > BIGICH)
+        dw = dw * BIGICH / dh, dh = BIGICH;
     if (dw < 1) dw = 1;
     if (dh < 1) dh = 1;
     if (!rgb)

@@ -954,7 +954,7 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         BeginPaint(h, &ps);
         if ((w->style & WS_MINIMIZE) && ((PCLS)NP0(w->cls))->hIcon) {
             send_message(h, WM_ICONERASEBKGND, (WPARAM)ps.hdc, 0);
-            desk_icon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
+            (LOWSCR ? desk_icon : draw_icon)(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
         }
         EndPaint(h, &ps);
         return 0;
@@ -963,7 +963,7 @@ LRESULT WINAPI DefWindowProc(HWND h, UINT msg, WPARAM wp, LPARAM lp)
         PAINTSTRUCT ps;
         BeginPaint(h, &ps);
         if (((PCLS)NP0(w->cls))->hIcon)
-            desk_icon(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
+            (LOWSCR ? desk_icon : draw_icon)(ps.hdc, 2, 2, ((PCLS)NP0(w->cls))->hIcon);
         EndPaint(h, &ps);
         return 0;
     }

@@ -64,19 +64,20 @@ extern struct sysif *k_sys(void);
 void leftout_update(void);
 
 #define CX_SPACING      75              /* observed item grid */
-#define CY_SPACING      (LOWSCR ? 54 : 72)
-#define CYI             DESKICH
-#define CXI             DESKICW                 /* an icon's size (low.h) */
+/* o: an item or a group. Tall: a group with Workbench icons, in 480 lines */
+#define CY_SPACING(o)   (LOWSCR ? 54 : (o)->tall ? 84 : 72)
+#define CYI(o)          ((o)->tall ? BIGICH : DESKICH)
+#define CXI(o)          ((o)->tall ? BIGICW : DESKICW)  /* an icon's size (low.h) */
 /* an item's y in the .GRP: always the 480-line grid's */
 #define YIN(y)  ((int)(LOWSCR ? (long)(y) * 54 / 72 : (y)))
-#define YOUT(y) ((int)(LOWSCR ? ((long)(y) * 72 + ((y) < 0 ? -53 : 53)) / 54 : (y)))
+#define YOUT(o, y) ((int)(((long)(y) * 72 + ((y) < 0 ? 1 - CY_SPACING(o) : CY_SPACING(o) - 1)) / CY_SPACING(o)))
 #define X_FIRST         21
 /* observed: the icon is drawn 2 pixels right of and below the item's
    position, its title starts 1 pixel below the icon */
 #define ICON_DX         2
 #define ICON_DY         2
-#define ICON_L          (ICON_DX + 16 - CXI / 2) /* (a wider one: about the same middle) */
-#define TITLE_DY        (ICON_DY + CYI + 1)
+#define ICON_L          (ICON_DX + 16 - CXI(t) / 2) /* (a wider one: about the same middle) */
+#define TITLE_DY        (ICON_DY + CYI(t) + 1)
 
 #define HDR_SIZE        0x22
 #define ITEM_SIZE       24
@@ -94,6 +95,7 @@ typedef struct item {
     WORD cbtags;
     HICON hicon;
     BOOL own_icon;
+    BOOL tall;                          /* as its group */
     BOOL real;                          /* real_icon has been here */
     WORD lorder;                        /* place in a DDE request's list */
     BOOL late;                          /* icon bits after the records */
@@ -121,6 +123,7 @@ typedef struct group {
     LPSTR gtags;                        /* other group-level tags */
     WORD cbgtags;
     item FAR *sel;
+    BOOL tall;                          /* set_tall */
     BOOL dirty;                         /* items changed since written */
     WORD nadded;                        /* items added since loading */
     BOOL have_replaced;                 /* DDE ReplaceItem: next position */
@@ -324,18 +327,42 @@ static void make_icon(item FAR *t)
     }
 }
 
-/* In 240p a Workbench icon has its real size, which the group file does not
+static BOOL amiga_item(item FAR *t)
+{
+    int n = t->iconpath ? s_len(t->iconpath) : 0;       /* (.INF: its 8.3 name) */
+    if (!LOWSCR && n >= 12 && !s_icmp(t->iconpath + n - 12, "TRASHCAN.INF"))
+        return FALSE;                   /* ours: as big as Windows' */
+    return n >= 6 && (!s_icmp(t->iconpath + n - 5, ".info") || !s_icmp(t->iconpath + n - 4, ".inf"));
+}
+
+/* a group with a Workbench icon has higher rows from then on; its file keeps
+   the usual ones */
+static void set_tall(group FAR *g)
+{
+    item FAR *t;
+    int was = CY_SPACING(g);
+    if (!g->tall)
+        for (t = g->dfirst; t && !g->tall; t = t->dnext)
+            g->tall = amiga_item(t);
+    for (t = g->dfirst; t; t = t->dnext) {
+        if (was != CY_SPACING(g))
+            t->y = (int)((long)t->y * CY_SPACING(g) / was);
+        if (t->tall != g->tall)
+            t->th = 0;
+        t->tall = g->tall;
+    }
+}
+
+/* A Workbench icon has its real size, which the group file does not
    keep: from its .info file, the first time it is seen */
 static void real_icon(item FAR *t)
 {
-    int n = t->iconpath ? s_len(t->iconpath) : 0;
     LPSTR path;
     HICON i;
-    if (t->real || !LOWSCR)
+    if (t->real)
         return;
     t->real = TRUE;
-    /* (.INF: its 8.3 name) */
-    if (n < 6 || (s_icmp(t->iconpath + n - 5, ".info") && s_icmp(t->iconpath + n - 4, ".inf")) || !(path = icon_file(t->iconpath)))
+    if (!amiga_item(t) || !(path = icon_file(t->iconpath)))
         return;
     i = icon_extract(path, t->iicon);
     mem_free(path);
@@ -687,6 +714,7 @@ static BOOL parse(group FAR *g, const BYTE FAR *p, WORD fsize)
         convert_icons(g);
     for (i = 0; i < g->nz; i++)
         make_icon(g->z[i]);
+    set_tall(g);
     ok = TRUE;
 out:
     mem_free((LPSTR)byslot);
@@ -785,7 +813,7 @@ static LPSTR serialize(group FAR *g, WORD *size, BOOL full)
         t->rec = rec;
         at += ITEM_SIZE;
         wr16(p, rec, t->x);
-        wr16(p, rec + 2, YOUT(t->y));
+        wr16(p, rec + 2, YOUT(t, t->y));
         wr16(p, rec + 4, t->iicon);
         wr16(p, rec + 6, t->cbhdr);
         wr16(p, rec + 8, t->cband);
@@ -1380,11 +1408,11 @@ static void paint(HWND hwnd, group FAR *g)
            repaints two items, not all of them; drawing outside it would
            be clipped away anyway) */
         title_rect(dc, t, &r);
-        SetRect(&ir, t->x + ICON_L, t->y + ICON_DY, t->x + ICON_L + CXI, t->y + ICON_DY + CYI);
+        SetRect(&ir, t->x + ICON_L, t->y + ICON_DY, t->x + ICON_L + CXI(t), t->y + ICON_DY + CYI(t));
         if (!overlaps(&ir, &ps.rcPaint) && !overlaps(&r, &ps.rcPaint))
             continue;
         real_icon(t);
-        desk_icon(dc, t->x + ICON_L, t->y + ICON_DY, t->hicon);
+        desk_icon(dc, t->x + ICON_L + (CXI(t) - DESKICW) / 2, t->y + ICON_DY + CYI(t) - DESKICH, t->hicon);
         SetBkMode(dc, hi ? OPAQUE : TRANSPARENT);
         SetTextColor(dc, hi ? hltext : text);
         if (hi) {
@@ -1417,8 +1445,8 @@ static item FAR *hit(HWND hwnd, group FAR *g, int x, int y)
     for (i = 0; i < (int)g->nz && !found; i++) {   /* top first */
         item FAR *t = g->z[i];
         RECT r;
-        if (x >= t->x + ICON_L && x < t->x + ICON_L + CXI &&
-            y >= t->y + ICON_DY && y < t->y + ICON_DY + CYI)
+        if (x >= t->x + ICON_L && x < t->x + ICON_L + CXI(t) &&
+            y >= t->y + ICON_DY && y < t->y + ICON_DY + CYI(t))
             found = t;
         title_rect(dc, t, &r);
         if (x >= r.left && x < r.right && y >= r.top && y < r.bottom)
@@ -1440,8 +1468,8 @@ static void invalidate_item(HWND hwnd, item FAR *t)
     InvalidateRect(hwnd, &r, TRUE);
     r.left = t->x + ICON_L;
     r.top = t->y + ICON_DY;
-    r.right = r.left + CXI;
-    r.bottom = r.top + CYI;
+    r.right = r.left + CXI(t);
+    r.bottom = r.top + CYI(t);
     InvalidateRect(hwnd, &r, TRUE);
 }
 
@@ -1559,7 +1587,7 @@ void group_rescroll(HWND hwnd)
         item FAR *t = g->z[i];
         title_rect(dc, t, &r);
         extend(&u, &r);
-        SetRect(&r, t->x + ICON_L, t->y + ICON_DY, t->x + ICON_L + CXI, t->y + ICON_DY + CYI);
+        SetRect(&r, t->x + ICON_L, t->y + ICON_DY, t->x + ICON_L + CXI(t), t->y + ICON_DY + CYI(t));
         extend(&u, &r);
     }
     ReleaseDC(hwnd, dc);
@@ -1632,16 +1660,16 @@ static void group_scroll(HWND hwnd, int bar, WPARAM code, int thumb)
    keep their reading order: observed with Auto Arrange on, an item
    dropped at (14,7) came before one at (21,0), and one dropped at
    (364,112) after every item of the row at 72. Taken here as rows of
-   the grid's height (y / CY_SPACING), then x; items that tie keep their
+   the grid's height (y / CY_SPACING(g)), then x; items that tie keep their
    data order. UNVERIFIED beyond those cases. */
-static int band(int y)
+static int band(int y, int h)
 {
-    return y >= 0 ? y / CY_SPACING : -((CY_SPACING - 1 - y) / CY_SPACING);
+    return y >= 0 ? y / h : -((h - 1 - y) / h);
 }
 
 static BOOL before(item FAR *a, item FAR *b)
 {
-    int ra = band(a->y), rb = band(b->y);
+    int ra = band(a->y, CY_SPACING(a)), rb = band(b->y, CY_SPACING(b));
     return ra < rb || (ra == rb && a->x < b->x);
 }
 
@@ -1667,7 +1695,7 @@ void group_arrange(HWND hwnd)
         i++;
     }
     for (i = 0; i < n; i++) {
-        int x = X_FIRST + (i % cols) * CX_SPACING, y = (i / cols) * CY_SPACING;
+        int x = X_FIRST + (i % cols) * CX_SPACING, y = (i / cols) * CY_SPACING(g);
         if (v[i]->x != x || v[i]->y != y)
             g->dirty = TRUE;            /* new positions: saved with the group */
         v[i]->x = x;
@@ -1697,11 +1725,11 @@ static void free_cell(HWND hwnd, group FAR *g, int FAR *x, int FAR *y)
             y0 = g->z[i]->y;
     }
     for (cell = 0;; cell++) {
-        int cx = x0 + (cell % cols) * CX_SPACING, cy = y0 + (cell / cols) * CY_SPACING;
+        int cx = x0 + (cell % cols) * CX_SPACING, cy = y0 + (cell / cols) * CY_SPACING(g);
         for (i = 0; i < g->nz; i++) {
             item FAR *t = g->z[i];
             if (t->x < cx + CX_SPACING && cx < t->x + CX_SPACING &&
-                t->y < cy + CY_SPACING && cy < t->y + CY_SPACING)
+                t->y < cy + CY_SPACING(g) && cy < t->y + CY_SPACING(g))
                 break;
         }
         if (i == g->nz) {
@@ -2170,6 +2198,7 @@ BOOL group_add_item(HWND hwnd, const itemprops FAR *ip)
     place(g, t, 0, !ip->dde ? 0 : g->have_replaced ? g->replaced_z : g->nz);
     g->have_replaced = FALSE;
     data_append(g, t);
+    set_tall(g);
     if (g_autoarrange)                  /* arranged before it is written */
         group_arrange(hwnd);
     if (!write_group(g)) {
@@ -2229,6 +2258,7 @@ BOOL group_edit_selected(HWND hwnd, const itemprops FAR *ip)
     }
     data_remove(g, t);
     data_append(g, t);
+    set_tall(g);
     invalidate_item(hwnd, t);
     return write_group(g);
 }
@@ -2295,6 +2325,7 @@ static BOOL transfer(HWND from, HWND to, BOOL copy_only, const POINT *at)
         free_cell(to, dst, &u->x, &u->y);
     place(dst, u, 0, 0);               /* on top, in the first slot */
     data_append(dst, u);
+    set_tall(dst);
     if (g_autoarrange)                  /* arranged before it is written */
         group_arrange(to);
     if (!write_group(dst)) {
@@ -2392,7 +2423,7 @@ static LRESULT drag_drop(HWND hwnd, group FAR *g, LPARAM lp)
     /* the icon centred on the drop point (3.1: Read Me dropped at
        294,138 has its icon's square at 276,120, 36 pixels wide) */
     at.x = info[5] - GetSystemMetrics(SM_CXICON) / 2 - ICON_DX;
-    at.y = info[6] - DESKICH / 2 - ICON_DY;
+    at.y = info[6] - CYI(src) / 2 - ICON_DY;
     if (hwnd == drag_src) {
         if (drag_copy)
             transfer(drag_src, hwnd, TRUE, &at);
@@ -2858,6 +2889,7 @@ static BOOL drop_file(HWND hwnd, group FAR *g, LPSTR file, BOOL at_point, int x,
     }
     place(g, t, 0, g->nz);              /* on top, in the next slot */
     data_append(g, t);
+    set_tall(g);
     invalidate_item(hwnd, g->sel);
     g->sel = t;
     invalidate_item(hwnd, t);
@@ -2984,7 +3016,7 @@ static void drop_files(HWND hwnd, HDROP h)
         /* the icon centred on the point: ICON_DX plus half an icon */
         drop_file(hwnd, g, file, n == 1 && in_client,
                   pt.x - ICON_DX - GetSystemMetrics(SM_CXICON) / 2,
-                  pt.y - ICON_DY - DESKICH / 2);
+                  pt.y - ICON_DY - CYI(g) / 2);
         mem_free(file);
     }
     DragFinish(h);

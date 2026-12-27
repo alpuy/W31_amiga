@@ -1276,6 +1276,8 @@ WORD WINAPI CascadeChildWindows(HWND parent, WORD flags)
     return 1;
 }
 
+int icon_cx(PWND w);
+int icon_up(PWND w);
 static UINT desk_icons(PWND p)
 {
     HWND list[48], s;
@@ -1311,7 +1313,7 @@ static UINT desk_icons(PWND p)
     if (per < 1)
         per = 1;
     for (i = 0; i < n; i++)
-        set_window_pos(list[i], 0, (i % per) * cx + (cx - DESKICW) / 2, h - cy * (1 + i / per),
+        set_window_pos(list[i], 0, (i % per) * cx + (cx - icon_cx(PW(list[i]))) / 2, h - cy * (1 + i / per) - icon_up(PW(list[i])),
                        0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
     return n;
 }

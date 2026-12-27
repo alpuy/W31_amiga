@@ -8,7 +8,7 @@
  *
  * Places: an icon's is Workbench's (do_CurrentX, do_CurrentY: its picture's
  * corner, in points of a screen with lines twice as high as here); its
- * middle is kept, and the lines are 3/2 of Workbench's. Icons without a
+ * middle is kept, and the lines are twice Workbench's (3/2 in 240p). Icons without a
  * place, and files without an icon, go in rows in the free cells. Dragging
  * moves them; Save Icon Positions writes the places to the .info files (as
  * Workbench's Snapshot), Arrange Icons puts all in rows (its Clean Up).
@@ -21,7 +21,8 @@ extern HICON amiga_icon_mem(HINSTANCE inst, const BYTE *f, DWORD size);
 
 #define CELLW       78
 #define EDGE        4
-#define GROUND      COLOR_BTNFACE       /* Workbench's icons are drawn for grey */
+#define GROUND      COLOR_WINDOW        /* (the icons have their own grey) */
+#define LINES       (LOWSCR ? 3 : 4)    /* half lines here for one of Workbench's */
 #define NOPLACE     0x80000000L
 
 typedef struct {
@@ -66,7 +67,7 @@ static char cls_icons[] = "WFS_Icons";
 static HICON gen_icon[3];               /* drawer, program, file */
 
 #define BOX_OF(h) ((LPBOX)GetWindowLong(h, 0))
-static int cell_h(void) { return 2 + DESKICH + 2 + 2 * g_dytext + LOWH(4); }
+static int cell_h(void) { return 2 + BIGICH + 2 + 2 * g_dytext + LOWH(4); }
 
 BOOL is_icons(HWND h)
 {
@@ -325,7 +326,7 @@ static void layout(HWND h, LPBOX b)
     for (i = 0; i < b->n; i++) {
         LPICO o = b->v[i];
         if (o->info && o->wx != NOPLACE && o->wy != NOPLACE && o->wx > -10000 && o->wx < 10000 && o->wy > -10000 && o->wy < 10000) {
-            long x = o->wx + o->iw / 2 - CELLW / 2, y = o->wy * 3 / 2;
+            long x = o->wx + o->iw / 2 - CELLW / 2, y = o->wy * LINES / 2;
             if (x < mx)
                 mx = x;
             if (y < my)
@@ -343,7 +344,7 @@ static void layout(HWND h, LPBOX b)
         o->placed = o->info && o->wx != NOPLACE && o->wy != NOPLACE && o->wx > -10000 && o->wx < 10000 && o->wy > -10000 && o->wy < 10000;
         if (o->placed) {
             o->x = o->wx + o->iw / 2 - CELLW / 2 + b->ox;
-            o->y = o->wy * 3 / 2 + b->oy;
+            o->y = o->wy * LINES / 2 + b->oy;
         }
     }
     fill_rows(h, b);
@@ -479,7 +480,7 @@ int icons_save(HWND h, int *done)
             continue;
         at[0] = o->x - b->ox + CELLW / 2 - o->iw / 2;
         at[1] = (o->y - b->oy) * 2;
-        at[1] = at[1] < 0 ? at[1] / 3 : (at[1] + 2) / 3;
+        at[1] = at[1] < 0 ? at[1] / LINES : (at[1] + LINES - 1) / LINES;
         if (at[0] == o->wx && at[1] == o->wy) {
             o->moved = FALSE;
             ++*done;
@@ -535,12 +536,12 @@ static void draw_one(HWND h, HDC dc, LPBOX b, int i, BOOL focus)
     cell(b, i, &r);
     if (!o->e) {
         LPSTR s = load_str(IDS_NOFILES);
-        SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
         TextOut(dc, r.left, r.top, s, s_len(s));
         return;
     }
     if (!o->e->sel)
-        desk_icon(dc, r.left + (CELLW - DESKICW) / 2, r.top + 2, o->icon ? o->icon : load_gen(o->gen));
+        BIG_ICON(dc, r.left + (CELLW - BIGICW) / 2, r.top + 2, o->icon ? o->icon : load_gen(o->gen));
     if (o->e->pic == BM_PARENT)
         s_cpy(t, "..", sizeof t);
     else
@@ -548,7 +549,7 @@ static void draw_one(HWND h, HDC dc, LPBOX b, int i, BOOL focus)
     n = s_len(t);
     k = split_name(dc, t, n, CELLW - 6);
     w = LOWORD(GetTextExtent(dc, t, k));
-    y = r.top + 2 + DESKICH + 2;
+    y = r.top + 2 + BIGICH + 2;
     w2 = 0;
     if (k < n) {
         while (t[k] == ' ')
@@ -568,7 +569,7 @@ static void draw_one(HWND h, HDC dc, LPBOX b, int i, BOOL focus)
     l.top = y, l.bottom = y + g_dytext * (w2 ? 2 : 1) + 1;
     if (filled)
         fill_sys(dc, &l, COLOR_HIGHLIGHT);
-    SetTextColor(dc, GetSysColor(filled ? COLOR_HIGHLIGHTTEXT : COLOR_BTNTEXT));
+    SetTextColor(dc, GetSysColor(filled ? COLOR_HIGHLIGHTTEXT : COLOR_WINDOWTEXT));
     TextOut(dc, r.left + (CELLW - w) / 2, y, t, k);
     if (w2)
         TextOut(dc, r.left + (CELLW - w2) / 2, y + g_dytext, t + k, n - k);
@@ -578,7 +579,7 @@ static void draw_one(HWND h, HDC dc, LPBOX b, int i, BOOL focus)
         DeleteObject(hb);
     }
     if (focus && i == b->caret) {
-        SetTextColor(dc, GetSysColor(COLOR_BTNTEXT));
+        SetTextColor(dc, GetSysColor(COLOR_WINDOWTEXT));
         SetBkColor(dc, GetSysColor(filled ? COLOR_HIGHLIGHT : GROUND));
         DrawFocusRect(dc, &l);
     }
