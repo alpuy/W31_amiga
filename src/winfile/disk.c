@@ -601,26 +601,85 @@ BOOL disk_image(int drive)
     return k_sys()->disk(DK_IMAGE, drive, 0, NULL) > 0;
 }
 
-void disk_mount(void)
+/* a file's name for an image: file has the one proposed */
+static BOOL image_name(LPSTR file, LPCSTR title, BOOL save)
 {
     static OPENFILENAME of;
-    static char file[PATHLEN];
     static const char filt[] = "Disk Images (*.ADF)\0*.ADF\0All Files (*.*)\0*.*\0";
     LPBYTE b = (LPBYTE)&of;
     int i;
     for (i = 0; i < (int)sizeof of; i++)
         b[i] = 0;
-    file[0] = 0;
     of.lStructSize = sizeof of;
     of.hwndOwner = g_frame;
     of.lpstrFilter = filt;
     of.nFilterIndex = 1;
     of.lpstrFile = file;
-    of.nMaxFile = sizeof file;
-    of.lpstrTitle = "Open Disk Image";
-    of.Flags = OFN_HIDEREADONLY | OFN_FILEMUSTEXIST;
-    if (GetOpenFileName(&of))
+    of.nMaxFile = PATHLEN;
+    of.lpstrTitle = title;
+    of.lpstrDefExt = "adf";
+    of.Flags = OFN_HIDEREADONLY | (save ? OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST : OFN_FILEMUSTEXIST);
+    return save ? GetSaveFileName(&of) : GetOpenFileName(&of);
+}
+
+/* the .ADF selected in the active window, or "" */
+static void image_selected(LPSTR file)
+{
+    LPDIRWIN d = dirwin_of(active_dirwin());
+    HGLOBAL h = d ? selected_text(d, FALSE) : NULL;
+    LPCSTR p;
+    int n;
+    file[0] = 0;
+    if (!h)
+        return;
+    p = (LPCSTR)GlobalLock(h);
+    if (p && next_name(&p, file, PATHLEN)) {
+        n = s_len(file);
+        if (n < 5 || lstrcmpi(file + n - 4, ".adf"))
+            file[0] = 0;
+    }
+    GlobalUnlock(h);
+    GlobalFree(h);
+}
+
+void disk_mount(void)
+{
+    static char file[PATHLEN];
+    image_selected(file);
+    if (image_name(file, "Open Disk Image", FALSE))
         ShellExecute(g_frame, NULL, file, NULL, NULL, SW_SHOWNORMAL);
+}
+
+void disk_imgwrite(void)
+{
+    static char file[PATHLEN];
+    image_selected(file);
+    if (image_name(file, "Write Image to Floppy", FALSE))
+        ShellExecute(g_frame, "w31adf", file, NULL, NULL, AW_WRITE << 8 | floppy());
+}
+
+void disk_imgread(void)
+{
+    static char file[PATHLEN];
+    char *o = file;
+    LPCSTR p;
+    int i, drive = floppy();
+    drive_forget(drive);
+    current_label(drive, file, 28);
+    for (p = file; *p; p++)             /* the disk's name, as a file's */
+        *o++ = *p == '\\' || *p == '/' || *p == ':' || *p == '*' || *p == '?' || *p == '"' || *p == '.' ? '-' : *p;
+    *o = 0;
+    lstrcat(file, file[0] ? ".adf" : "disk.adf");
+    if (!image_name(file, "Save Floppy as Image", TRUE))
+        return;
+    i = (file[0] | 0x20) - 'a';
+    disk_drive = drive;
+    if (i == drive) {
+        say("The image cannot be saved on the disk in drive %c, which is the one to be read.", "Save Disk Image", MB_OK | MB_ICONEXCLAMATION);
+        return;
+    }
+    ShellExecute(g_frame, "w31adf", file, NULL, NULL, AW_READ << 8 | drive);
+    refresh_all();
 }
 
 void disk_eject(void)

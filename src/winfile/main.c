@@ -461,6 +461,8 @@ static void init_menu(HMENU m, int pos)
         if (GetMenuState(m, IDM_MOUNT, MF_BYCOMMAND) == (UINT)-1) {
             InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_MOUNT, "&Open Disk Image...");
             InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_EJECT, "&Eject Disk Image");
+            InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_IMGWRITE, "&Write Image to Floppy...");
+            InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_STRING, IDM_IMGREAD, "Save Floppy as &Image...");
             InsertMenu(m, IDM_DRIVESMORE, MF_BYCOMMAND | MF_SEPARATOR, 0, NULL);
         }
         EnableMenuItem(m, IDM_EJECT, MF_BYCOMMAND | (d && disk_image(d->drive) ? MF_ENABLED : MF_GRAYED));
@@ -675,6 +677,12 @@ static LRESULT command(HWND w, WPARAM id, LPARAM lp)
         return 0;
     case IDM_MOUNT:
         disk_mount();
+        return 0;
+    case IDM_IMGWRITE:
+        disk_imgwrite();
+        return 0;
+    case IDM_IMGREAD:
+        disk_imgread();
         return 0;
     case IDM_EJECT:
         disk_eject();

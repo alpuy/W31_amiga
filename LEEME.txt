@@ -165,6 +165,9 @@ IMAGENES DE DISCO (ADF)
   y te ofrece grabarlo en un disquete de verdad: mete uno DD en A: (se borra
   entero), pulsa Write y sigue la barra. Al acabar puedes reiniciar el Amiga
   para jugar. Para volver: saca el disquete y pulsa Ctrl+Amiga+Amiga.
+  Disk > Write Image to Floppy graba cualquier .ADF en un disquete, y
+  Disk > Save Floppy as Image guarda un disquete de Amiga como .ADF.
+  No tengas metidos a la vez un disquete y su imagen: el Amiga los confunde.
 
 DISQUETES DE PC
   Los de 720 KB se usan en A: y B: como los de Amiga: ver, abrir, guardar,

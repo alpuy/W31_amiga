@@ -424,7 +424,7 @@ static void swap_program(JOB *j, const char *path)
     append(j->cmd, &n, rest, sizeof j->cmd);
 }
 
-void adf_write(HWND owner, LPCSTR file);
+void adf_box(HWND owner, LPCSTR file, int mode, int drive);
 /* a disk image: into a drive, and File Manager shows it */
 static UINT disk_image(HWND w, const char *file)
 {
@@ -434,12 +434,12 @@ static UINT disk_image(HWND w, const char *file)
     long d = k_sys()->disk(DK_MOUNT, 0, 0, (void *)file);
     SetCursor(old);
     if (d == DKE_NOTDOS) {
-        adf_write(w, file);             /* it starts by itself: to a real disk */
+        adf_box(w, file, AW_BOOT, 0);   /* it starts by itself: to a real disk */
         return 33;
     }
     if (d < 0) {
         wsprintf(t, d == DKE_FULL ? "Cannot open %s.\n\nThere are four disk images of that size open. Eject one first." :
-                 d == DKE_COPY ? "Cannot open %s.\n\nIt is a copy of a disk image that is open: the Amiga cannot tell them apart. Eject the other one first." :
+                 d == DKE_COPY ? "Cannot open %s.\n\nIt is a copy of a disk that is in: the Amiga cannot tell them apart. Take the other one out first." :
                  d == DKE_NODISK ? "Cannot find %s." : "Cannot open the disk image %s.\n\nIt must be on an Amiga disk.", (LPSTR)file);
         MessageBox(w, t, "Disk Image", MB_OK | MB_ICONEXCLAMATION);
         return 33;                      /* it has been said */
@@ -462,6 +462,10 @@ HINSTANCE SHAPI ShellExecute(HWND w, LPCSTR op, LPCSTR file, LPCSTR params, LPCS
     CWD c;
     int r;
     UINT h;
+    if (op && !lstrcmp(op, "w31adf")) {
+        adf_box(w, file, show >> 8, show & 1);
+        return (HINSTANCE)33;
+    }
     enter_dir(&c, dir);
     r = prepare(&j, file, op, params);
     if (r) {

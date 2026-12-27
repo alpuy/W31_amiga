@@ -60,12 +60,13 @@ typedef struct glob {
 /* Windows' message (kernel/amiga.c has the same) */
 typedef struct {
     U32 msg[5];
-    long op;                            /* 1 path in, 2 unit out, 0 only tell */
+    long op;                            /* 1 path in, 2 unit out, 3 the path's unit, 0 only tell */
     long unit;
     const char *path;
     long answer;                        /* 1: the unit; -2 no such file, -4 not an AmigaDOS image, -5 other, -6 all in use, -8 a copy of one in */
     U32 node[NUNIT];                    /* of the drives there are */
     U32 in[NUNIT];                      /* they have an image */
+    U32 id[11];                         /* op 1: the disk's name and date */
 } ASK;
 
 static void newlist(U32 *l) { l[0] = P(l + 1), l[1] = 0, l[2] = P(l); }
@@ -344,9 +345,20 @@ void main(void)
         m = call(EXEC, -372, 0, 0, 0, 0, P(g->ask), 0);
         if (m) {
             ASK *a = (ASK *)m;
-            if (a->op == 1)
+            if (a->op == 1) {
                 a->answer = in(g, a->path);
-            else if (a->op == 2 && (U32)a->unit < NUNIT && g->u[a->unit].file)
+                for (i = 0; a->answer >= 0 && i < 11; i++)
+                    a->id[i] = g->u[a->answer].id[i];
+            } else if (a->op == 3) {    /* which has it? */
+                U32 l = DOS(-84, a->path, -2, 0);
+                a->answer = -1;
+                for (i = 0; l && i < NUNIT; i++)
+                    if (g->u[i].file && DOS(-420, l, g->u[i].lock, 0) == 0)
+                        a->answer = i;
+                if (l)
+                    DOS(-90, l, 0, 0);
+            }
+            if (a->op == 2 && (U32)a->unit < NUNIT && g->u[a->unit].file)
                 out(g, &g->u[a->unit]), a->answer = 0;
             for (i = 0; i < NUNIT; i++)
                 a->node[i] = g->u[i].node, a->in[i] = g->u[i].file != 0;

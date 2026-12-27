@@ -68,6 +68,11 @@ typedef struct {
 #define DK_IMAGE    9   /* the drive is an image's: its unit + 1; 0 no */
 #define DK_MOUNT    10  /* buf the .ADF file's path: the drive it is in now */
 #define DK_EJECT    11
+#define DK_FIND     12  /* buf an .ADF file's path: the drive it is in, DKE_NODRIVE */
+/* ShellExecute's "w31adf", its show: mode << 8 | floppy drive (shelldll/adfwrite.c) */
+#define AW_BOOT     1   /* write one that cannot be opened: it starts by itself */
+#define AW_WRITE    2   /* write any */
+#define AW_READ     3   /* save the floppy as the file */
 #define DKE_NODRIVE (-1)
 #define DKE_NODISK  (-2)
 #define DKE_PROTECT (-3)

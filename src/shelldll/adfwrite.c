@@ -1,6 +1,7 @@
-/* adfwrite.c - an .ADF that is not an AmigaDOS disk (a game or a program that
-   starts by itself): why it cannot be opened, and writing it to a real floppy
-   disk to start the Amiga from. One box: what will be done, then how far it is */
+/* adfwrite.c - disk images and real floppy disks. An .ADF that is not an
+   AmigaDOS disk (a game or a program that starts by itself): why it cannot be
+   opened, and writing it to a floppy to start the Amiga from; any .ADF to a
+   floppy; a floppy to an .ADF. One box: what will be done, then how far it is */
 #include "shell.h"
 #include "sysif.h"
 #include "dlgmem.h"
@@ -10,13 +11,15 @@ struct sysif *k_sys(void);
 #define ID_STEP  102
 #define ID_WHY   105
 #define NTRACK   160
-#define TITLE    "Write Disk Image"
+#define TITLE    (aw_mode == AW_READ ? "Save Disk Image" : "Write Disk Image")
+#define OTHER    (-100)                 /* it has been said */
 
 static HWND aw_box;
+static int aw_mode, aw_drive, aw_bary;
 static BOOL aw_go, aw_cancel, aw_busy;
 static int aw_done = -1;                /* tracks written; -1: no bar */
 
-static long dk(int op, long arg, void *buf) { return k_sys()->disk(op, 0, arg, buf); }
+static long dk(int op, long arg, void *buf) { return k_sys()->disk(op, aw_drive, arg, buf); }
 
 /* how far it is: a frame, blue from the left */
 static void bar(HWND h, HDC dc)
@@ -26,7 +29,7 @@ static void bar(HWND h, HDC dc)
     int x;
     if (aw_done < 0)
         return;
-    r.left = 8, r.top = 129, r.right = 242, r.bottom = 139;
+    r.left = 8, r.top = aw_bary, r.right = 242, r.bottom = aw_bary + 10;
     MapDialogRect(h, &r);
     FrameRect(dc, &r, GetStockObject(BLACK_BRUSH));
     InflateRect(&r, -1, -1);
@@ -93,7 +96,7 @@ static void step(int n, DWORD t0)
     char t[120], l[40];
     HDC dc;
     left(t0, n, l);
-    wsprintf(t, "Writing and checking track %d of %d (%d%%).%s", n < NTRACK ? n + 1 : NTRACK, NTRACK, n * 100 / NTRACK, (LPSTR)l);
+    wsprintf(t, "%s track %d of %d (%d%%).%s", (LPSTR)(aw_mode == AW_READ ? "Reading" : "Writing and checking"), n < NTRACK ? n + 1 : NTRACK, NTRACK, n * 100 / NTRACK, (LPSTR)l);
     SetDlgItemText(aw_box, ID_STEP, t);
     aw_done = n;
     dc = GetDC(aw_box);
@@ -102,7 +105,24 @@ static void step(int n, DWORD t0)
     UpdateWindow(aw_box);
 }
 
-static int say(LPCSTR t, UINT flags) { return MessageBox(aw_box, t, TITLE, flags); }
+/* %c in it is the drive */
+static int say(LPCSTR t, UINT flags)
+{
+    char u[500];
+    wsprintf(u, t, aw_drive + 'A');
+    return MessageBox(aw_box, u, TITLE, flags);
+}
+
+/* Cancel was chosen: TRUE to stop */
+static BOOL stop(void)
+{
+    if (!aw_cancel)
+        return FALSE;
+    aw_cancel = FALSE;
+    return say(aw_mode == AW_READ ? "Stop reading?\n\nThe image will not be kept." :
+               "Stop writing?\n\nThe floppy disk will not be usable until it is written or formatted again.",
+               MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES;
+}
 
 /* 0 written; 1 cancelled; DKE_* */
 static long write_all(HFILE f, int spt, int *bad)
@@ -125,13 +145,9 @@ static long write_all(HFILE f, int spt, int *bad)
         LPSTR p;
         step(i, t0);
         pump(FALSE);
-        if (aw_cancel) {
-            aw_cancel = FALSE;
-            if (say("Stop writing?\n\nThe floppy disk will not be usable until it is written or formatted again.",
-                    MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON2) == IDYES) {
-                e = 1;
-                break;
-            }
+        if (stop()) {
+            e = 1;
+            break;
         }
         p = GlobalLock(g);
         e = _lread(f, p, (UINT)n) == (UINT)n ? dk(DK_WRITE, i, p) : DKE_INUSE;
@@ -146,54 +162,168 @@ static long write_all(HFILE f, int spt, int *bad)
     return e;
 }
 
+/* the floppy into the file: 0, 1 cancelled, DKE_*, OTHER. bad: tracks that
+   cannot be read, left empty in the image */
+static long read_all(LPCSTR file, int *bad)
+{
+    static const char ask[] = "Track %d cannot be read. The disk is damaged, or this is a copy protection, which an .ADF cannot keep.\n\n"
+                              "Retry: read it again.\nIgnore: leave it empty and go on.\nAbort: stop.";
+    HGLOBAL g = NULL;
+    HFILE f = HFILE_ERROR;
+    char t[260];
+    long e = dk(DK_OPEN, 2, NULL), n, k;
+    DWORD t0 = GetTickCount();
+    int i;
+    LPSTR p;
+    *bad = 0;
+    n = e * 512;
+    if (e == 9 || e == 18) {
+        say("The disk in drive %c is a PC disk: only Amiga disks can be saved as an .ADF image.", MB_OK | MB_ICONEXCLAMATION);
+        e = OTHER;
+    } else if (e > 0) {
+        g = GlobalAlloc(GMEM_MOVEABLE, n);
+        e = g ? 0 : DKE_ERROR;
+    }
+    for (i = 0; i < NTRACK && !e; i++) {
+        step(i, t0);
+        pump(FALSE);
+        if (stop()) {
+            e = 1;
+            break;
+        }
+        p = GlobalLock(g);
+        while ((e = dk(DK_READ, i, p)) == DKE_ERROR) {
+            wsprintf(t, ask, i + 1);
+            k = MessageBox(aw_box, t, TITLE, MB_ABORTRETRYIGNORE | MB_ICONEXCLAMATION | MB_DEFBUTTON2);
+            if (k == IDIGNORE) {
+                for (k = 0; k < n; k++)
+                    p[k] = 0;
+                ++*bad;
+                e = 0;
+                break;
+            }
+            if (k != IDRETRY) {
+                e = 1;
+                break;
+            }
+        }
+        if (!e && f == HFILE_ERROR)     /* (what was there stays until there is something to write) */
+            f = _lcreat(file, 0);
+        if (!e && (f == HFILE_ERROR || _lwrite(f, p, (UINT)n) != (UINT)n)) {
+            say(f == HFILE_ERROR ? "The image file cannot be made.\n\nThe disk may be write-protected, or the image is open: eject it first." :
+                "There is not enough room on the disk for the image.", MB_OK | MB_ICONEXCLAMATION);
+            e = OTHER;
+        }
+        GlobalUnlock(g);
+    }
+    if (!e)
+        step(NTRACK, t0);
+    dk(DK_CLOSE, 0, NULL);
+    if (f != HFILE_ERROR) {
+        _lclose(f);
+        if (e) {
+            OFSTRUCT of;
+            OpenFile(file, &of, OF_DELETE);
+        }
+    }
+    if (g)
+        GlobalFree(g);
+    return e;
+}
+
 /* the disk that is in, if it has a name: TRUE to go on */
 static BOOL erase(void)
 {
     char label[64], t[200];
     unsigned long a, b;
     label[0] = 0;
-    if (dk(DK_STATE, 0, NULL) || !k_sys()->volume(0, label, &a, &b) || !label[0])
+    if (dk(DK_STATE, 0, NULL) || !k_sys()->volume(aw_drive, label, &a, &b) || !label[0])
         return TRUE;
-    wsprintf(t, "The disk in drive A is \"%s\".\n\nEverything on it will be erased. Do you want to go on?", (LPSTR)label);
-    return say(t, MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) == IDYES;
+    wsprintf(t, "The disk in drive %c is \"%s\".\n\nEverything on it will be erased. Do you want to go on?", aw_drive + 'A', (LPSTR)label);
+    return MessageBox(aw_box, t, TITLE, MB_YESNO | MB_ICONEXCLAMATION | MB_DEFBUTTON2) == IDYES;
 }
 
-void adf_write(HWND owner, LPCSTR file)
+static LPCSTR base_name(LPCSTR p)
 {
-    static char t[700];
-    LPCSTR b = file, p;
-    HGLOBAL g;
-    HWND top = owner;
-    HFILE f = _lopen(file, OF_READ);
-    long size = f == HFILE_ERROR ? -1 : _llseek(f, 0, 2), e = 1;
-    int spt = size == 1802240L ? 22 : 11, bad = 0;
-    BOOL done = FALSE;
-    for (p = file; *p; p++)
+    LPCSTR b = p;
+    for (; *p; p++)
         if (*p == '\\' || *p == ':')
             b = p + 1;
-    if (size < 901120L || (size > 1000000L && spt == 11) || aw_box) {
-        if (f != HFILE_ERROR)
-            _lclose(f);
-        wsprintf(t, aw_box ? "Another disk image is being written." :
-                 "%s is not a disk image, or it is damaged.\n\nAn .ADF file has 901,120 bytes (1,802,240 for a high density disk).", b);
-        MessageBox(owner, t, TITLE, MB_OK | MB_ICONEXCLAMATION);
+    return b;
+}
+
+/* mode AW_*, drive 0 or 1 */
+void adf_box(HWND owner, LPCSTR file, int mode, int drive)
+{
+    static char t[700];
+    HGLOBAL g;
+    HWND top = owner;
+    HFILE f = HFILE_ERROR;
+    long e = 1, size;
+    int spt = 11, bad = 0, y;
+    BOOL done = FALSE, boot = mode == AW_BOOT;
+    if (aw_box) {
+        MessageBox(owner, "Another disk image is being read or written.", "Disk Image", MB_OK | MB_ICONEXCLAMATION);
         return;
     }
-    dm_begin(TITLE, 250, 168);
-    wsprintf(t, "%s cannot be opened as a disk.", b);
+    aw_mode = mode, aw_drive = drive == 1;
+    if (mode != AW_READ) {
+        DWORD w[4];
+        if (mode == AW_WRITE) {         /* open here? Two of one disk cannot be in at once */
+            long d = k_sys()->disk(DK_FIND, 0, 0, (void *)file);
+            if (d >= 0) {
+                wsprintf(t, "%s is open in drive %c. It will be ejected first: the Amiga cannot have two equal disks in at once.",
+                         base_name(file), (int)d + 'A');
+                if (MessageBox(owner, t, TITLE, MB_OKCANCEL | MB_ICONINFORMATION) != IDOK)
+                    return;
+                if (k_sys()->disk(DK_EJECT, d, 0, NULL)) {
+                    MessageBox(owner, "The image cannot be ejected.\n\nClose the Amiga programs started from it first.", TITLE,
+                               MB_OK | MB_ICONEXCLAMATION);
+                    return;
+                }
+            }
+        }
+        f = _lopen(file, OF_READ);
+        size = f == HFILE_ERROR ? -1 : _llseek(f, 0, 2);
+        spt = size == 1802240L ? 22 : 11;
+        if (size < 901120L || (size > 1000000L && spt == 11)) {
+            if (f != HFILE_ERROR)
+                _lclose(f);
+            wsprintf(t, "%s is not a disk image, or it is damaged.\n\nAn .ADF file has 901,120 bytes (1,802,240 for a high density disk).",
+                     base_name(file));
+            MessageBox(owner, t, TITLE, MB_OK | MB_ICONEXCLAMATION);
+            return;
+        }
+        _llseek(f, 0, 0);               /* can it start an Amiga? */
+        if (mode == AW_WRITE && !aw_drive && _lread(f, (LPSTR)w, 16) == 16)
+            boot = w[0] >> 8 == 0x444F53UL && w[3];
+    }
+    y = mode == AW_BOOT ? 51 : 21;
+    dm_begin(TITLE, 250, y + (mode == AW_READ ? 98 : 117));
+    wsprintf(t, mode == AW_BOOT ? "%s cannot be opened as a disk." : mode == AW_WRITE ? "%s will be written to a floppy disk." :
+             "The floppy disk will be saved as %s.", base_name(file));
     dm_item(0x82, t, ID_WHY, SS_LEFT | SS_NOPREFIX, 8, 7, 234, 9);
-    dm_item(0x82, "Why: it has no AmigaDOS files. It is a game or a program that starts by itself: it needs the whole "
-            "Amiga, without Windows, and usually a real floppy disk.", -1, SS_LEFT, 8, 21, 234, 27);
-    wsprintf(t, "What will be done:\n1. The image is written to the floppy disk in drive A, and each track is checked. "
-             "Everything on that disk will be ERASED.\n2. If you want, the Amiga restarts from it.\n\n"
-             "Put in a %s disk that is not write-protected, and choose Write.", (LPSTR)(spt == 22 ? "HD" : "DD (880 KB)"));
-    dm_item(0x82, t, ID_TEXT, SS_LEFT, 8, 51, 234, 62);
-    dm_item(0x82, "", ID_STEP, SS_LEFT, 8, 117, 234, 9);
-    dm_item(0x80, "&Write", IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, 76, 147, 44, 14);
-    dm_item(0x80, "Cancel", IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, 130, 147, 44, 14);
+    if (mode == AW_BOOT)
+        dm_item(0x82, "Why: it has no AmigaDOS files. It is a game or a program that starts by itself: it needs the whole "
+                "Amiga, without Windows, and usually a real floppy disk.", -1, SS_LEFT, 8, 21, 234, 27);
+    if (mode == AW_READ)
+        wsprintf(t, "What will be done:\nThe whole disk in drive %c is read into one file. The floppy disk is not changed.\n"
+                 "The copy protection of some games cannot be kept in an image.", aw_drive + 'A');
+    else
+        wsprintf(t, "What will be done:\n1. The image is written to the floppy disk in drive %c, and each track is checked. "
+                 "Everything on that disk will be ERASED.\n%s\n\n"
+                 "Put in a %s disk that is not write-protected, and choose Write.", aw_drive + 'A',
+                 (LPSTR)(boot ? "2. If you want, the Amiga restarts from it." : ""), (LPSTR)(spt == 22 ? "HD" : "DD (880 KB)"));
+    dm_item(0x82, t, ID_TEXT, SS_LEFT, 8, y, 234, mode == AW_READ ? 43 : 62);
+    y += mode == AW_READ ? 47 : 66;
+    aw_bary = y + 12;
+    dm_item(0x82, "", ID_STEP, SS_LEFT, 8, y, 234, 9);
+    dm_item(0x80, mode == AW_READ ? "&Read" : "&Write", IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, 76, y + 30, 44, 14);
+    dm_item(0x80, "Cancel", IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, 130, y + 30, 44, 14);
     g = GlobalAlloc(GMEM_MOVEABLE, sizeof dm_buf);
     if (!g) {
-        _lclose(f);
+        if (f != HFILE_ERROR)
+            _lclose(f);
         return;
     }
     hmemcpy(GlobalLock(g), dm_buf, sizeof dm_buf);
@@ -214,22 +344,24 @@ void adf_write(HWND owner, LPCSTR file)
             aw_go = FALSE;              /* (the disk may have been changed since) */
             aw_busy = TRUE;
             EnableWindow(GetDlgItem(aw_box, IDOK), FALSE);
-            if (erase()) {
+            if (mode == AW_READ || erase()) {
                 SetFocus(GetDlgItem(aw_box, IDCANCEL));
-                e = write_all(f, spt, &bad);
+                e = mode == AW_READ ? read_all(file, &bad) : write_all(f, spt, &bad);
                 if (e == DKE_NODISK)
-                    say("There is no disk in drive A.\n\nPut one in and choose Write.", MB_OK | MB_ICONEXCLAMATION);
+                    say("There is no disk in drive %c.\n\nPut one in and try again.", MB_OK | MB_ICONEXCLAMATION);
                 else if (e == DKE_PROTECT)
-                    say("The disk in drive A is write-protected.\n\nMove its tab to close the hole, and choose Write.", MB_OK | MB_ICONEXCLAMATION);
+                    say("The disk in drive %c is write-protected.\n\nMove its tab to close the hole, and choose Write.", MB_OK | MB_ICONEXCLAMATION);
                 else if (e == DKE_FULL)
                     say(spt == 22 ? "This image needs a high density (HD) disk and drive." :
-                        "This image needs a DD disk, and the one in drive A is HD.\n\nUse a DD disk, or cover the hole that has no tab.",
+                        "This image needs a DD disk, and the one in drive %c is HD.\n\nUse a DD disk, or cover the hole that has no tab.",
                         MB_OK | MB_ICONEXCLAMATION);
                 else if (e == DKE_INUSE)
                     say("The image file cannot be read.", MB_OK | MB_ICONEXCLAMATION);
-                else if (e < 0) {
+                else if (e < 0 && e != OTHER && mode == AW_READ)
+                    say("The disk in drive %c cannot be read.", MB_OK | MB_ICONEXCLAMATION);
+                else if (e < 0 && e != OTHER) {
                     wsprintf(t, "Track %d cannot be written.\n\nThe floppy disk is damaged: try another one.", bad + 1);
-                    say(t, MB_OK | MB_ICONEXCLAMATION);
+                    MessageBox(aw_box, t, TITLE, MB_OK | MB_ICONEXCLAMATION);
                 }
                 done = e == 0 || e == 1;
                 if (!done) {
@@ -243,10 +375,20 @@ void adf_write(HWND owner, LPCSTR file)
             if (!done)
                 SetFocus(GetDlgItem(aw_box, IDOK));
         }
-        if (!e && say("The floppy disk is ready, and every track has been checked.\n\nDo you want to restart the Amiga now to start it? "
+        if (!e && mode == AW_READ) {
+            if (bad)
+                wsprintf(t, "The image has been saved as %s, but %d of its tracks could not be read and are empty: it may not work.",
+                         base_name(file), bad);
+            else
+                wsprintf(t, "The image has been saved as %s.\n\nTo open it, take the floppy disk out first: the Amiga cannot have two equal disks in at once.",
+                         base_name(file));
+            MessageBox(aw_box, t, TITLE, MB_OK | (bad ? MB_ICONEXCLAMATION : MB_ICONINFORMATION));
+        } else if (!e && !boot)
+            say("The floppy disk is ready, and every track has been checked.", MB_OK | MB_ICONINFORMATION);
+        else if (!e && say("The floppy disk is ready, and every track has been checked.\n\nDo you want to restart the Amiga now to start it? "
                       "Leave the disk in the drive. Windows and all the programs will be closed: save your work in the Amiga ones first.\n\n"
                       "To come back to Windows, take the disk out and press Ctrl and both Amiga keys.",
-                      MB_YESNO | MB_ICONINFORMATION) == IDYES) {
+                      MB_YESNO | MB_ICONINFORMATION | (mode == AW_WRITE ? MB_DEFBUTTON2 : 0)) == IDYES) {
             _lclose(f);
             f = HFILE_ERROR;
             ExitWindows(EXIT_REBOOT, 0);        /* returns if a program refuses */

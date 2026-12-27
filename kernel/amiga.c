@@ -323,8 +323,9 @@ typedef struct {
     long op, unit;
     const char *path;
     long answer;
-    U32 node[8], in[8];
+    U32 node[8], in[8], id[11];
 } ASK;
+static U32 adfid[11];                   /* the last one's name and date */
 #define AdfPort() call(Exec, -390, 0, 0, 0, 0, 0, P("W31 disk images"), 0)
 static long adf(long op, const char *p, long unit)
 {
@@ -364,6 +365,8 @@ static long adf(long op, const char *p, long unit)
     DeleteMsgPort(rp);
     for (i = 0; i < 8; i++)
         anode[i] = a.node[i];
+    for (i = 0; i < 11; i++)
+        adfid[i] = a.id[i];
     return a.answer;
 }
 static void drives(void)
@@ -2354,6 +2357,23 @@ static long derr(void)
     return e == 226 ? DKE_NODISK : e == 214 ? DKE_PROTECT : e == 225 || e == 213 ? DKE_NOTDOS : DKE_ERROR;
 }
 static long protected_(void) { return !td(15, 0, 0, 0) && L(dreq, 32); }        /* TD_PROTSTATUS */
+/* is the disk of adfid in a real drive? Two equal ones confuse AmigaDOS */
+static long twin(void)
+{
+    U32 d = LockDosList(8 | 1), e = d;
+    long r = 0, i;
+    while ((e = NextDosEntry(e, 8)) != 0) {
+        const U8 *n = (U8 *)(L(e, 40) << 2), *m = (U8 *)adfid;
+        if (!L(e, 8) || L(e, 16) != adfid[8] || L(e, 20) != adfid[9] || L(e, 24) != adfid[10])
+            continue;
+        for (i = 0; i <= m[0] && i < 31 && n[i] == m[i]; i++)
+            ;
+        if (i > m[0])
+            r = 1;
+    }
+    UnLockDosList(8 | 1);
+    return r;
+}
 /* an image into a drive: the drive's letter, once the file system has it */
 static long mount(const char *p)
 {
@@ -2368,6 +2388,10 @@ static long mount(const char *p)
     for (k = 5; k < NDRV; k++)
         if (on[k] && image[k] == u + 1)
             return k;                   /* it was in already */
+    if (twin()) {
+        adf(2, 0, u);
+        return DKE_COPY;
+    }
     if (L(anode[u], 8))                 /* its file system runs: what DiskChange does */
         Inhibit(v, -1), Inhibit(v, 0);
     for (i = 0; i < 40; i++) {
@@ -2421,6 +2445,13 @@ static long a_disk(long op, long d, long arg, void *buf)
     U32 *w, s;
     if (op == DK_MOUNT)
         return mount(buf);
+    if (op == DK_FIND) {
+        l = pcd(buf) >= 0 ? -1 : adf(3, path(buf, 0), 0);
+        for (i = 5; l >= 0 && i < NDRV; i++)
+            if (on[i] && image[i] == l + 1)
+                return i;
+        return DKE_NODRIVE;
+    }
     if (d < 0 || d >= NDRV || !on[d])
         return DKE_NODRIVE;
     if (op == DK_IMAGE)

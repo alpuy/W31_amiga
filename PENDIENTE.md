@@ -74,8 +74,8 @@ Lo que le falta al port, por orden. `[x]` hecho y probado en el A1200 emulado.
 - [x] Un ADF que arranca solo: explica por qué no se puede abrir, lo graba en un
       disquete (con progreso y comprobando cada pista) y reinicia el Amiga
 - [ ] Arrancar un ADF así desde la memoria, sin disquete
-- [ ] Imágenes comprimidas (ADZ, DMS), crear un ADF vacío, pasar un disquete a
-      ADF, y grabar en un disquete un ADF de AmigaDOS
+- [x] Grabar cualquier ADF en un disquete y guardar un disquete como ADF
+- [ ] Imágenes comprimidas (ADZ, DMS), crear un ADF vacío
 - [ ] Sacar ventanas fuera de la pantalla
 - [ ] Ayuda y textos en el idioma del sistema
 
