@@ -10,6 +10,7 @@
 #define ID_LIST 101
 #define ID_NOTE 102
 #define ID_TEST 103
+#define ID_MIX  104
 
 static const struct { DWORD id; int lines; LPCSTR name, note; } mode[] = {
     { 0, 0, "Interlaced", "For any TV or 15 kHz monitor. It flickers a little." },
@@ -26,7 +27,7 @@ static const struct { DWORD id; int lines; LPCSTR name, note; } mode[] = {
 #define NMODES (sizeof mode / sizeof mode[0])
 static const char s_ini[] = "SYSTEM.INI", s_amiga[] = "Amiga", s_title[] = "Screen";
 static DWORD id0;                       /* as SYSTEM.INI has it */
-static int lines0;
+static int lines0, mix0;
 static BOOL running;
 
 static DWORD hex(LPCSTR p)
@@ -65,6 +66,7 @@ static void note(HWND dlg)
         return;
     i = (int)SendDlgItemMessage(dlg, ID_LIST, LB_GETITEMDATA, i, 0);
     chosen(dlg, &id, &lines);
+    EnableWindow(GetDlgItem(dlg, ID_MIX), k_sys()->setting(ST_MIX, id, -1) != 0);
     SetDlgItemText(dlg, ID_NOTE, i < 0 ? (LPCSTR)"The mode SYSTEM.INI has now." : mode[i].note);
 }
 
@@ -127,6 +129,7 @@ BOOL FAR PASCAL __loadds ScreenProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
     int lines;
     switch (msg) {
     case WM_INITDIALOG:
+        CheckDlgButton(dlg, ID_MIX, mix0);
         fill_list(dlg);
         return TRUE;
     case WM_COMMAND:
@@ -142,6 +145,12 @@ BOOL FAR PASCAL __loadds ScreenProc(HWND dlg, UINT msg, WPARAM wp, LPARAM lp)
             return TRUE;
         case IDOK:
             chosen(dlg, &id, &lines);
+            if (IsDlgButtonChecked(dlg, ID_MIX) != mix0) {      /* at once */
+                mix0 = !mix0;
+                WritePrivateProfileString(s_amiga, "Deflicker", mix0 ? (LPCSTR)"1" : NULL, s_ini);
+                WritePrivateProfileString(NULL, NULL, NULL, s_ini);
+                k_sys()->setting(ST_MIX, id0, mix0);
+            }
             if (id == id0 && lines == lines0)
                 EndDialog(dlg, IDCANCEL);
             else if (save(dlg, id, lines)) {
@@ -168,12 +177,14 @@ void screen_applet(HWND parent)
     GetPrivateProfileString(s_amiga, "DisplayID", "", v, sizeof v, s_ini);
     id0 = hex(v);
     lines0 = GetPrivateProfileInt(s_amiga, "Lines", 0, s_ini);
-    dm_begin(s_title, 232, 128);
+    mix0 = GetPrivateProfileInt(s_amiga, "Deflicker", 0, s_ini) != 0;
+    dm_begin(s_title, 232, 142);
     DM_LABEL("Screen &Mode:", 6, 6, 80);
     dm_item(0x83, "", ID_LIST, WS_BORDER | WS_TABSTOP | WS_VSCROLL | LBS_NOTIFY, 6, 17, 168, 58);
     dm_item(0x82, "", ID_NOTE, SS_LEFT | SS_NOPREFIX, 6, 78, 168, 18);
+    dm_item(0x80, "&Reduce flicker (AGA; mixes each line with the next)", ID_MIX, BS_AUTOCHECKBOX | WS_TABSTOP, 6, 98, 220, 12);
     dm_item(0x82, "Test shows the mode for 8 seconds. More modes are listed when their monitor files are in DEVS:Monitors.",
-            -1, SS_LEFT | SS_NOPREFIX, 6, 102, 220, 18);
+            -1, SS_LEFT | SS_NOPREFIX, 6, 116, 220, 18);
     dm_item(0x80, "OK", IDOK, BS_DEFPUSHBUTTON | WS_TABSTOP, 184, 6, 42, 14);
     dm_item(0x80, "Cancel", IDCANCEL, BS_PUSHBUTTON | WS_TABSTOP, 184, 23, 42, 14);
     dm_item(0x80, "&Test", ID_TEST, BS_PUSHBUTTON | WS_TABSTOP, 184, 44, 42, 14);

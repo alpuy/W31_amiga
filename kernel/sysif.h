@@ -101,6 +101,7 @@ typedef struct {
 #define ST_LINES 4      /* a: a mode, b: Lines= (0 none): the desktop's lines */
 #define ST_TEST  5      /* a, b as ST_LINES: a picture in that mode for 8 s; 0 done */
 #define ST_FREE  7      /* the largest piece mem_alloc() can give, about */
+#define ST_MIX   8      /* a: a mode; 1: its flicker can be taken away. b: 1 now, 0 not, -1 only asked */
 #define ST_IDLE  6      /* ms since a key or the mouse, the machine's programs' too */
 #define EXIT_RESTART 0x42       /* exit(): start again (ExitWindows' EW_RESTARTWINDOWS) */
 #define EXIT_REBOOT  0x43       /* exit(): restart the Amiga (EW_REBOOTSYSTEM) */

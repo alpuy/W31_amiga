@@ -1645,10 +1645,72 @@ void exposed(U32 rp, U32 msg)           /* a backfill hook: any process, layers 
     call(Exec, -324, 0x8000, 0, 0, 0, 0, P(self), 0);       /* Signal */
 }
 static U32 rgb32[2 + 48];
+static int mixhide(void);
 #define BLTCHIP 32768L
 static void *bltchip;
 static void a_blit_wait(void);
 static U8 pal16[48];                    /* the 16 colours, for the printer */
+/* ---- interlace without flicker (AGA; the Screen applet's check box) ----
+   What flickers is a line unlike the ones above and below, for each field
+   shows only every other one. So each line is shown mixed with the next:
+   the bitplanes 5 to 8 are the first four from a line further on, and the
+   256 colours are the mixes of two of the 16. Nothing drawn changes. The
+   Amiga's programs have 16 more colours, on a fifth plane, for which there
+   is no room then: while they have windows here the screen is as usual. */
+static U8 mixmap[40];
+static long mixcan, mixwant, mixon;     /* the screen can; it is asked for; it is so now */
+#define MIXSPR 5                        /* the pointer's colours: over purple's mixes with maroon and green */
+static U32 mixroot(U32 v)               /* (light adds up, not its numbers) */
+{
+    U32 r = 0, b;
+    for (b = 128; b; b >>= 1)
+        if ((r + b) * (r + b) <= v)
+            r += b;
+    return r;
+}
+static void mixcolours(void)
+{
+    static U32 t[2 + 48];
+    long n, m, i;
+    for (n = 0; n < 16; n++) {          /* the next line's */
+        t[0] = 16UL << 16 | n * 16;
+        for (m = 0; m < 16; m++)
+            for (i = 0; i < 3; i++) {
+                U32 a = pal16[m * 3 + i], b = pal16[n * 3 + i];
+                t[1 + m * 3 + i] = mixroot((a * a + b * b + 1) / 2) * 0x01010101UL;
+            }
+        if (n == MIXSPR)
+            for (i = 0; i < 3; i++)
+                t[1 + 3 + i] = 0, t[1 + 6 + i] = 0xFFFFFFFFUL;
+        t[49] = 0;
+        call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(t), 0);      /* LoadRGB32 */
+    }
+}
+static void a_palette(const U8 *p, long n);
+static void mixset(void)
+{
+    static U32 own[2 + 48];             /* the Amiga's 16, meanwhile */
+    static U32 sp[5];
+    long on = mixcan && mixwant && !mixhide();
+    if (!scr || on == mixon)
+        return;
+    sp[0] = 0x8000002CUL, sp[2] = 0x8000002DUL, sp[4] = 0;      /* VTAG_SPEVEN_BASE_SET, SPODD */
+    sp[1] = sp[3] = on ? MIXSPR * 16 : 0;
+    if (on)
+        call(Gfx, -900, 0, 16, 0, 0, L(P(scr) + 44, 4), P(own + 1), 0);        /* GetRGB32 */
+    mixon = on;
+    call(Gfx, -708, 0, 0, 0, 0, L(P(scr) + 44, 4), P(sp), 0);   /* VideoControl */
+    L(L(P(scr) + 44, 36), 4) = on ? P(mixmap) : P(bitmap);      /* RasInfo's BitMap */
+    if (on)
+        mixcolours();
+    else {
+        own[0] = 16UL << 16, own[49] = 0;
+        call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(own), 0);
+        a_palette(pal16, 16);
+    }
+    call(Int, -378, 0, 0, 0, 0, P(scr), 0, 0);          /* MakeScreen */
+    call(Int, -390, 0, 0, 0, 0, 0, 0, 0);               /* RethinkDisplay */
+}
 static void a_palette(const U8 *p, long n)
 {
     long i;
@@ -1656,6 +1718,10 @@ static void a_palette(const U8 *p, long n)
         pal16[i] = p[i];
     if (!scr || n > 16)
         return;
+    if (mixon) {
+        mixcolours();
+        return;
+    }
     rgb32[0] = (U32)n << 16 | 16;
     for (i = 0; i < n * 3; i++)
         rgb32[1 + i] = p[i] * 0x01010101UL;
@@ -1743,6 +1809,7 @@ static long mode_test(U32 id, U32 m)
     call(Int, -66, 0, 0, 0, 0, P(t), 0, 0);
     return 0;
 }
+static int laced(U32 id) { return !id || id == 0x8004 || id == 0x19004 || id == 0x29004; }
 static long a_screen(SYSSCREEN *s)
 {
     static U32 st[48], wt[32];
@@ -1763,7 +1830,7 @@ static long a_screen(SYSSCREEN *s)
     /* AGA's 64-bit bitplane fetches (SetPatch's work, but it may not have
        run): without them the display takes most of the chip memory's time */
     call(Gfx, -888, 0xFFFFFFFFUL, 0, 0, 0, 0, 0, 0);        /* SetChipRev(SETCHIPREV_BEST) */
-    chip = AllocMem(SCRW / 8 * SCRH * 4 + 16, 0x10002UL);   /* MEMF_CHIP | MEMF_CLEAR */
+    chip = AllocMem(SCRW / 8 * (SCRH + 1) * 4 + 16, 0x10002UL);   /* MEMF_CHIP | MEMF_CLEAR */
     if (B(Gfx, 236) & 1)                /* ChipRevBits0: blits of any size (ECS, AGA) */
         bltchip = AllocMem(BLTCHIP, 2);
     s->chip = bltchip, s->chipsize = bltchip ? BLTCHIP : 0;
@@ -1780,16 +1847,22 @@ static long a_screen(SYSSCREEN *s)
     for (i = 0; i < 4; i++)
         L(bitmap, 8 + 4 * i) = P(s->planes) + i * (SCRW / 8);
     L(bitmap, 24) = (P(plane5) + 7) & ~7UL;
+    for (i = 0; i < 40; i++)
+        mixmap[i] = bitmap[i];
+    B(mixmap, 5) = 8;
+    for (i = 0; i < 4; i++)
+        L(mixmap, 24 + 4 * i) = L(bitmap, 8 + 4 * i) + SCRW / 8 * 4;
 again:
+    mixcan = (B(Gfx, 236) & 8) && laced(id);            /* AA Lisa */
     k = 0;
     st[k++] = 0x80000023UL, st[k++] = SCRW;         /* SA_Width */
     st[k++] = 0x80000024UL, st[k++] = SCRH;         /* SA_Height */
-    st[k++] = 0x80000025UL, st[k++] = 5;            /* SA_Depth */
+    st[k++] = 0x80000025UL, st[k++] = mixcan ? 8 : 5;       /* SA_Depth (8: for its 256 colours only) */
     st[k++] = 0x80000028UL, st[k++] = P("Windows"); /* SA_Title */
     st[k++] = 0x8000002FUL, st[k++] = P("WINDOWS"); /* SA_PubName */
     st[k++] = 0x8000003AUL, st[k++] = P(pens);
     st[k++] = 0x80000044UL, st[k++] = P(sprbase);   /* SA_VideoControl */
-    st[k++] = 0x8000002EUL, st[k++] = P(bitmap);    /* SA_BitMap */
+    st[k++] = 0x8000002EUL, st[k++] = P(mixcan ? mixmap : bitmap);       /* SA_BitMap */
     st[k++] = 0x80000032UL, st[k++] = id ? id : 0x8004UL;   /* SA_DisplayID: HIRESLACE */
     st[k++] = 0x80000034UL, st[k++] = 3;            /* SA_Overscan: OSCAN_MAX */
     st[k++] = 0x80000036UL, st[k++] = 0;            /* SA_ShowTitle */
@@ -1811,8 +1884,18 @@ again:
     }
     if (!scr)
         return 0;
+    if (mixcan) {                       /* it is one of 5 planes for whoever draws on it */
+        U32 dri = call(Int, -690, 0, 0, 0, 0, P(scr), 0, 0);    /* GetScreenDrawInfo */
+        L(P(scr) + 84, 4) = P(bitmap), B(P(scr) + 184, 5) = 5;  /* RastPort's; sc_BitMap */
+        if (dri)
+            W(dri, 12) = 5, call(Int, -696, 0, 0, 0, 0, P(scr), dri, 0);
+        L(L(P(scr) + 44, 36), 4) = P(bitmap);
+        call(Int, -378, 0, 0, 0, 0, P(scr), 0, 0);
+        call(Int, -390, 0, 0, 0, 0, 0, 0, 0);
+    }
+    mixwant = setting("Deflicker=", 10) != 0;
     call(Gfx, -882, 0, 0, 0, 0, P(scr) + 44, P(amicol), 0);
-    for (i = 16; i < 32; i++) {         /* ObtainPen: Windows' are not to be had */
+    for (i = 16; i < (mixcan ? 256 : 32); i++) {         /* ObtainPen: Windows' are not to be had */
         U32 r[10];
         r[0] = i, r[1] = r[2] = r[3] = 0, r[4] = 3, r[5] = 0, r[6] = L(P(scr) + 44, 4), r[7] = r[8] = r[9] = 0;
         lvo(Gfx, -954, r);
@@ -1838,6 +1921,8 @@ again:
         call(Int, -540, 0, 0, 0, 0, P("WINDOWS"), 0, 0);    /* SetDefaultPubScreen */
         call(Int, -546, 1, 0, 0, 0, 0, 0, 0);               /* SetPubScreenModes: SHANGHAI */
     }
+    if (m)
+        mixset();
     return m != 0;
 }
 
@@ -1927,6 +2012,7 @@ static long order(U32 *o, long max)
 #define NWIN 16
 static SYSWIN wins[NWIN];
 static long nwins, wins_changed;
+static int mixhide(void) { return nwins != 0; }
 static volatile struct { U32 w, at, size; } covered[NWIN];       /* the last a_cover's */
 static volatile long hurry;
 static U32 zfirst, zlast;
@@ -1983,6 +2069,7 @@ static void wins_poll(void)
         wins[i] = now[i];
     nwins = k;
     wins_changed = 1;
+    mixset();
 }
 static void cov_close(long i)
 {
@@ -3408,6 +3495,11 @@ static long a_setting(long what, long a, long b)
 {
     if (what == ST_MODE)
         return !a || !call(Gfx, -798, a, 0, 0, 0, 0, 0, 0);     /* ModeNotAvailable */
+    if (what == ST_MIX) {               /* (now, if the screen is one of those) */
+        if (b >= 0)
+            mixwant = b, mixset();
+        return (B(Gfx, 236) & 8) && laced(a);
+    }
     if (what == ST_FREE) {
         U32 f = AvailMem(4 | 0x20000);
         return f > 400000L ? (long)(f - 400000L) & ~15L : 0;     /* some for the Amiga's programs */
@@ -3889,7 +3981,7 @@ U32 ami_close(void)
         call(Int, -66, 0, 0, 0, 0, P(s), 0, 0);         /* CloseScreen */
     }
     if (chip)
-        FreeMem(chip, SCRW / 8 * SCRH * 4 + 16);
+        FreeMem(chip, SCRW / 8 * (SCRH + 1) * 4 + 16);
     if (plane5)
         FreeMem(plane5, SCRW / 8 * 4 * SCRH + 8);
     if (ptrchip)
