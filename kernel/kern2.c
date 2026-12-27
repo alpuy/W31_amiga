@@ -282,7 +282,7 @@ int DISP_disp_init(void);
 static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
 {
     static const char *const dirs[] = { "", windir, sysdir };
-    char n[260];
+    char n[270];
     int i;
     long h;
     BOOL dot = FALSE;
@@ -290,7 +290,7 @@ static BOOL find_file(LPCSTR name, LPCSTR ext, char *out)
     for (p = base(name); *p; p++)
         if (*p == '.')
             dot = TRUE;
-    lstrcpyn(n, name, 255);
+    lstrcpyn(n, name, 260);
     if (!dot && ext)
         lstrcat(n, ext);
     i = lstrlen(n);
