@@ -24,6 +24,10 @@ INSTALAR EN TU DISCO DURO, EN LUGAR DEL WORKBENCH
 
   O usa Windows31-boot.hdf, un disco de 60 MB que ya arranca en Windows,
   en un emulador o grabado en una tarjeta CF (borra la tarjeta entera).
+  Para la tarjeta, en un PC: descomprime Windows31-boot.hdf.zip y graba el
+  .hdf en la CF (128 MB o mas) con balenaEtcher o Win32 Disk Imager. No lo
+  copies como un archivo. Windows dira que hay que formatear la tarjeta: di
+  que no. Con el Amiga apagado, ponla en el IDE interno y enciende.
   Con la ROM 3.2 (o 3.1.4), copia tambien icon.library y workbench.library de
   tu Workbench a LIBS: de ese disco: sin ellas no van los iconos de Amiga.
 
